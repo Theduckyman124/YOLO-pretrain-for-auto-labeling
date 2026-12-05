@@ -1,0 +1,47 @@
+"""Application configuration loaded from backend/.env."""
+from pathlib import Path
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_ROOT = Path(__file__).resolve().parents[1]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=str(BACKEND_ROOT / ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_name: str = "M24 Self-Correcting Annotation Backend"
+    app_env: str = "development"
+    app_host: str = "0.0.0.0"
+    app_port: int = 8000
+    log_level: str = "INFO"
+
+    database_url: str = Field(
+        default="postgresql+psycopg://m24_user:m24_pass@localhost:5432/m24_db",
+        description="SQLAlchemy PostgreSQL connection URL.",
+    )
+    db_echo: bool = False
+    db_pool_size: int = 10
+    db_max_overflow: int = 20
+
+    cors_origins: str = (
+        "http://localhost:5173,http://127.0.0.1:5173,"
+        "http://localhost:3000,http://127.0.0.1:3000"
+    )
+    storage_dir: Path = BACKEND_ROOT / "storage"
+
+    default_max_actions: int = 1
+    default_budget_ms: int = 5000
+    default_audit_seed: int = 42
+    default_audit_ratio: float = 0.05
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+
+settings = Settings()
