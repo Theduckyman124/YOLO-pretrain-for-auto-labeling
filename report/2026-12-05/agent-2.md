@@ -2,62 +2,85 @@
 
 ## A. Thông tin chung
 - **Ngày báo cáo:** `2026-12-05`
-- **Tên Agent & Vai trò:** `agent-2` *(AI Developer 2 — Frontend Dev: Vue.js 3/TypeScript Web App tối giản, Inspector, Review Queue & CVAT UI)*
-- **Đã đọc đầy đủ tài liệu trong `docs/` (`docs/M24 - MVP.docx`, `docs/M24_MVP_2_ngay_BE_FE.xlsx`) và `plan.md` trước khi code:** `[ ] Đã đọc` *(bắt buộc đánh dấu trước khi bắt đầu code)*
-- **Branch / Worktree đang làm việc:** Chưa tách *(chờ commit M0 của `agent-3` để tạo `feature/agent-2-d1`)*
+- **Tên Agent & Vai trò:** `agent-2` *(AI Developer 2 — Frontend Dev: Vue.js 3 / TypeScript Web App tối giản, Inspector, Review Queue & CVAT UI)*
+- **Đã đọc đầy đủ tài liệu trong `docs/` (`docs/M24 - MVP.docx`, `docs/M24_MVP_2_ngay_BE_FE.xlsx`) và `plan.md` trước khi code:** `[x] Đã đọc`
+- **Branch / Worktree đang làm việc:** `feature/agent-2-d1` *(tách từ `main` `01bc8d8`)*
 - **Task ID đang phụ trách hôm nay (D1):** `A2-01`, `A2-02`, `A2-03` *(M24: `FE01`, `FE02`, `FE03`)*
-- **Trạng thái công việc hiện tại:** `TODO` *(Khởi tạo form đầu ngày D1 — chưa bắt đầu triển khai code)*
+- **Trạng thái công việc hiện tại:** `REVIEW` *(Đã hoàn tất code, unit test, lint, type-check & build ở chế độ MOCK D1 cho cả 3 task `A2-01`, `A2-02`, `A2-03`; chờ `agent-3` khóa `contracts/` tại `A3-00` và nối thử API thật tại mốc `IC1` trước khi chốt `DONE`)*
 
 ---
 
 ## B. Những việc đã hoàn thành
 - **Công việc đã thực hiện:**
-  - Chưa triển khai code (đang chờ chốt M0 `contracts/api_contract.md` và `contracts/class_map.json` từ `agent-3`).
-- **Danh sách file đã tạo / chỉnh sửa:**
-  - Chưa có.
-- **Chức năng đã bổ sung / thay đổi:**
-  - Chưa có.
-- **Kết quả thực tế đạt được:**
-  - Môi trường `Node v22.18.0` và `npm 10.9.3` đã sẵn sàng cho khởi tạo Vite + Vue.js 3 + TypeScript ở `A2-01`.
+  - **`A2-01` (Vue.js 3 / TypeScript / Vite + Layout + Typed API Client + Mock Fixture):**
+    - Khởi tạo dự án Vue.js 3 (`<script setup lang="ts">`), TypeScript strict, Vite 6, Vue Router 4, ESLint 9 (`eslint-plugin-vue`), `vue-tsc`, Vitest + `@vue/test-utils`.
+    - Xây khung `AppLayout.vue` tối giản gồm 4 tab chính (**Datasets & Jobs**, **Inspector**, **Review Queue & CVAT**, **Trace / Memory / Metrics**), banner đỏ cảnh báo nổi bật **`MOCK MODE — KHÔNG DÙNG NGHIỆM THU`**, chỉ báo kết nối `/health` và nút chuyển nhanh giữa Mock D1 ↔ API thật.
+    - Định nghĩa đầy đủ kiểu dữ liệu hợp đồng trong `frontend/src/types/api.ts` theo đúng `docs/M24 - MVP.docx` & `plan.md` (7 thực thể, state machine 6 bước `CREATED`→`VERIFIED`, 4 cờ rủi ro `SMALL_DENSE`/`MISSING_SUSPECTED`/`AMBIGUOUS`/`LOW_RISK`, `max_actions`, `budget_ms`, `audit_seed`, `edit_rate`, CVAT `import-review`).
+    - Xây `frontend/src/api/http.ts`, `frontend/src/api/client.ts`, `frontend/src/mocks/fixtures.ts`, `frontend/src/mocks/mockClient.ts` (kèm dữ liệu BDD100K 10 lớp và SVG scene 1280×720 offline).
+  - **`A2-02` (Dataset Upload BDD100K & Async Job Creation / Polling Progress):**
+    - Xây `DatasetUploader.vue` & `DatasetsView.vue`: upload ZIP hoặc nhiều ảnh, chọn `split` (có cảnh báo chặn cập nhật `MemoryStat` khi chọn `test`), xem/chỉnh `class_map` JSON có validate, hiển thị thống kê ảnh hợp lệ / ảnh hỏng / trùng SHA-256, bắt lỗi ZIP path traversal.
+    - Xây `JobProgressPanel.vue` & `JobsView.vue`: tạo Job bất đồng bộ với `max_actions`, `budget_ms`, `audit_seed`, `audit_ratio`; tự động polling `GET /jobs/{id}`, tự dừng khi tới trạng thái kết thúc (`COMPLETED`/`PARTIAL_FAILED`/`CANCELLED`/`FAILED`), cleanup interval trong `onUnmounted`, hỗ trợ nút **Làm mới**, **Hủy Job**, **Retry ảnh lỗi** và bảng lỗi từng ảnh đã cô lập.
+  - **`A2-03` (Annotation Inspector: Overlay `xyxy` & Before/After `v0`/`v1`/`VERIFIED`):**
+    - Xây `frontend/src/utils/geometry.ts` (`scaleBoxToDisplay`, `formatConfidence`) và `AnnotationCanvas.vue` vẽ ảnh + SVG overlay đúng tỷ lệ thực (cập nhật động theo `ResizeObserver`), hiển thị `class_name`, `confidence`, `provenance`, highlight `added`/`modified`/`removed` và lớp `REMOVED` nét đứt từ `v0`.
+    - Xây `VersionDiffToggle.vue`, `BoxListPanel.vue`, `InspectorView.vue`: lọc theo 4 cờ Critic, hiển thị `audit_selected` & lý do Critic, chuyển đổi giữa `v0 (PROVISIONAL bất biến)`, `v1 (PROVISIONAL candidate)`, `VERIFIED`, cùng 3 chế độ xem **Đơn phiên bản / Diff Overlay / So sánh song song Before–After**.
+- **Danh sách file đã tạo / chỉnh sửa** *(100% thuộc quyền sở hữu của `agent-2` theo `AGENT_RULES.md`; không chạm `docs/M24*`, `contracts/`, `backend/`, `ai_engine/`, `plan.md`, `TASK_BOARD.md`)*:
+  - `frontend/.gitignore`, `frontend/.env.example`, `frontend/package.json`, `frontend/package-lock.json`, `frontend/tsconfig.json`, `frontend/tsconfig.app.json`, `frontend/tsconfig.node.json`, `frontend/vite.config.ts`, `frontend/eslint.config.js`, `frontend/index.html`
+  - `frontend/src/main.ts`, `frontend/src/App.vue`, `frontend/src/style.css`, `frontend/src/router/index.ts`
+  - `frontend/src/types/api.ts`, `frontend/src/api/http.ts`, `frontend/src/api/client.ts`, `frontend/src/utils/geometry.ts`
+  - `frontend/src/mocks/fixtures.ts`, `frontend/src/mocks/mockClient.ts`
+  - `frontend/src/components/AppLayout.vue`, `DatasetUploader.vue`, `JobProgressPanel.vue`, `AnnotationCanvas.vue`, `VersionDiffToggle.vue`, `BoxListPanel.vue`
+  - `frontend/src/views/DatasetsView.vue`, `JobsView.vue`, `InspectorView.vue`, `ReviewQueueView.vue`, `ObservabilityView.vue`
+  - `tests/frontend/DatasetsJobs.spec.ts`, `tests/frontend/AnnotationCanvas.spec.ts`
+  - `report/2026-12-05/agent-2.md`
+- **Kết quả thực tế đạt được:** Toàn bộ 4 kiểm tra tĩnh & tự động (`eslint`, `vue-tsc --noEmit`, `vitest run` 9/9 test, `vite build`) đều **PASSED** với mã thoát `0`.
 
 ---
 
 ## C. Những việc chưa hoàn thành
-- **Task chưa hoàn thành:** `A2-01` (0%), `A2-02` (0%), `A2-03` (0%).
-- **Đang vướng ở đâu:** Chờ hoàn thành M0 (`A3-00`) để khóa cấu trúc JSON API trước khi viết `frontend/src/types/api.ts` và mock client.
-- **Nguyên nhân chưa hoàn thành:** Đang ở giai đoạn lập kế hoạch và thiết lập điều phối.
-- **Có phụ thuộc vào agent khác hay không:** Có — phụ thuộc `A3-00` (`agent-3`) để khởi tạo; cuối D1 (`IC1`) sẽ nối API thật với `A3-02`/`A3-03` và đối chiếu schema box `v0` từ `A1-01` (`agent-1`).
+- **Task chưa chuyển sang `DONE` hoàn toàn:**
+  - `A2-01` (95% — chờ đối chiếu `contracts/` chính thức sau khi `agent-3` hoàn tất `A3-00`).
+  - `A2-02` (90% — đã hoàn tất UI & unit test mock; chưa nối kiểm chứng với FastAPI thật `A3-02` tại `IC1`).
+  - `A2-03` (90% — đã hoàn tất UI & unit test mock; chưa nối kiểm chứng payload thật từ `A1-01` / `A3-03` tại `IC1`).
+  - Các task D2 (`A2-04`, `A2-05`, `A2-06`) chưa bắt đầu (đúng lịch D2).
+- **Đang vướng ở đâu:** Hiện repo chưa có thư mục `contracts/` (`A3-00`) và chưa có FastAPI server (`A3-01`..`A3-03`) nên chưa thể chạy integration test với API thật.
+- **Nguyên nhân chưa hoàn thành phần nối API thật:** Phụ thuộc đầu ra từ `agent-3` (`A3-00`, `A3-02`, `A3-03`) và mẫu `DetectionResult` từ `agent-1` (`A1-01`).
+- **Có phụ thuộc vào agent khác hay không:** Có — `agent-3` (`A3-00`..`A3-03`) và `agent-1` (`A1-01`).
 
 ---
 
 ## D. Kế hoạch tiếp theo
-- **Công việc cần thực hiện:**
-  1. Đọc kỹ `docs/M24 - MVP.docx` & `docs/M24_MVP_2_ngay_BE_FE.xlsx`, phối hợp chốt `contracts/api_contract.md` (gồm CVAT COCO & `import-review`) ở M0.
-  2. Triển khai `A2-01` (Vue.js 3/TS/Vite tối giản, layout 4 tab, typed API client, mock fixture có banner `MOCK MODE`).
-  3. Triển khai `A2-02` (Dataset upload BDD100K, tạo Job `max_actions`/`budget_ms`, polling progress, hiển thị lỗi ảnh hỏng/trùng).
-  4. Triển khai `A2-03` (Annotation Inspector overlay box `xyxy` chuẩn tỷ lệ ảnh + toggle Before/After `v0`/`v1`/`VERIFIED`).
-  5. Nối thử với FastAPI thật của `agent-3` tại mốc `IC1`.
-- **Task ưu tiên hàng đầu:** `A2-01` (nền tảng cho `A2-02` và `A2-03`).
+- **Công việc cần thực hiện tiếp theo:**
+  1. Ngay khi `agent-3` commit `contracts/` (`A3-00`) và mở FastAPI (`A3-01`..`A3-03`), đối chiếu 1-1 `frontend/src/types/api.ts` + `frontend/src/api/client.ts` và chạy thử chế độ **API thật** cho `A2-02` & `A2-03` tại mốc `IC1`.
+  2. Sang D2 (`2026-12-06`): triển khai `A2-04` (Review Queue, Box Editor thêm/sửa/xóa, xác nhận `complete=false`/`complete=true`, CVAT COCO Export & `import-review`), `A2-05` (Agent Trace, `MemoryStat`, Metrics & `edit_rate`, đổi mặc định `VITE_USE_MOCK=false`) và `A2-06` (UI Regression ≥30 ảnh & `docs/demo_script.md`).
+- **Task ưu tiên hàng đầu:** Đồng bộ `contracts/` & kiểm chứng nối API thật `IC1`, sau đó `A2-04`.
 - **Cần agent khác hỗ trợ những gì:**
-  - `agent-3` chốt sớm `A3-00` và bật CORS trên FastAPI ở `A3-01`.
-  - `agent-1` cung cấp mẫu payload `DetectionResult` thật từ `A1-01` để đối chiếu hiển thị overlay tọa độ `xyxy`.
-- **Nguy cơ ảnh hưởng tiến độ:** Nếu `contracts/api_contract.md` thay đổi sau D1 sẽ tốn công sửa type và component; cần khóa chặt ở M0.
+  - `agent-3` (Integration Owner): sớm hoàn tất `A3-00` (`contracts/api_contract.md`, `contracts/class_map.json`), bật CORS cho `http://localhost:5173`, và xác nhận các endpoint đang dùng trong `frontend/src/api/client.ts` (`/health`, `/datasets`, `/jobs`, `/jobs/{id}`, `/jobs/{id}/cancel`, `/jobs/{id}/retry`, `/datasets/{id}/images`, `/images/{id}/annotations`).
+  - `agent-1` (AI Engineer): gửi mẫu JSON `DetectionResult` thật từ `A1-01` để đối chiếu tọa độ `xyxy` & `class_id`.
+- **Nguy cơ ảnh hưởng tiến độ:** Nếu `contracts/api_contract.md` của `agent-3` dùng tên field khác `frontend/src/types/api.ts`, sẽ cần ~15–30 phút ánh xạ lại adapter trong `frontend/src/api/client.ts`.
 
 ---
 
 ## E. Báo cáo kiểm thử (Bắt buộc — Không tự tạo kết quả)
 
-1. **Đã kiểm tra code (self-review `git diff`) chưa?** `CHƯA TEST` — Chưa bắt đầu triển khai code.
-2. **Đã chạy unit test chưa?** `CHƯA TEST` — Chưa khởi tạo `frontend/` và `tests/frontend/`.
-3. **Đã chạy integration test chưa?** `CHƯA TEST` — Chưa đến mốc `IC1`.
-4. **Đã chạy build chưa?** `CHƯA TEST` — Chưa chạy `npm run build`.
-5. **Đã chạy lint và type-check chưa?** `CHƯA TEST` — Chưa chạy `npm run lint` và `npx vue-tsc --noEmit`.
+1. **Đã kiểm tra code (self-review `git diff` & `git status`) chưa?** `ĐÃ KIỂM TRA` — 100% file mới nằm trong `frontend/`, `tests/frontend/` và `report/2026-12-05/agent-2.md`; `node_modules/` và `dist/` được ignore qua `frontend/.gitignore`; không có thay đổi ngoài phạm vi `agent-2`.
+2. **Đã chạy unit test chưa?** `PASSED` — `npm test` (`vitest run`) chạy 2 file test, **9/9 test passed**.
+3. **Đã chạy integration test chưa?** `CHƯA TEST` — Chưa có FastAPI backend của `agent-3` (`A3-01`..`A3-03`) nên chưa test nối API thật tại `IC1`.
+4. **Đã chạy build chưa?** `PASSED` — `npm run build` (`vite build`) tạo bundle production thành công (`63 modules`, `152.39 kB` JS, `7.42 kB` CSS, exit code `0`).
+5. **Đã chạy lint và type-check chưa?** `PASSED` — `npm run lint` (`eslint src`), lint riêng `tests/frontend`, và `npx vue-tsc --noEmit` đều thoát mã `0` (0 error, 0 warning).
 6. **Kết quả chi tiết từng bài test:**
    | Loại test | Lệnh thực thi | Kết quả (`CHƯA TEST`/`PASSED`/`FAILED`) | Bằng chứng / Output tóm tắt |
    |---|---|---|---|
-   | Component / UI test (`tests/frontend` — Vitest + `@vue/test-utils`) | *(chưa chạy)* | `CHƯA TEST` | Chưa có mã nguồn |
-   | Lint / Type-check (`eslint`, `vue-tsc`) | *(chưa chạy)* | `CHƯA TEST` | Chưa có mã nguồn |
-   | Production build (`vite build`) | *(chưa chạy)* | `CHƯA TEST` | Chưa có mã nguồn |
-7. **Có lỗi nào phát sinh không?** Chưa chạy kiểm thử nên chưa xác định lỗi.
-8. **Những phần nào chưa được kiểm thử?** Toàn bộ `A2-01`, `A2-02`, `A2-03`.
-9. **Có đảm bảo code không ảnh hưởng đến chức năng cũ (regression) không?** Chưa kiểm chứng regression (repo chưa có source code).
+   | Lint (`frontend/src`) | `npm run lint` (trong `frontend/`) | `PASSED` | `LINT_EXIT=0` (0 errors, 0 warnings) |
+   | Lint (`tests/frontend`) | `.\frontend\node_modules\.bin\eslint.cmd --config frontend\eslint.config.js tests\frontend` | `PASSED` | `TEST_LINT_EXIT=0` (0 errors, 0 warnings) |
+   | Type-check (`vue-tsc`) | `npx vue-tsc --noEmit` (trong `frontend/`) | `PASSED` | `TSC_EXIT=0` |
+   | Unit / Component test | `npm test` (`vitest run` trong `frontend/`) | `PASSED` | `Test Files 2 passed (2), Tests 9 passed (9)` (`AnnotationCanvas.spec.ts` 3/3, `DatasetsJobs.spec.ts` 6/6) |
+   | Production build | `npm run build` (`vite build` trong `frontend/`) | `PASSED` | `built in 3.49s`, `dist/assets/index-*.js 152.39 kB`, `BUILD_EXIT=0` |
+   | Integration test API thật (`IC1`) | *(chưa chạy — chờ FastAPI `agent-3`)* | `CHƯA TEST` | Đang chờ `A3-00`..`A3-03` |
+7. **Có lỗi nào phát sinh không?**
+   - Trong lần chạy thử đầu tiên gặp 2 lỗi cấu hình đường dẫn cho thư mục `../tests/frontend`: (a) ESLint 9 từ chối lint đường dẫn ngoài base directory của `eslint.config.js`; (b) Vite không tự resolve `@vue/test-utils` từ thư mục ngang cấp `../tests/frontend`.
+   - **Đã xử lý xong:** bổ sung `resolve.alias` rõ ràng trong `frontend/vite.config.ts` và tách lệnh lint `src` + lint `tests/frontend` với `--config`; chạy lại cả 5 lệnh đều đạt mã thoát `0`. Không còn lỗi mở.
+8. **Những phần nào chưa được kiểm thử?**
+   - Kết nối HTTP thật (CORS, FormData upload ZIP thật, polling `GET /jobs/{id}`, load ảnh thật `/images/{id}/file`) với FastAPI của `agent-3` (`IC1`).
+   - Các chức năng D2 (`A2-04` Review Queue / Box Editor / CVAT COCO Export & `import-review`, `A2-05` Observability Tables, `A2-06` E2E ≥30 ảnh trên trình duyệt).
+9. **Có đảm bảo code không ảnh hưởng đến chức năng cũ (regression) không?**
+   - `ĐÃ KIỂM CHỨNG PHẠM VI` — Repo gốc trước đó chưa có mã nguồn; toàn bộ thay đổi chỉ nằm trên nhánh riêng `feature/agent-2-d1` trong phạm vi `frontend/`, `tests/frontend/` và `report/2026-12-05/agent-2.md`, không sửa bất kỳ tài liệu gốc nào.
