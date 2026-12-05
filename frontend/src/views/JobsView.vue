@@ -91,7 +91,10 @@ onMounted(() => {
           <code>max_actions</code> &amp; <code>budget_ms</code>.
         </p>
       </div>
-      <RouterLink to="/inspector" class="btn btn-primary">Mở Annotation Inspector →</RouterLink>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <RouterLink to="/upload" class="btn">← Upload ảnh mới</RouterLink>
+        <RouterLink to="/inspector" class="btn btn-primary">Mở Annotation Inspector →</RouterLink>
+      </div>
     </div>
 
     <section class="card" data-testid="create-job-card">
@@ -103,7 +106,7 @@ onMounted(() => {
 
       <form class="form-row" style="margin-bottom: 0" @submit.prevent="handleCreateJob">
         <div class="field" style="flex: 1 1 260px">
-          <label for="job-dataset">Dataset đầu vào</label>
+          <label for="job-dataset">Batch ảnh đã tải lên</label>
           <select id="job-dataset" v-model="selectedDatasetId" :disabled="creating || loading">
             <option v-for="ds in datasets" :key="ds.id" :value="ds.id">
               {{ ds.name }} ({{ ds.valid_image_count }} ảnh • {{ ds.split }})

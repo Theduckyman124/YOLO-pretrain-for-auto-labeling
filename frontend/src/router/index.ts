@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
-import DatasetsView from '@/views/DatasetsView.vue'
+import UploadLabelView from '@/views/UploadLabelView.vue'
 import JobsView from '@/views/JobsView.vue'
 import InspectorView from '@/views/InspectorView.vue'
 import ReviewQueueView from '@/views/ReviewQueueView.vue'
@@ -8,12 +8,16 @@ import ObservabilityView from '@/views/ObservabilityView.vue'
 export const routes: RouteRecordRaw[] = [
   {
     path: '/',
-    redirect: '/datasets',
+    redirect: '/upload',
+  },
+  {
+    path: '/upload',
+    name: 'upload',
+    component: UploadLabelView,
   },
   {
     path: '/datasets',
-    name: 'datasets',
-    component: DatasetsView,
+    redirect: '/upload',
   },
   {
     path: '/jobs',

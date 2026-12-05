@@ -93,7 +93,7 @@ async function loadImageAnnotations(imageId: string): Promise<void> {
   }
 }
 
-async function loadImagesForDataset(datasetId: string): Promise<void> {
+async function loadImagesForDataset(datasetId: string, preferredImageId?: string): Promise<void> {
   if (!datasetId) return
   loading.value = true
   errorMessage.value = null
@@ -101,8 +101,12 @@ async function loadImagesForDataset(datasetId: string): Promise<void> {
     const list = await apiClient.listDatasetImages(datasetId)
     images.value = list
     if (list.length > 0) {
-      selectedImageId.value = list[0].id
-      await loadImageAnnotations(list[0].id)
+      const target =
+        preferredImageId && list.some((i) => i.id === preferredImageId)
+          ? preferredImageId
+          : list[0].id
+      selectedImageId.value = target
+      await loadImageAnnotations(target)
     } else {
       activeImage.value = null
       versions.value = []
@@ -122,16 +126,17 @@ async function loadDatasets(): Promise<void> {
     const list = await apiClient.listDatasets()
     datasets.value = list
     const q = typeof route.query.dataset_id === 'string' ? route.query.dataset_id : ''
+    const qImg = typeof route.query.image_id === 'string' ? route.query.image_id : ''
     if (q && list.some((d) => d.id === q)) {
       selectedDatasetId.value = q
     } else if (list.length > 0) {
       selectedDatasetId.value = list[0].id
     }
     if (selectedDatasetId.value) {
-      await loadImagesForDataset(selectedDatasetId.value)
+      await loadImagesForDataset(selectedDatasetId.value, qImg)
     }
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : 'Không thể tải datasets.'
+    errorMessage.value = err instanceof Error ? err.message : 'Không thể tải danh sách batch ảnh.'
   } finally {
     loading.value = false
   }
@@ -179,7 +184,7 @@ onMounted(() => {
     <section class="card" style="padding: 16px">
       <div class="form-row" style="margin-bottom: 12px">
         <div class="field" style="flex: 1 1 240px">
-          <label for="inspector-dataset">Dataset</label>
+          <label for="inspector-dataset">Batch ảnh đã tải lên</label>
           <select id="inspector-dataset" v-model="selectedDatasetId" :disabled="loading">
             <option v-for="ds in datasets" :key="ds.id" :value="ds.id">
               {{ ds.name }} ({{ ds.valid_image_count }} ảnh)

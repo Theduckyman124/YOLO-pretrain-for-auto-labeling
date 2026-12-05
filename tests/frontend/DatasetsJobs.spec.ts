@@ -6,6 +6,7 @@ import { mockApiClient } from '@/mocks/mockClient'
 import AppLayout from '@/components/AppLayout.vue'
 import DatasetUploader from '@/components/DatasetUploader.vue'
 import JobProgressPanel from '@/components/JobProgressPanel.vue'
+import UploadLabelView from '@/views/UploadLabelView.vue'
 import { routes } from '@/router'
 import type { Job } from '@/types/api'
 
@@ -22,7 +23,7 @@ describe('A2-01 / A2-02: Layout Mock Banner, Dataset Upload & Job Polling', () =
 
   it('displays MOCK MODE warning banner in AppLayout and allows toggling off', async () => {
     const router = createRouter({ history: createMemoryHistory(), routes })
-    await router.push('/datasets')
+    await router.push('/upload')
     await router.isReady()
 
     const wrapper = mount(AppLayout, {
@@ -50,7 +51,45 @@ describe('A2-01 / A2-02: Layout Mock Banner, Dataset Upload & Job Polling', () =
 
     const err = wrapper.find('[data-testid="upload-error"]')
     expect(err.exists()).toBe(true)
-    expect(err.text()).toContain('Vui lòng chọn file ZIP hoặc danh sách ảnh')
+    expect(err.text()).toContain('Vui lòng chọn ảnh hoặc file ZIP')
+  })
+
+  it('uploads images on UploadLabelView, auto-starts labeling job, and displays labeled results', async () => {
+    vi.useFakeTimers()
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push('/upload')
+    await router.isReady()
+
+    const wrapper = mount(UploadLabelView, {
+      global: { plugins: [router] },
+    })
+
+    const input = wrapper.find('#dataset-files')
+    const img1 = new File(['img-bytes-1'], 'street_cam_01.jpg', { type: 'image/jpeg' })
+    const img2 = new File(['img-bytes-2'], 'street_cam_02.png', { type: 'image/png' })
+    Object.defineProperty(input.element, 'files', {
+      value: [img1, img2],
+      configurable: true,
+    })
+    await input.trigger('change')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="selected-images-preview"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('street_cam_01.jpg')
+
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    // Job panel appears immediately and polls to completion
+    expect(wrapper.find('[data-testid="job-progress-panel"]').exists()).toBe(true)
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="job-status-badge"]').text()).toBe('COMPLETED')
+    expect(wrapper.find('[data-testid="auto-label-results"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="open-inspector-results-btn"]').exists()).toBe(true)
+
+    wrapper.unmount()
   })
 
   it('uploads mixed valid, corrupt, and duplicate images and renders validation summary', async () => {

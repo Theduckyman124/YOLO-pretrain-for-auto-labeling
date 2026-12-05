@@ -12,8 +12,8 @@ const apiBaseUrl = getApiBaseUrl()
 
 const activePageLabel = computed(() => {
   switch (route.path) {
-    case '/datasets':
-      return 'Datasets • Upload & Validate'
+    case '/upload':
+      return 'Upload Images • Auto-Label'
     case '/jobs':
       return 'Jobs • Async Worker & Polling'
     case '/inspector':
@@ -28,9 +28,9 @@ const activePageLabel = computed(() => {
 })
 
 const pipelineSteps = [
-  { num: 1, label: 'Validate', activeOn: ['/datasets'] },
-  { num: 2, label: 'YOLO v0', activeOn: ['/jobs', '/inspector'] },
-  { num: 3, label: 'Critic', activeOn: ['/jobs', '/inspector'] },
+  { num: 1, label: 'Upload', activeOn: ['/upload'] },
+  { num: 2, label: 'YOLO v0', activeOn: ['/upload', '/jobs', '/inspector'] },
+  { num: 3, label: 'Critic', activeOn: ['/upload', '/jobs', '/inspector'] },
   { num: 4, label: 'Repair v1', activeOn: ['/inspector'] },
   { num: 5, label: 'CVAT Review', activeOn: ['/review-queue'] },
   { num: 6, label: 'MemoryStat', activeOn: ['/observability'] },
@@ -98,13 +98,12 @@ onMounted(() => {
         <nav class="side-nav">
           <div class="nav-section-label">WORKSPACE (D1)</div>
 
-          <RouterLink to="/datasets" class="side-link" :class="{ active: route.path === '/datasets' }">
+          <RouterLink to="/upload" class="side-link" :class="{ active: route.path === '/upload' }">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M4 7c0-1.66 3.58-3 8-3s8 1.34 8 3-3.58 3-8 3-8-1.34-8-3Z" stroke="currentColor" stroke-width="1.8" />
-              <path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3M4 7v10c0 1.66 3.58 3 8 3s8-1.34 8-3V7" stroke="currentColor" stroke-width="1.8" />
+              <path d="M12 16V4m0 0-4 4m4-4 4 4M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
-            <span>Datasets</span>
-            <span class="nav-pill">Upload</span>
+            <span>Upload Images</span>
+            <span class="nav-pill">Label</span>
           </RouterLink>
 
           <RouterLink to="/jobs" class="side-link" :class="{ active: route.path === '/jobs' }">

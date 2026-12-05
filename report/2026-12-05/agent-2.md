@@ -17,9 +17,10 @@
     - Xây khung `AppLayout.vue` tối giản gồm 4 tab chính (**Datasets & Jobs**, **Inspector**, **Review Queue & CVAT**, **Trace / Memory / Metrics**), banner đỏ cảnh báo nổi bật **`MOCK MODE — KHÔNG DÙNG NGHIỆM THU`**, chỉ báo kết nối `/health` và nút chuyển nhanh giữa Mock D1 ↔ API thật.
     - Định nghĩa đầy đủ kiểu dữ liệu hợp đồng trong `frontend/src/types/api.ts` theo đúng `docs/M24 - MVP.docx` & `plan.md` (7 thực thể, state machine 6 bước `CREATED`→`VERIFIED`, 4 cờ rủi ro `SMALL_DENSE`/`MISSING_SUSPECTED`/`AMBIGUOUS`/`LOW_RISK`, `max_actions`, `budget_ms`, `audit_seed`, `edit_rate`, CVAT `import-review`).
     - Xây `frontend/src/api/http.ts`, `frontend/src/api/client.ts`, `frontend/src/mocks/fixtures.ts`, `frontend/src/mocks/mockClient.ts` (kèm dữ liệu BDD100K 10 lớp và SVG scene 1280×720 offline).
-  - **`A2-02` (Dataset Upload BDD100K & Async Job Creation / Polling Progress):**
-    - Xây `DatasetUploader.vue` & `DatasetsView.vue`: upload ZIP hoặc nhiều ảnh, chọn `split` (có cảnh báo chặn cập nhật `MemoryStat` khi chọn `test`), xem/chỉnh `class_map` JSON có validate, hiển thị thống kê ảnh hợp lệ / ảnh hỏng / trùng SHA-256, bắt lỗi ZIP path traversal.
-    - Xây `JobProgressPanel.vue` & `JobsView.vue`: tạo Job bất đồng bộ với `max_actions`, `budget_ms`, `audit_seed`, `audit_ratio`; tự động polling `GET /jobs/{id}`, tự dừng khi tới trạng thái kết thúc (`COMPLETED`/`PARTIAL_FAILED`/`CANCELLED`/`FAILED`), cleanup interval trong `onUnmounted`, hỗ trợ nút **Làm mới**, **Hủy Job**, **Retry ảnh lỗi** và bảng lỗi từng ảnh đã cô lập.
+  - **`A2-02` (Upload Images & Auto-Label 1-click + Async Job Polling):**
+    - Bỏ trang quản lý Dataset dư thừa (do mô hình đã train trên Colab), thay bằng trang chính **`UploadLabelView.vue` (`/upload`)** tập trung 100% vào luồng: kéo thả 1 hoặc nhiều ảnh / chọn cả thư mục / file `.zip` → xem trước lưới thumbnail ảnh trực tiếp (có nút bỏ từng ảnh) → bấm 1 nút **"Upload & Chạy Model Auto-Label"** (gọi `POST /datasets` + tự khởi chạy `POST /jobs` `202` + polling trực tiếp ngay trên trang).
+    - Nâng cấp `mockClient.ts` tạo preview ảnh thật (`URL.createObjectURL`) và sinh nhãn mock `v0`/`v1` cho đúng ảnh người dùng vừa tải lên; khi Job hoàn tất hiện lưới kết quả click thẳng vào đúng ảnh đó trong `InspectorView.vue` (`/inspector?dataset_id=...&image_id=...`).
+    - Xây `JobProgressPanel.vue` & `JobsView.vue`: theo dõi 6 bước pipeline stepper, tự động polling `GET /jobs/{id}`, dừng tự động khi kết thúc và dọn timer trong `onUnmounted`, hỗ trợ **Hủy Job**, **Retry ảnh lỗi** và bảng lỗi từng ảnh cô lập.
   - **`A2-03` (Annotation Inspector: Overlay `xyxy` & Before/After `v0`/`v1`/`VERIFIED`):**
     - Xây `frontend/src/utils/geometry.ts` (`scaleBoxToDisplay`, `formatConfidence`) và `AnnotationCanvas.vue` vẽ ảnh + SVG overlay đúng tỷ lệ thực (cập nhật động theo `ResizeObserver`), hiển thị `class_name`, `confidence`, `provenance`, highlight `added`/`modified`/`removed` và lớp `REMOVED` nét đứt từ `v0`.
     - Xây `VersionDiffToggle.vue`, `BoxListPanel.vue`, `InspectorView.vue`: lọc theo 4 cờ Critic, hiển thị `audit_selected` & lý do Critic, chuyển đổi giữa `v0 (PROVISIONAL bất biến)`, `v1 (PROVISIONAL candidate)`, `VERIFIED`, cùng 3 chế độ xem **Đơn phiên bản / Diff Overlay / So sánh song song Before–After**.
@@ -29,7 +30,7 @@
   - `frontend/src/types/api.ts`, `frontend/src/api/http.ts`, `frontend/src/api/client.ts`, `frontend/src/utils/geometry.ts`
   - `frontend/src/mocks/fixtures.ts`, `frontend/src/mocks/mockClient.ts`
   - `frontend/src/components/AppLayout.vue`, `DatasetUploader.vue`, `JobProgressPanel.vue`, `AnnotationCanvas.vue`, `VersionDiffToggle.vue`, `BoxListPanel.vue`
-  - `frontend/src/views/DatasetsView.vue`, `JobsView.vue`, `InspectorView.vue`, `ReviewQueueView.vue`, `ObservabilityView.vue`
+  - `frontend/src/views/UploadLabelView.vue`, `JobsView.vue`, `InspectorView.vue`, `ReviewQueueView.vue`, `ObservabilityView.vue`
   - `tests/frontend/DatasetsJobs.spec.ts`, `tests/frontend/AnnotationCanvas.spec.ts`
   - `report/2026-12-05/agent-2.md`
   - **Nâng cấp giao diện hiện đại — Obsidian Glassmorphic Vision Studio (`A2-01`..`A2-03`):**
@@ -67,7 +68,7 @@
 ## E. Báo cáo kiểm thử (Bắt buộc — Không tự tạo kết quả)
 
 1. **Đã kiểm tra code (self-review `git diff` & `git status`) chưa?** `ĐÃ KIỂM TRA` — 100% file mới nằm trong `frontend/`, `tests/frontend/` và `report/2026-12-05/agent-2.md`; `node_modules/` và `dist/` được ignore qua `frontend/.gitignore`; không có thay đổi ngoài phạm vi `agent-2`.
-2. **Đã chạy unit test chưa?** `PASSED` — `npm test` (`vitest run`) chạy 2 file test, **9/9 test passed**.
+2. **Đã chạy unit test chưa?** `PASSED` — `npm test` (`vitest run`) chạy 2 file test, **10/10 test passed**.
 3. **Đã chạy integration test chưa?** `CHƯA TEST` — Chưa có FastAPI backend của `agent-3` (`A3-01`..`A3-03`) nên chưa test nối API thật tại `IC1`.
 4. **Đã chạy build chưa?** `PASSED` — `npm run build` (`vite build`) tạo bundle production thành công (`63 modules`, `152.39 kB` JS, `7.42 kB` CSS, exit code `0`).
 5. **Đã chạy lint và type-check chưa?** `PASSED` — `npm run lint` (`eslint src`), lint riêng `tests/frontend`, và `npx vue-tsc --noEmit` đều thoát mã `0` (0 error, 0 warning).
@@ -77,8 +78,8 @@
    | Lint (`frontend/src`) | `npm run lint` (trong `frontend/`) | `PASSED` | `LINT_EXIT=0` (0 errors, 0 warnings) |
    | Lint (`tests/frontend`) | `.\frontend\node_modules\.bin\eslint.cmd --config frontend\eslint.config.js tests\frontend` | `PASSED` | `TEST_LINT_EXIT=0` (0 errors, 0 warnings) |
    | Type-check (`vue-tsc`) | `npx vue-tsc --noEmit` (trong `frontend/`) | `PASSED` | `TSC_EXIT=0` |
-   | Unit / Component test | `npm test` (`vitest run` trong `frontend/`) | `PASSED` | `Test Files 2 passed (2), Tests 9 passed (9)` (`AnnotationCanvas.spec.ts` 3/3, `DatasetsJobs.spec.ts` 6/6) |
-   | Production build | `npm run build` (`vite build` trong `frontend/`) | `PASSED` | `built in 4.94s`, `dist/assets/index-*.js 180.54 kB`, `BUILD_EXIT=0` |
+   | Unit / Component test | `npm test` (`vitest run` trong `frontend/`) | `PASSED` | `Test Files 2 passed (2), Tests 10 passed (10)` (`AnnotationCanvas.spec.ts` 3/3, `DatasetsJobs.spec.ts` 7/7) |
+   | Production build | `npm run build` (`vite build` trong `frontend/`) | `PASSED` | `built in 3.35s`, `dist/assets/index-*.js 185.25 kB`, `BUILD_EXIT=0` |
    | Integration test API thật (`IC1`) | *(chưa chạy — chờ FastAPI `agent-3`)* | `CHƯA TEST` | Đang chờ `A3-00`..`A3-03` |
 7. **Có lỗi nào phát sinh không?**
    - Trong lần chạy thử đầu tiên gặp 2 lỗi cấu hình đường dẫn cho thư mục `../tests/frontend`: (a) ESLint 9 từ chối lint đường dẫn ngoài base directory của `eslint.config.js`; (b) Vite không tự resolve `@vue/test-utils` từ thư mục ngang cấp `../tests/frontend`.

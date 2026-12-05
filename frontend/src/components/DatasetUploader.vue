@@ -1,22 +1,54 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import { apiClient } from '@/api/client'
 import { BDD100K_CLASS_MAP } from '@/mocks/fixtures'
-import type { ClassMap, Dataset, DatasetSplit } from '@/types/api'
+import type { ClassMap, Dataset, DatasetSplit, Job } from '@/types/api'
+
+interface QueuedFile {
+  id: string
+  file: File
+  isZip: boolean
+  previewUrl: string | null
+}
+
+const props = withDefaults(
+  defineProps<{
+    autoStartJob?: boolean
+  }>(),
+  {
+    autoStartJob: false,
+  },
+)
 
 const emit = defineEmits<{
   (e: 'uploaded', dataset: Dataset): void
+  (e: 'job-started', payload: { dataset: Dataset; job: Job }): void
 }>()
 
-const name = ref('BDD100K Batch')
+const IMAGE_EXT = /\.(jpg|jpeg|png|bmp|webp)$/i
+
+function buildDefaultBatchName(): string {
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `Auto-Label ${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`
+}
+
+const name = ref(buildDefaultBatchName())
 const split = ref<DatasetSplit>('demo')
-const selectedFiles = ref<File[]>([])
+const maxActions = ref(2)
+const budgetMs = ref(60000)
+const auditSeed = ref(42)
+const auditRatio = ref(0.1)
+
+const queuedFiles = ref<QueuedFile[]>([])
 const classMapText = ref(JSON.stringify(BDD100K_CLASS_MAP, null, 2))
-const showClassMapEditor = ref(false)
+const showAdvanced = ref(false)
 const isDragging = ref(false)
 const submitting = ref(false)
 const errorMessage = ref<string | null>(null)
 const lastResult = ref<Dataset | null>(null)
+
+const selectedFiles = computed(() => queuedFiles.value.map((q) => q.file))
 
 const parsedClassMap = computed<{ value: ClassMap | null; error: string | null }>(() => {
   try {
@@ -42,17 +74,77 @@ const validRatioPct = computed(() => {
   return sum > 0 ? Math.round((lastResult.value.valid_image_count / sum) * 100) : 0
 })
 
+function createPreview(file: File): string | null {
+  if (!IMAGE_EXT.test(file.name) || file.size === 0) return null
+  if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+    try {
+      return URL.createObjectURL(file)
+    } catch {
+      return null
+    }
+  }
+  return null
+}
+
+function revokePreview(url: string | null): void {
+  if (url && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+    try {
+      URL.revokeObjectURL(url)
+    } catch {
+      // Ignore cleanup errors in non-browser test environments
+    }
+  }
+}
+
+function addFiles(files: File[], replace = false): void {
+  if (replace) {
+    clearAllFiles()
+  }
+  const incoming: QueuedFile[] = files.map((file, idx) => ({
+    id: `${file.name}-${file.size}-${Date.now()}-${idx}`,
+    file,
+    isZip: file.name.toLowerCase().endsWith('.zip'),
+    previewUrl: createPreview(file),
+  }))
+  queuedFiles.value = [...queuedFiles.value, ...incoming]
+  errorMessage.value = null
+}
+
+function removeFile(id: string): void {
+  const target = queuedFiles.value.find((q) => q.id === id)
+  if (target) {
+    revokePreview(target.previewUrl)
+  }
+  queuedFiles.value = queuedFiles.value.filter((q) => q.id !== id)
+}
+
+function clearAllFiles(): void {
+  for (const item of queuedFiles.value) {
+    revokePreview(item.previewUrl)
+  }
+  queuedFiles.value = []
+}
+
 function onFileChange(event: Event): void {
   const input = event.target as HTMLInputElement
-  selectedFiles.value = input.files ? Array.from(input.files) : []
-  errorMessage.value = null
+  const files = input.files ? Array.from(input.files) : []
+  if (files.length > 0) {
+    addFiles(files, false)
+  }
+}
+
+function onFolderChange(event: Event): void {
+  const input = event.target as HTMLInputElement
+  const files = input.files ? Array.from(input.files) : []
+  if (files.length > 0) {
+    addFiles(files, false)
+  }
 }
 
 function onDrop(event: DragEvent): void {
   isDragging.value = false
   if (event.dataTransfer?.files && event.dataTransfer.files.length > 0) {
-    selectedFiles.value = Array.from(event.dataTransfer.files)
-    errorMessage.value = null
+    addFiles(Array.from(event.dataTransfer.files), false)
   }
 }
 
@@ -62,15 +154,15 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-async function handleSubmit(): Promise<void> {
+async function runUpload(startJobAfterUpload: boolean): Promise<void> {
   errorMessage.value = null
 
   if (!name.value.trim()) {
-    errorMessage.value = 'Vui lòng nhập tên dataset.'
+    errorMessage.value = 'Vui lòng nhập tên batch ảnh.'
     return
   }
   if (selectedFiles.value.length === 0) {
-    errorMessage.value = 'Vui lòng chọn file ZIP hoặc danh sách ảnh trước khi tải lên.'
+    errorMessage.value = 'Vui lòng chọn ảnh hoặc file ZIP trước khi tải lên.'
     return
   }
   if (parsedClassMap.value.error || !parsedClassMap.value.value) {
@@ -88,26 +180,58 @@ async function handleSubmit(): Promise<void> {
     })
     lastResult.value = dataset
     emit('uploaded', dataset)
+
+    if (startJobAfterUpload && dataset.valid_image_count > 0) {
+      const job = await apiClient.createJob({
+        dataset_id: dataset.id,
+        max_actions: Number(maxActions.value),
+        budget_ms: Number(budgetMs.value),
+        audit_seed: Number(auditSeed.value),
+        audit_ratio: Number(auditRatio.value),
+      })
+      emit('job-started', { dataset, job })
+    }
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : 'Lỗi không xác định khi tải dataset.'
+    errorMessage.value = err instanceof Error ? err.message : 'Lỗi không xác định khi tải ảnh lên.'
   } finally {
     submitting.value = false
   }
 }
+
+async function handleSubmit(): Promise<void> {
+  await runUpload(props.autoStartJob)
+}
+
+onUnmounted(() => {
+  clearAllFiles()
+})
 </script>
 
 <template>
   <section class="card" data-testid="dataset-uploader">
     <div class="card-header">
       <div>
-        <h3 style="margin-bottom: 3px">Tải lên Dataset BDD100K</h3>
+        <h3 style="margin-bottom: 3px">Chọn ảnh cần Model tự động gán nhãn</h3>
         <span class="muted" style="font-size: 12.5px">
-          Hỗ trợ <code>.zip</code> hoặc chọn nhiều ảnh; tự động validate định dạng, lọc trùng SHA-256 và chặn ZIP path traversal.
+          Kéo thả 1 hoặc nhiều ảnh (<code>.jpg</code>, <code>.png</code>, <code>.webp</code>), chọn cả thư mục hoặc nạp file <code>.zip</code>.
         </span>
       </div>
-      <button type="button" class="btn btn-sm" @click="showClassMapEditor = !showClassMapEditor">
-        {{ showClassMapEditor ? 'Ẩn class_map JSON' : 'Cấu hình class_map (10 lớp)' }}
-      </button>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <label class="btn btn-sm folder-btn">
+          Chọn thư mục ảnh
+          <input
+            type="file"
+            webkitdirectory
+            multiple
+            class="dropzone-input"
+            :disabled="submitting"
+            @change="onFolderChange"
+          />
+        </label>
+        <button type="button" class="btn btn-sm" @click="showAdvanced = !showAdvanced">
+          {{ showAdvanced ? 'Ẩn cấu hình nâng cao' : 'Cấu hình nâng cao' }}
+        </button>
+      </div>
     </div>
 
     <div v-if="errorMessage" class="alert-error" role="alert" data-testid="upload-error">
@@ -115,114 +239,211 @@ async function handleSubmit(): Promise<void> {
     </div>
 
     <form @submit.prevent="handleSubmit">
-      <div class="upload-layout">
-        <div
-          class="dropzone"
-          :class="{ dragging: isDragging, 'has-files': selectedFiles.length > 0 }"
-          @dragover.prevent="isDragging = true"
-          @dragleave.prevent="isDragging = false"
-          @drop.prevent="onDrop"
-        >
-          <input
-            id="dataset-files"
-            type="file"
-            multiple
-            accept=".zip,.jpg,.jpeg,.png,.bmp,.webp"
-            class="dropzone-input"
-            :disabled="submitting"
-            @change="onFileChange"
-          />
-          <label for="dataset-files" class="dropzone-label">
-            <div class="upload-icon-well" aria-hidden="true">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M12 16V4m0 0-4 4m4-4 4 4M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </div>
-            <span class="dropzone-title">
-              {{ selectedFiles.length > 0 ? `Đã chọn ${selectedFiles.length} file sẵn sàng kiểm định` : 'Kéo thả file ZIP / ảnh BDD100K hoặc bấm để chọn' }}
-            </span>
-            <span class="dropzone-sub">
-              Định dạng hợp lệ: .zip, .jpg, .jpeg, .png, .bmp, .webp
-            </span>
-          </label>
-
-          <div v-if="selectedFiles.length > 0" class="file-chips">
-            <span v-for="file in selectedFiles.slice(0, 6)" :key="file.name + file.size" class="file-chip mono">
-              <span class="ext-tag">{{ file.name.split('.').pop()?.toUpperCase() }}</span>
-              {{ file.name }} <small class="muted">({{ formatSize(file.size) }})</small>
-            </span>
-            <span v-if="selectedFiles.length > 6" class="file-chip">
-              +{{ selectedFiles.length - 6 }} file khác
-            </span>
+      <div
+        class="dropzone"
+        :class="{ dragging: isDragging, 'has-files': queuedFiles.length > 0 }"
+        @dragover.prevent="isDragging = true"
+        @dragleave.prevent="isDragging = false"
+        @drop.prevent="onDrop"
+      >
+        <input
+          id="dataset-files"
+          type="file"
+          multiple
+          accept=".zip,.jpg,.jpeg,.png,.bmp,.webp"
+          class="dropzone-input"
+          :disabled="submitting"
+          @change="onFileChange"
+        />
+        <label for="dataset-files" class="dropzone-label">
+          <div class="upload-icon-well" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M12 16V4m0 0-4 4m4-4 4 4M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
           </div>
+          <span class="dropzone-title">
+            {{
+              queuedFiles.length > 0
+                ? `Đã chọn ${queuedFiles.length} file — bấm để thêm ảnh hoặc kéo thả tiếp`
+                : 'Kéo thả ảnh / file ZIP vào đây hoặc bấm để chọn từ máy'
+            }}
+          </span>
+          <span class="dropzone-sub">
+            Hệ thống tự kiểm tra ảnh hỏng, lọc ảnh trùng SHA-256 và chặn ZIP path traversal trước khi đưa vào YOLO
+          </span>
+        </label>
+      </div>
+
+      <div v-if="queuedFiles.length > 0" class="preview-section" data-testid="selected-images-preview">
+        <div class="preview-bar">
+          <strong>Danh sách ảnh chuẩn bị gán nhãn ({{ queuedFiles.length }} file)</strong>
+          <button type="button" class="btn btn-sm" :disabled="submitting" @click="clearAllFiles">
+            Xóa tất cả
+          </button>
         </div>
 
-        <div class="meta-col">
-          <div class="field">
-            <label for="dataset-name">Tên Dataset</label>
-            <input
-              id="dataset-name"
-              v-model="name"
-              type="text"
-              placeholder="Ví dụ: BDD100K Demo 30 ảnh"
-              :disabled="submitting"
-            />
+        <div class="preview-grid">
+          <div v-for="item in queuedFiles.slice(0, 12)" :key="item.id" class="preview-card">
+            <div class="preview-thumb-box">
+              <img
+                v-if="item.previewUrl"
+                :src="item.previewUrl"
+                :alt="item.file.name"
+                class="preview-thumb"
+              />
+              <div v-else class="preview-placeholder mono">
+                {{ item.isZip ? 'ZIP ARCHIVE' : (item.file.name.split('.').pop()?.toUpperCase() || 'FILE') }}
+              </div>
+              <button
+                type="button"
+                class="remove-btn"
+                title="Bỏ file này"
+                :disabled="submitting"
+                @click="removeFile(item.id)"
+              >
+                ×
+              </button>
+            </div>
+            <div class="preview-caption">
+              <span class="mono preview-name" :title="item.file.name">{{ item.file.name }}</span>
+              <span class="muted" style="font-size: 11px">{{ formatSize(item.file.size) }}</span>
+            </div>
           </div>
 
-          <div class="field">
-            <label for="dataset-split">Split dữ liệu</label>
-            <select id="dataset-split" v-model="split" :disabled="submitting">
-              <option value="demo">demo (≥30 ảnh kiểm thử E2E)</option>
-              <option value="train">train</option>
-              <option value="val">val</option>
-              <option value="test">test (chặn cập nhật MemoryStat)</option>
-            </select>
+          <div v-if="queuedFiles.length > 12" class="preview-more">
+            <strong>+{{ queuedFiles.length - 12 }}</strong>
+            <span>ảnh khác đã sẵn sàng</span>
           </div>
+        </div>
+      </div>
 
+      <div class="action-bar">
+        <div class="field" style="flex: 1 1 240px">
+          <label for="dataset-name">Tên đợt gán nhãn (Batch)</label>
+          <input
+            id="dataset-name"
+            v-model="name"
+            type="text"
+            placeholder="Ví dụ: Giao thông Quận 1 — 50 ảnh"
+            :disabled="submitting"
+          />
+        </div>
+
+        <div class="field" style="width: 120px">
+          <label for="upload-max-actions">max_actions</label>
+          <input
+            id="upload-max-actions"
+            v-model.number="maxActions"
+            type="number"
+            min="0"
+            max="10"
+            :disabled="submitting"
+          />
+        </div>
+
+        <div class="field" style="width: 145px">
+          <label for="upload-budget-ms">budget_ms</label>
+          <input
+            id="upload-budget-ms"
+            v-model.number="budgetMs"
+            type="number"
+            min="1000"
+            step="1000"
+            :disabled="submitting"
+          />
+        </div>
+
+        <div class="submit-actions">
           <button
             type="submit"
             class="btn btn-primary"
-            style="width: 100%; padding: 10px 14px"
+            style="padding: 10px 20px"
             data-testid="upload-submit-btn"
             :disabled="submitting"
           >
-            {{ submitting ? 'Đang kiểm tra & tải lên...' : 'Upload & Kiểm tra Dataset' }}
+            {{
+              submitting
+                ? 'Đang gửi ảnh vào Model...'
+                : autoStartJob
+                  ? 'Upload & Chạy Model Auto-Label'
+                  : 'Upload & Kiểm tra ảnh'
+            }}
+          </button>
+          <button
+            v-if="autoStartJob"
+            type="button"
+            class="btn"
+            style="padding: 10px 14px"
+            data-testid="upload-validate-only-btn"
+            :disabled="submitting"
+            @click="runUpload(false)"
+          >
+            Chỉ kiểm tra ảnh
           </button>
         </div>
       </div>
 
-      <div v-if="split === 'test'" class="alert-info" style="margin-top: 14px; margin-bottom: 0">
-        <strong>Ràng buộc R09:</strong> Dữ liệu thuộc split <code>test</code> chỉ dùng đánh giá độc lập;
-        Backend tuyệt đối không cập nhật <code>MemoryStat</code> từ các ảnh này.
-      </div>
+      <div v-if="showAdvanced" class="advanced-box">
+        <div class="form-row">
+          <div class="field" style="width: 220px">
+            <label for="dataset-split">Split (mặc định demo)</label>
+            <select id="dataset-split" v-model="split" :disabled="submitting">
+              <option value="demo">demo (auto-label thường)</option>
+              <option value="val">val</option>
+              <option value="test">test (chặn cập nhật MemoryStat)</option>
+            </select>
+          </div>
+          <div class="field" style="width: 120px">
+            <label for="upload-audit-seed">audit_seed</label>
+            <input id="upload-audit-seed" v-model.number="auditSeed" type="number" :disabled="submitting" />
+          </div>
+          <div class="field" style="width: 130px">
+            <label for="upload-audit-ratio">audit_ratio (0–1)</label>
+            <input
+              id="upload-audit-ratio"
+              v-model.number="auditRatio"
+              type="number"
+              min="0"
+              max="1"
+              step="0.05"
+              :disabled="submitting"
+            />
+          </div>
+        </div>
 
-      <div v-if="showClassMapEditor" class="field" style="margin-top: 14px">
-        <label for="class-map-json">class_map (JSON — chuẩn 10 lớp BDD100K)</label>
-        <textarea
-          id="class-map-json"
-          v-model="classMapText"
-          rows="6"
-          class="mono"
-          :disabled="submitting"
-        />
-        <span v-if="parsedClassMap.error" style="color: var(--danger); font-size: 12.5px">
-          {{ parsedClassMap.error }}
-        </span>
+        <div v-if="split === 'test'" class="alert-info">
+          <strong>Ràng buộc R09:</strong> Ảnh đánh dấu split <code>test</code> sẽ bị Backend chặn cập nhật
+          <code>MemoryStat</code>.
+        </div>
+
+        <div class="field">
+          <label for="class-map-json">class_map (JSON — khớp nhãn weights đã train trên Colab)</label>
+          <textarea
+            id="class-map-json"
+            v-model="classMapText"
+            rows="5"
+            class="mono"
+            :disabled="submitting"
+          />
+          <span v-if="parsedClassMap.error" style="color: var(--danger); font-size: 12.5px">
+            {{ parsedClassMap.error }}
+          </span>
+        </div>
       </div>
     </form>
 
     <div v-if="lastResult" class="upload-summary" data-testid="upload-summary">
       <div class="card-header" style="margin-bottom: 10px">
         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
-          <h4 style="margin: 0; font-size: 14px">Kết quả kiểm định</h4>
+          <h4 style="margin: 0; font-size: 14px">Kết quả tiếp nhận ảnh</h4>
           <code class="mono">{{ lastResult.id }}</code>
-          <span class="muted" style="font-size: 12px">Tỷ lệ sạch: {{ validRatioPct }}%</span>
+          <span class="muted" style="font-size: 12px">Tỷ lệ ảnh hợp lệ: {{ validRatioPct }}%</span>
         </div>
         <div class="summary-pills">
           <span class="badge badge-verified">Hợp lệ: {{ lastResult.valid_image_count }}</span>
@@ -258,17 +479,10 @@ async function handleSubmit(): Promise<void> {
 </template>
 
 <style scoped>
-.upload-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(260px, 1fr);
-  gap: 18px;
-  align-items: stretch;
-}
-
-@media (max-width: 820px) {
-  .upload-layout {
-    grid-template-columns: 1fr;
-  }
+.folder-btn {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
 }
 
 .dropzone {
@@ -276,7 +490,7 @@ async function handleSubmit(): Promise<void> {
   border: 1.5px dashed var(--border-strong);
   border-radius: var(--radius);
   background: var(--surface-muted);
-  padding: 24px 18px;
+  padding: 28px 20px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -295,6 +509,7 @@ async function handleSubmit(): Promise<void> {
 .dropzone.has-files {
   border-style: solid;
   border-color: var(--primary-border);
+  padding: 18px 20px;
 }
 
 .dropzone-input {
@@ -315,10 +530,10 @@ async function handleSubmit(): Promise<void> {
 }
 
 .upload-icon-well {
-  width: 48px;
-  height: 48px;
-  border-radius: 13px;
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.24), rgba(34, 211, 238, 0.16));
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.25), rgba(34, 211, 238, 0.16));
   border: 1px solid var(--primary-border);
   color: var(--cyan);
   display: grid;
@@ -327,7 +542,7 @@ async function handleSubmit(): Promise<void> {
 
 .dropzone-title {
   font-weight: 600;
-  font-size: 14px;
+  font-size: 14.5px;
   color: var(--text);
 }
 
@@ -336,40 +551,133 @@ async function handleSubmit(): Promise<void> {
   color: var(--text-muted);
 }
 
-.file-chips {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  margin-top: 12px;
-}
-
-.file-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11.5px;
+.preview-section {
+  margin-top: 16px;
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
   background: var(--bg-elevated);
-  border: 1px solid var(--border-strong);
-  padding: 3px 9px;
-  border-radius: 999px;
-  color: var(--text-secondary);
 }
 
-.ext-tag {
-  font-size: 9.5px;
+.preview-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
+.preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  gap: 10px;
+}
+
+.preview-card {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--surface-solid);
+}
+
+.preview-thumb-box {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  background: #040711;
+  display: grid;
+  place-items: center;
+}
+
+.preview-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.preview-placeholder {
+  font-size: 11px;
   font-weight: 700;
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--primary-soft);
+  color: #38bdf8;
+  letter-spacing: 0.04em;
+}
+
+.remove-btn {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(15, 23, 42, 0.82);
+  color: #ffffff;
+  font-size: 14px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+
+.remove-btn:hover {
+  background: #dc2626;
+  border-color: #dc2626;
+}
+
+.preview-caption {
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.preview-name {
+  font-size: 11px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-more {
+  border: 1px dashed var(--border-strong);
+  border-radius: 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 12px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.preview-more strong {
+  font-size: 18px;
   color: var(--primary-hover);
 }
 
-.meta-col {
+.action-bar {
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.submit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.advanced-box {
+  margin-top: 16px;
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
 }
 
 .upload-summary {
