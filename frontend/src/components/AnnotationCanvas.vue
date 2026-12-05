@@ -253,78 +253,77 @@ onUnmounted(() => {
 
 <style scoped>
 .canvas-wrapper {
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: #040711;
+  background: #121215;
   overflow: hidden;
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-sm);
 }
 
 .canvas-chrome {
-  background: #0a1020;
-  color: #f1f5f9;
-  padding: 9px 14px;
-  font-size: 12.5px;
+  background: #18181b;
+  color: #f4f4f5;
+  padding: 8px 12px;
+  font-size: 12px;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  border-bottom: 1px solid #27272a;
 }
 
 .chrome-left,
 .chrome-right {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
 }
 
 .chrome-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: #22d3ee;
-  box-shadow: 0 0 10px #22d3ee;
+  background: #34d399;
 }
 
 .chrome-meta {
   font-size: 11.5px;
-  color: #94a3b8;
+  color: #a1a1aa;
 }
 
 .hud-btn {
   padding: 3px 9px;
-  border-radius: 6px;
-  border: 1px solid rgba(148, 163, 184, 0.3);
-  background: rgba(30, 41, 59, 0.8);
-  color: #e2e8f0;
+  border-radius: 5px;
+  border: 1px solid #3f3f46;
+  background: #27272a;
+  color: #e4e4e7;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .hud-btn:hover {
-  background: rgba(51, 65, 85, 0.95);
-  border-color: rgba(148, 163, 184, 0.55);
+  background: #3f3f46;
+  border-color: #52525b;
   color: #ffffff;
 }
 
 .hud-btn.active {
-  background: rgba(79, 70, 229, 0.45);
-  border-color: rgba(129, 140, 248, 0.7);
-  color: #ffffff;
+  background: #fafafa;
+  border-color: #fafafa;
+  color: #09090b;
 }
 
 .hud-btn.active:hover {
-  background: rgba(79, 70, 229, 0.65);
-  color: #ffffff;
+  background: #e4e4e7;
+  color: #09090b;
 }
 
 .stage {
   position: relative;
   width: 100%;
   line-height: 0;
-  background: #020617;
+  background: #121215;
 }
 
 .stage-image {
@@ -344,7 +343,7 @@ onUnmounted(() => {
 
 .box-group {
   cursor: pointer;
-  transition: opacity 0.16s ease;
+  transition: opacity 0.14s ease;
 }
 
 .box-group.dimmed {
@@ -360,14 +359,14 @@ onUnmounted(() => {
 }
 
 .canvas-legend {
-  background: #0a1020;
-  border-top: 1px solid rgba(148, 163, 184, 0.14);
-  padding: 8px 14px;
+  background: #18181b;
+  border-top: 1px solid #27272a;
+  padding: 7px 12px;
   display: flex;
   flex-wrap: wrap;
   gap: 14px;
   font-size: 11.5px;
-  color: #cbd5e1;
+  color: #d4d4d8;
 }
 
 .legend-item {

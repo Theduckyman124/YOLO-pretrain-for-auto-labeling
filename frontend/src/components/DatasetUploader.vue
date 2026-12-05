@@ -489,27 +489,26 @@ onUnmounted(() => {
   position: relative;
   border: 1.5px dashed var(--border-strong);
   border-radius: var(--radius);
-  background: var(--surface-muted);
-  padding: 28px 20px;
+  background: var(--bg);
+  padding: 24px 20px;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
   text-align: center;
-  transition: all 0.2s ease;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 
 .dropzone:hover,
 .dropzone.dragging {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  box-shadow: var(--glow-primary);
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .dropzone.has-files {
   border-style: solid;
-  border-color: var(--primary-border);
-  padding: 18px 20px;
+  border-color: var(--border-strong);
+  padding: 16px 20px;
 }
 
 .dropzone-input {
@@ -530,12 +529,12 @@ onUnmounted(() => {
 }
 
 .upload-icon-well {
-  width: 50px;
-  height: 50px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.25), rgba(34, 211, 238, 0.16));
-  border: 1px solid var(--primary-border);
-  color: var(--cyan);
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
   display: grid;
   place-items: center;
 }
@@ -585,7 +584,7 @@ onUnmounted(() => {
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 10;
-  background: #040711;
+  background: #121215;
   display: grid;
   place-items: center;
 }
@@ -695,14 +694,13 @@ onUnmounted(() => {
 .health-bar {
   height: 6px;
   border-radius: 999px;
-  background: var(--danger-bg);
+  background: var(--surface-muted);
   overflow: hidden;
-  border: 1px solid var(--border);
 }
 
 .health-bar-fill {
   height: 100%;
-  background: linear-gradient(90deg, #10b981, #22d3ee);
-  transition: width 0.3s ease;
+  background: var(--ok);
+  transition: width 0.25s ease;
 }
 </style>

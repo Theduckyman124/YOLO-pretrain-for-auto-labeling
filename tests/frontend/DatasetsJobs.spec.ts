@@ -39,9 +39,9 @@ describe('A2-01 / A2-02: Layout Mock Banner, Dataset Upload & Job Polling', () =
     await flushPromises()
     expect(wrapper.find('[data-testid="mock-mode-banner"]').exists()).toBe(false)
 
-    expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
-    await wrapper.find('[data-testid="toggle-theme-btn"]').trigger('click')
     expect(document.documentElement.getAttribute('data-theme')).toBe('light')
+    await wrapper.find('[data-testid="toggle-theme-btn"]').trigger('click')
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
   })
 
   it('validates missing files before submitting dataset upload', async () => {

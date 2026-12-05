@@ -271,25 +271,22 @@ onMounted(() => {
 
 <template>
   <div data-testid="review-queue-view">
-    <div class="page-hero">
+    <header class="page-header">
       <div>
-        <div class="hero-eyebrow">STEP 05 • HUMAN CORRECTION &amp; CVAT COCO ROUND-TRIP</div>
-        <h1>Review Queue &amp; CVAT Correction</h1>
-        <p>
-          Export nhãn đề xuất sang <strong>CVAT (COCO 1.0)</strong> để đội kiểm duyệt chỉnh sửa rồi
-          <code>import-review</code> ngược lại, hoặc sửa trực tiếp bounding box trên Web và chốt
-          <code>VERIFIED</code>.
-        </p>
+        <h1>Review &amp; CVAT Correction</h1>
+        <p>Xuất nhãn COCO 1.0 sang CVAT rồi import ngược lại, hoặc sửa bounding box trực tiếp để xác nhận <code>VERIFIED</code>.</p>
       </div>
-      <div class="field" style="min-width: 240px">
-        <label for="review-dataset-select">Batch ảnh đang duyệt</label>
-        <select id="review-dataset-select" v-model="selectedDatasetId">
-          <option v-for="ds in datasets" :key="ds.id" :value="ds.id">
-            {{ ds.name }} ({{ ds.valid_image_count }} ảnh)
-          </option>
-        </select>
+      <div class="page-actions">
+        <div class="field" style="min-width: 240px">
+          <label for="review-dataset-select">Batch ảnh</label>
+          <select id="review-dataset-select" v-model="selectedDatasetId">
+            <option v-for="ds in datasets" :key="ds.id" :value="ds.id">
+              {{ ds.name }} ({{ ds.valid_image_count }} ảnh)
+            </option>
+          </select>
+        </div>
       </div>
-    </div>
+    </header>
 
     <CocoImportExport :dataset-id="selectedDatasetId" @imported="handleCvatImported" />
 
@@ -480,23 +477,23 @@ onMounted(() => {
 
 .queue-item {
   text-align: left;
-  padding: 10px;
-  border-radius: 9px;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: var(--bg-elevated);
+  background: var(--surface);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .queue-item:hover {
-  border-color: var(--primary);
+  border-color: var(--border-strong);
   background: var(--surface-hover);
 }
 
 .queue-item.active {
-  border-color: var(--primary);
-  background: var(--primary-soft);
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .queue-item-top,
@@ -522,24 +519,24 @@ onMounted(() => {
 }
 
 .canvas-shell {
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   overflow: hidden;
-  background: #040711;
-  box-shadow: var(--shadow-md);
+  background: #121215;
+  box-shadow: var(--shadow-sm);
 }
 
 .canvas-top {
-  background: #0a1020;
-  color: #f1f5f9;
-  padding: 9px 14px;
+  background: #18181b;
+  color: #f4f4f5;
+  padding: 8px 12px;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
-  font-size: 12.5px;
+  border-bottom: 1px solid #27272a;
+  font-size: 12px;
 }
 
 .editor-stage {

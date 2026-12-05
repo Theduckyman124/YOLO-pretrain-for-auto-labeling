@@ -1,4 +1,4 @@
-<script setup lang="ts">
+ạn có <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { apiClient } from '@/api/client'
@@ -52,20 +52,16 @@ function handleJobUpdated(updated: Job): void {
 
 <template>
   <div data-testid="upload-label-view">
-    <div class="page-hero">
+    <header class="page-header">
       <div>
-        <div class="hero-eyebrow">COLAB WEIGHTS READY • UPLOAD IMAGES → AUTO-LABEL</div>
         <h1>Upload Images &amp; Auto-Label</h1>
-        <p>
-          Tải ảnh trực tiếp từ máy lên để mô hình YOLO (đã train trên Colab) tự động gán nhãn
-          <code>v0</code>, Critic phân loại 4 cờ rủi ro và Orchestrator chạy sửa lỗi <code>v1</code>.
-        </p>
+        <p>Tải ảnh hoặc file ZIP lên để chạy YOLO pretrained, phân loại rủi ro Critic và sửa nhãn tự động.</p>
       </div>
-      <div style="display: flex; gap: 8px; flex-wrap: wrap">
-        <RouterLink to="/inspector" class="btn btn-primary">Mở Inspector →</RouterLink>
+      <div class="page-actions">
         <RouterLink to="/jobs" class="btn">Lịch sử Jobs</RouterLink>
+        <RouterLink to="/inspector" class="btn btn-primary">Mở Inspector</RouterLink>
       </div>
-    </div>
+    </header>
 
     <DatasetUploader
       :auto-start-job="true"
@@ -133,7 +129,7 @@ function handleJobUpdated(updated: Job): void {
 
 <style scoped>
 .results-card {
-  border-top: 2px solid var(--ok);
+  border-color: var(--ok-border);
 }
 
 .results-grid {
@@ -144,25 +140,23 @@ function handleJobUpdated(updated: Job): void {
 
 .result-card {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius);
   overflow: hidden;
-  background: var(--bg-elevated);
+  background: var(--surface);
   display: flex;
   flex-direction: column;
-  transition: all 0.16s ease;
+  transition: border-color 0.14s ease;
 }
 
 .result-card:hover {
-  border-color: var(--primary);
-  transform: translateY(-2px);
-  box-shadow: var(--glow-primary);
+  border-color: var(--text-muted);
 }
 
 .result-thumb {
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
-  background: #020617;
+  background: #121215;
 }
 
 .result-meta {
@@ -187,3 +181,4 @@ function handleJobUpdated(updated: Job): void {
   gap: 6px;
 }
 </style>
+

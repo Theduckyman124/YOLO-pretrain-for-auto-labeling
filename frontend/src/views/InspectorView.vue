@@ -170,27 +170,25 @@ onMounted(() => {
 
 <template>
   <div data-testid="inspector-view">
-    <div class="page-hero">
+    <header class="page-header">
       <div>
-        <div class="hero-eyebrow">OPTICAL WORKBENCH • BEFORE / AFTER INSPECTOR</div>
         <h1>Annotation Inspector</h1>
-        <p>
-          Soi tọa độ <code>xyxy</code> theo tỷ lệ thực, đối chiếu <code>v0</code> (YOLO gốc bất biến),
-          <code>v1</code> (SAHI / DINO repair) và bản <code>VERIFIED</code>.
-        </p>
+        <p>Đối chiếu tọa độ <code>xyxy</code> giữa bản <code>v0</code> (YOLO gốc bất biến), <code>v1</code> (SAHI/DINO) và bản <code>VERIFIED</code>.</p>
       </div>
-      <RouterLink
-        :to="{
-          path: '/review-queue',
-          query: selectedDatasetId
-            ? { dataset_id: selectedDatasetId, image_id: selectedImageId || undefined }
-            : undefined,
-        }"
-        class="btn btn-primary"
-      >
-        Review &amp; Export CVAT →
-      </RouterLink>
-    </div>
+      <div class="page-actions">
+        <RouterLink
+          :to="{
+            path: '/review-queue',
+            query: selectedDatasetId
+              ? { dataset_id: selectedDatasetId, image_id: selectedImageId || undefined }
+              : undefined,
+          }"
+          class="btn btn-primary"
+        >
+          Review &amp; Export CVAT
+        </RouterLink>
+      </div>
+    </header>
 
     <section class="card" style="padding: 16px">
       <div class="form-row" style="margin-bottom: 12px">
@@ -384,50 +382,49 @@ onMounted(() => {
 }
 
 .pill-btn {
-  padding: 4px 11px;
-  border-radius: 999px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface-muted);
+  padding: 4px 10px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface);
   color: var(--text-secondary);
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: 500;
   font-family: 'JetBrains Mono', monospace;
 }
 
 .pill-btn:not(.active):hover {
-  border-color: var(--primary);
-  background: var(--btn-hover-bg);
-  color: var(--btn-hover-text);
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+  color: var(--text);
 }
 
 .pill-btn.active {
-  background: linear-gradient(135deg, #6366f1, #0ea5e9);
-  border-color: transparent;
-  color: #ffffff;
-  box-shadow: var(--glow-primary);
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-border);
+  color: var(--btn-primary-text);
 }
 
 .pill-btn.active:hover {
-  background: linear-gradient(135deg, #4f46e5, #0284c7);
-  border-color: transparent;
-  color: #ffffff;
+  background: var(--btn-primary-hover);
+  border-color: var(--btn-primary-hover);
+  color: var(--btn-primary-text);
 }
 
 .filmstrip {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 10px;
-  margin-top: 14px;
-  padding-top: 14px;
+  margin-top: 12px;
+  padding-top: 12px;
   border-top: 1px solid var(--border);
 }
 
 .thumb-card {
   text-align: left;
   padding: 6px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   border: 1px solid var(--border);
-  background: var(--bg-elevated);
+  background: var(--surface);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -435,22 +432,21 @@ onMounted(() => {
 }
 
 .thumb-card:hover {
-  border-color: var(--primary);
+  border-color: var(--text-muted);
   background: var(--surface-hover);
-  transform: translateY(-2px);
 }
 
 .thumb-card.active {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.35);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .thumb-img {
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
-  border-radius: 6px;
-  background: #020617;
+  border-radius: 4px;
+  background: #121215;
 }
 
 .thumb-meta {
@@ -476,15 +472,14 @@ onMounted(() => {
 }
 
 .status-indicator {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   flex-shrink: 0;
 }
 
 .status-indicator.verified {
   background: var(--ok);
-  box-shadow: 0 0 8px var(--ok);
 }
 
 .status-indicator.provisional {
@@ -494,29 +489,29 @@ onMounted(() => {
 .inspector-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(340px, 1fr);
-  gap: 18px;
+  gap: 16px;
   align-items: start;
 }
 
 .curtain-shell {
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: #040711;
+  background: #121215;
   overflow: hidden;
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-sm);
 }
 
 .curtain-header {
-  background: #0a1020;
-  color: #f1f5f9;
-  padding: 10px 14px;
-  font-size: 12.5px;
+  background: #18181b;
+  color: #f4f4f5;
+  padding: 8px 12px;
+  font-size: 12px;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  border-bottom: 1px solid #27272a;
 }
 
 .slider-control {
@@ -542,8 +537,7 @@ onMounted(() => {
   top: 0;
   bottom: 0;
   width: 2px;
-  background: #22d3ee;
-  box-shadow: 0 0 12px #22d3ee;
+  background: #ffffff;
   pointer-events: none;
 }
 
@@ -552,16 +546,16 @@ onMounted(() => {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
-  background: #0a1020;
-  border: 2px solid #22d3ee;
-  color: #22d3ee;
+  background: #18181b;
+  border: 1.5px solid #ffffff;
+  color: #ffffff;
   display: grid;
   place-items: center;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 @media (max-width: 1060px) {

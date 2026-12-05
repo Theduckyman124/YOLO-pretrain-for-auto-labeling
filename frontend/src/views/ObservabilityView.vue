@@ -66,20 +66,15 @@ onMounted(() => {
 
 <template>
   <div data-testid="observability-view">
-    <div class="page-hero">
+    <header class="page-header">
       <div>
-        <div class="hero-eyebrow">STEP 06 • M24 BENCHMARK, AGENT TRACE &amp; MEMORYSTAT</div>
-        <h1>Benchmark &amp; Observability</h1>
-        <p>
-          Đánh giá hiệu quả pipeline <strong>Baseline → Pilot</strong> theo đúng đề bài M24
-          (<code>Time Saved</code>, <code>Precision / Recall / F1</code>, <code>Correction Rate</code>),
-          đồng thời quan sát nhật ký điều phối Agent và bộ nhớ kinh nghiệm <code>MemoryStat</code>.
-        </p>
+        <h1>Benchmark &amp; Trace</h1>
+        <p>Đánh giá Baseline → Pilot (Time Saved, Precision/Recall, Correction Rate), bộ nhớ MemoryStat và nhật ký điều phối.</p>
       </div>
 
-      <div class="hero-controls">
+      <div class="page-actions">
         <div class="field" style="min-width: 220px">
-          <label for="obs-dataset-select">Batch ảnh đánh giá</label>
+          <label for="obs-dataset-select">Batch ảnh</label>
           <select id="obs-dataset-select" v-model="selectedDatasetId" :disabled="loading">
             <option v-for="ds in datasets" :key="ds.id" :value="ds.id">
               {{ ds.name }} ({{ ds.valid_image_count }} ảnh)
@@ -96,10 +91,10 @@ onMounted(() => {
           {{ loading ? 'Đang tải...' : 'Làm mới' }}
         </button>
         <RouterLink to="/review-queue" class="btn btn-primary">
-          Mở Review &amp; CVAT →
+          Review &amp; CVAT
         </RouterLink>
       </div>
-    </div>
+    </header>
 
     <div v-if="errorMessage" class="alert-error" role="alert" data-testid="observability-error">
       {{ errorMessage }}
@@ -116,12 +111,3 @@ onMounted(() => {
     <AgentTraceTable :events="actionEvents" />
   </div>
 </template>
-
-<style scoped>
-.hero-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 10px;
-}
-</style>

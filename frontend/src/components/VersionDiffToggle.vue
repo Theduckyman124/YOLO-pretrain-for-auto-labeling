@@ -94,47 +94,46 @@ const emit = defineEmits<{
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 14px;
-  padding: 12px 16px;
+  gap: 12px;
+  padding: 10px 14px;
   background: var(--surface);
-  backdrop-filter: blur(12px);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: var(--shadow-sm), var(--inner-highlight);
-  margin-bottom: 16px;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 14px;
 }
 
 .group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .group-label {
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   color: var(--text-muted);
 }
 
 .segmented {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 4px;
-  padding: 4px;
+  gap: 3px;
+  padding: 3px;
   background: var(--surface-muted);
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
 }
 
 .seg-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 11px;
-  border-radius: 6px;
+  padding: 4px 10px;
+  border-radius: 4px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
@@ -143,33 +142,21 @@ const emit = defineEmits<{
 }
 
 .seg-btn:hover:not(:disabled):not(.active) {
-  background: var(--btn-hover-bg);
-  border-color: var(--btn-hover-border);
-  color: var(--btn-hover-text);
+  background: var(--surface);
+  color: var(--text);
 }
 
 .seg-btn.active {
-  background: var(--primary);
-  color: #ffffff;
-  border-color: var(--primary);
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border-strong);
   font-weight: 600;
-  box-shadow: 0 2px 10px rgba(79, 70, 229, 0.28);
+  box-shadow: var(--shadow-sm);
 }
 
 .seg-btn.active:hover:not(:disabled) {
-  background: var(--primary-hover);
-  border-color: var(--primary-hover);
-  color: #ffffff;
-}
-
-.seg-btn.active .immut-tag {
-  color: rgba(255, 255, 255, 0.88);
-}
-
-.seg-btn.active .badge {
-  background: rgba(15, 23, 42, 0.45);
-  color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.35);
+  background: var(--surface);
+  color: var(--text);
 }
 
 .immut-tag {

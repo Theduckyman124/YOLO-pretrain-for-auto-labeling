@@ -301,7 +301,7 @@ onUnmounted(() => {
 
 <style scoped>
 .job-card {
-  border-top: 2px solid var(--primary);
+  border-color: var(--border);
 }
 
 .header-actions {
@@ -315,9 +315,8 @@ onUnmounted(() => {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--cyan);
-  box-shadow: 0 0 8px var(--cyan);
-  animation: pulse 1.2s infinite;
+  background: var(--accent);
+  animation: pulse 1.4s infinite;
 }
 
 @keyframes pulse {
@@ -371,58 +370,46 @@ onUnmounted(() => {
 }
 
 .step-item.current {
-  border-color: var(--primary-border);
-  background: var(--primary-soft);
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
   color: var(--text);
   font-weight: 600;
 }
 
 .step-item.current .step-num {
-  background: var(--primary);
-  border-color: var(--primary);
+  background: var(--accent);
+  border-color: var(--accent);
   color: #ffffff;
 }
 
 .progress-wrapper {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin-bottom: 16px;
+  gap: 12px;
+  margin-bottom: 14px;
 }
 
 .progress-bar-track {
   flex: 1;
-  height: 10px;
+  height: 6px;
   background: var(--surface-muted);
-  border: 1px solid var(--border);
   border-radius: 999px;
   overflow: hidden;
 }
 
 .progress-bar-fill {
   height: 100%;
-  background: linear-gradient(90deg, #6366f1 0%, #22d3ee 100%);
-  box-shadow: 0 0 16px rgba(34, 211, 238, 0.45);
+  background: var(--accent);
   border-radius: 999px;
   transition: width 0.25s ease;
 }
 
-.progress-bar-fill.active {
-  background-size: 200% 100%;
-  animation: shimmer 1.6s linear infinite;
-}
-
-@keyframes shimmer {
-  0% { background-position: 100% 0; }
-  100% { background-position: -100% 0; }
-}
-
 .progress-label {
-  font-size: 15px;
-  font-weight: 800;
-  min-width: 48px;
+  font-size: 13.5px;
+  font-weight: 600;
+  min-width: 44px;
   text-align: right;
-  color: var(--cyan);
+  color: var(--text);
 }
 
 .telemetry-grid {

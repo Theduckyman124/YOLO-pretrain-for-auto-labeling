@@ -34,14 +34,13 @@ const correctionRateLabel = computed(() => {
       <div class="kpi-card" data-testid="kpi-time-saved">
         <div class="kpi-meta">
           <span class="kpi-label">Time Saved (Baseline → Pilot)</span>
-          <span class="kpi-value" style="color: var(--ok)">
+          <span class="kpi-value">
             {{ metrics.time_saved_pct !== null ? `${metrics.time_saved_pct}%` : 'Chưa đo' }}
           </span>
           <span class="kpi-sub">
             Thủ công {{ metrics.manual_sec_per_image }}s/ảnh → Pilot {{ metrics.pilot_sec_per_image }}s/ảnh
           </span>
         </div>
-        <div class="kpi-icon" aria-hidden="true">⏱</div>
       </div>
 
       <div class="kpi-card" data-testid="kpi-prf1">
@@ -65,13 +64,12 @@ const correctionRateLabel = computed(() => {
             <span class="kpi-sub">Cần Ground Truth độc lập để tính P / R / F1</span>
           </template>
         </div>
-        <div class="kpi-icon" aria-hidden="true">🎯</div>
       </div>
 
       <div class="kpi-card" data-testid="kpi-correction-rate">
         <div class="kpi-meta">
           <span class="kpi-label">Correction Rate (Edit Rate)</span>
-          <span class="kpi-value" style="color: var(--cyan)">
+          <span class="kpi-value">
             {{ correctionRateLabel }}
           </span>
           <span class="kpi-sub">
@@ -79,7 +77,6 @@ const correctionRateLabel = computed(() => {
             ({{ metrics.verified_images }} VERIFIED)
           </span>
         </div>
-        <div class="kpi-icon" aria-hidden="true">✏</div>
       </div>
 
       <div class="kpi-card" data-testid="kpi-latency">
@@ -90,7 +87,6 @@ const correctionRateLabel = computed(() => {
             {{ metrics.checkpoint }} • {{ metrics.processed_images }} ok / {{ metrics.failed_images }} lỗi
           </span>
         </div>
-        <div class="kpi-icon" aria-hidden="true">⚡</div>
       </div>
     </div>
 
@@ -246,18 +242,17 @@ const correctionRateLabel = computed(() => {
 
 .time-track {
   width: 100%;
-  height: 10px;
+  height: 6px;
   border-radius: 999px;
   background: var(--surface-muted);
-  border: 1px solid var(--border);
   overflow: hidden;
 }
 
 .time-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--primary) 0%, var(--cyan) 55%, var(--ok) 100%);
-  transition: width 0.35s ease;
+  background: var(--ok);
+  transition: width 0.3s ease;
 }
 </style>
 

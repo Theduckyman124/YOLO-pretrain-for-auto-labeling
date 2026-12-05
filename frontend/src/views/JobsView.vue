@@ -82,20 +82,16 @@ onMounted(() => {
 
 <template>
   <div>
-    <div class="page-hero">
+    <header class="page-header">
       <div>
-        <div class="hero-eyebrow">STEP 02–04 • ASYNC WORKER &amp; ORCHESTRATOR</div>
-        <h1>Khởi chạy &amp; Giám sát Jobs</h1>
-        <p>
-          Gửi yêu cầu xử lý bất đồng bộ (HTTP <code>202 Accepted</code>), theo dõi checkpoint từng ảnh trong ngân sách
-          <code>max_actions</code> &amp; <code>budget_ms</code>.
-        </p>
+        <h1>Jobs &amp; Async Worker</h1>
+        <p>Khởi chạy và theo dõi tiến độ gán nhãn bất đồng bộ trong ngân sách <code>max_actions</code> và <code>budget_ms</code>.</p>
       </div>
-      <div style="display: flex; gap: 8px; flex-wrap: wrap">
-        <RouterLink to="/upload" class="btn">← Upload ảnh mới</RouterLink>
-        <RouterLink to="/inspector" class="btn btn-primary">Mở Annotation Inspector →</RouterLink>
+      <div class="page-actions">
+        <RouterLink to="/upload" class="btn">Upload ảnh mới</RouterLink>
+        <RouterLink to="/inspector" class="btn btn-primary">Mở Inspector</RouterLink>
       </div>
-    </div>
+    </header>
 
     <section class="card" data-testid="create-job-card">
       <h3>Cấu hình Job Auto-Labeling mới</h3>

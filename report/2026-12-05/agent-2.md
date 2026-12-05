@@ -12,9 +12,9 @@
 
 ## B. Những việc đã hoàn thành
 - **Công việc đã thực hiện:**
-  - **`A2-01` (Vue.js 3 / TypeScript / Vite + Obsidian Vision Studio Layout + Typed API Client + Stateful Mock):**
+  - **`A2-01` (Vue.js 3 / TypeScript / Vite + Light-First Neutral Studio Layout + Typed API Client + Stateful Mock):**
     - Khởi tạo dự án Vue.js 3 (`<script setup lang="ts">`), TypeScript strict, Vite 6, Vue Router 4, ESLint 9 (`eslint-plugin-vue`), `vue-tsc`, Vitest + `@vue/test-utils`.
-    - Xây bố cục **Left App Sidebar (`256px`) + Workspace Canvas nền dot-grid**, hỗ trợ chuyển **Dark / Light Mode** tức thì (`data-theme`) đã khắc phục triệt để độ tương phản hover ở Light Mode, tích hợp **Mini Pipeline Tracker 6 bước M24**, **System Control Dock** (`/health`, chuyển nhanh Mock ↔ API thật, Sáng/Tối) và banner đỏ cảnh báo **`MOCK MODE — KHÔNG DÙNG NGHIỆM THU`**.
+    - Refactor toàn bộ giao diện sang chuẩn **Light-First Neutral Studio** (kiểu Vercel / Label Studio / Roboflow): mặc định Light Mode phẳng trung tính (`#fafafa` / `#ffffff`, viền `1px` hairline `#e4e4e7`, bo góc gọn `6–8px`, `tabular-nums`, bỏ toàn bộ gradient tím–cyan, glow, glassmorphism, dot-grid, hero banner và emoji), giữ nền xám than phẳng `#121215` riêng cho vùng soi ảnh/vẽ bbox, hỗ trợ chuyển nhanh Dark Mode phẳng chuẩn Linear (`#09090b`) và banner đỏ **`MOCK MODE — KHÔNG DÙNG NGHIỆM THU`**.
     - Định nghĩa đầy đủ kiểu hợp đồng trong `frontend/src/types/api.ts`, `frontend/src/api/client.ts` và `frontend/src/mocks/mockClient.ts` bám sát `docs/M24 - MVP.docx`, `plan.md` và đề bài M24 (state machine 6 bước, 4 cờ Critic, COCO 1.0 export/import, `review_id` idempotency, chặn `MemoryStat` trên `split=test`, `Time Saved`, `Precision/Recall/F1`, `Correction Rate`).
   - **`A2-02` (Upload Images & Auto-Label 1-click + Async Job Polling):**
     - Bỏ trang quản lý Dataset dư thừa (do mô hình YOLO đã train trên Colab), thay bằng trang chủ **`UploadLabelView.vue` (`/upload`)**: kéo thả 1 hoặc nhiều ảnh / chọn cả thư mục / file `.zip` → xem trước lưới thumbnail ảnh thật (`URL.createObjectURL`) → bấm 1 nút **"Upload & Chạy Model Auto-Label"** (`POST /datasets` + tự chạy `POST /jobs` `202` + polling trực tiếp) → click thẳng vào từng ảnh kết quả trong `InspectorView.vue`.
@@ -71,7 +71,7 @@
 1. **Đã kiểm tra code (self-review `git diff` & `git status`) chưa?** `ĐÃ KIỂM TRA` — 100% file chỉnh sửa nằm trong `frontend/`, `tests/frontend/` và `report/2026-12-05/agent-2.md`; `node_modules/` và `dist/` được ignore qua `frontend/.gitignore`; không có thay đổi ngoài phạm vi `agent-2`.
 2. **Đã chạy unit test chưa?** `PASSED` — `npm test` (`vitest run`) chạy 4 file test, **17/17 test passed**.
 3. **Đã chạy integration test chưa?** `CHƯA TEST` — Chưa có FastAPI backend của `agent-3` (`A3-01`..`A3-05`) nên chưa test nối API thật tại `IC1`/`IC2`.
-4. **Đã chạy build chưa?** `PASSED` — `npm run build` (`vite build`) tạo bundle production thành công (`83 modules`, `dist/assets/index-9Sohj-9G.js 226.83 kB`, `dist/assets/index-DKqdnfkE.css 34.14 kB`, exit code `0`, 0 warning).
+4. **Đã chạy build chưa?** `PASSED` — `npm run build` (`vite build`) tạo bundle production thành công (`83 modules`, `dist/assets/index-*.js ~224 kB`, `dist/assets/index-*.css ~29.7 kB`, exit code `0`, 0 warning).
 5. **Đã chạy lint và type-check chưa?** `PASSED` — `npm run lint` (`eslint src`), lint riêng `tests/frontend`, và `npx vue-tsc --noEmit` đều thoát mã `0` (0 error, 0 warning).
 6. **Kết quả chi tiết từng bài test:**
    | Loại test | Lệnh thực thi | Kết quả (`CHƯA TEST`/`PASSED`/`FAILED`) | Bằng chứng / Output tóm tắt |
@@ -80,7 +80,7 @@
    | Lint (`tests/frontend`) | `.\frontend\node_modules\.bin\eslint.cmd --config frontend\eslint.config.js tests\frontend` | `PASSED` | `TEST_LINT=0` (0 errors, 0 warnings) |
    | Type-check (`vue-tsc`) | `npx vue-tsc --noEmit` (trong `frontend/`) | `PASSED` | `TSC=0` |
    | Unit / Flow test | `npm test` (`vitest run` trong `frontend/`) | `PASSED` | `Test Files 4 passed (4), Tests 17 passed (17)` (`DatasetsJobs.spec.ts` 7/7, `AnnotationCanvas.spec.ts` 3/3, `ReviewFlow.spec.ts` 4/4, `Observability.spec.ts` 3/3) |
-   | Production build | `npm run build` (`vite build` trong `frontend/`) | `PASSED` | `built in 3.32s`, `83 modules`, `226.83 kB` JS / `34.14 kB` CSS, `BUILD=0` |
+   | Production build | `npm run build` (`vite build` trong `frontend/`) | `PASSED` | `built`, `83 modules`, `~224 kB` JS / `~29.7 kB` CSS, `BUILD=0` |
    | Integration test API thật (`IC1`/`IC2`) | *(chưa chạy — chờ FastAPI `agent-3`)* | `CHƯA TEST` | Đang chờ `A3-00`..`A3-05` |
 7. **Có lỗi nào phát sinh không?**
    - Trong quá trình chạy test `ReviewFlow.spec.ts`, gặp lỗi `File.prototype.text()` không tồn tại trong môi trường `jsdom` (khi test import file COCO JSON) và phát hiện 1 block method bị trùng trong `mockClient.ts` gây cảnh báo esbuild.

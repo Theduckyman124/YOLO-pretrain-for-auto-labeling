@@ -182,11 +182,11 @@ async function handleImport(): Promise<void> {
 
 <style scoped>
 .cvat-card {
-  border-top: 2px solid var(--cyan);
+  border-color: var(--border);
 }
 
 .subpanel {
-  background: var(--bg-elevated);
+  background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 14px;
