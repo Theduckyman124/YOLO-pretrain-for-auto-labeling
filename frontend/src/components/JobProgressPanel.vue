@@ -367,7 +367,7 @@ onUnmounted(() => {
 .step-item.done .step-num {
   background: var(--ok);
   border-color: var(--ok);
-  color: #022c22;
+  color: #ffffff;
 }
 
 .step-item.current {

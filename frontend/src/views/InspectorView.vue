@@ -378,9 +378,10 @@ onMounted(() => {
   font-family: 'JetBrains Mono', monospace;
 }
 
-.pill-btn:hover {
+.pill-btn:not(.active):hover {
   border-color: var(--primary);
-  color: var(--text);
+  background: var(--btn-hover-bg);
+  color: var(--btn-hover-text);
 }
 
 .pill-btn.active {
@@ -388,6 +389,12 @@ onMounted(() => {
   border-color: transparent;
   color: #ffffff;
   box-shadow: var(--glow-primary);
+}
+
+.pill-btn.active:hover {
+  background: linear-gradient(135deg, #4f46e5, #0284c7);
+  border-color: transparent;
+  color: #ffffff;
 }
 
 .filmstrip {
@@ -412,7 +419,8 @@ onMounted(() => {
 }
 
 .thumb-card:hover {
-  border-color: var(--primary-border);
+  border-color: var(--primary);
+  background: var(--surface-hover);
   transform: translateY(-2px);
 }
 

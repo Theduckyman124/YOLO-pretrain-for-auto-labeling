@@ -143,16 +143,33 @@ const emit = defineEmits<{
 }
 
 .seg-btn:hover:not(:disabled):not(.active) {
-  background: var(--surface-hover);
-  color: var(--text);
+  background: var(--btn-hover-bg);
+  border-color: var(--btn-hover-border);
+  color: var(--btn-hover-text);
 }
 
 .seg-btn.active {
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.28), rgba(34, 211, 238, 0.14));
-  color: var(--text);
-  border-color: var(--primary-border);
+  background: var(--primary);
+  color: #ffffff;
+  border-color: var(--primary);
   font-weight: 600;
-  box-shadow: 0 0 12px rgba(99, 102, 241, 0.2);
+  box-shadow: 0 2px 10px rgba(79, 70, 229, 0.28);
+}
+
+.seg-btn.active:hover:not(:disabled) {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+  color: #ffffff;
+}
+
+.seg-btn.active .immut-tag {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.seg-btn.active .badge {
+  background: rgba(15, 23, 42, 0.45);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.35);
 }
 
 .immut-tag {

@@ -296,17 +296,28 @@ onUnmounted(() => {
 .hud-btn {
   padding: 3px 9px;
   border-radius: 6px;
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  background: rgba(30, 41, 59, 0.65);
-  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(30, 41, 59, 0.8);
+  color: #e2e8f0;
   font-size: 11px;
   font-weight: 600;
 }
 
+.hud-btn:hover {
+  background: rgba(51, 65, 85, 0.95);
+  border-color: rgba(148, 163, 184, 0.55);
+  color: #ffffff;
+}
+
 .hud-btn.active {
-  background: rgba(99, 102, 241, 0.26);
-  border-color: rgba(129, 140, 248, 0.5);
-  color: #e0e7ff;
+  background: rgba(79, 70, 229, 0.45);
+  border-color: rgba(129, 140, 248, 0.7);
+  color: #ffffff;
+}
+
+.hud-btn.active:hover {
+  background: rgba(79, 70, 229, 0.65);
+  color: #ffffff;
 }
 
 .stage {

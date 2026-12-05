@@ -307,16 +307,17 @@ onMounted(() => {
   transition: all 0.15s ease;
 }
 
-.side-link:hover {
+.side-link:not(.active):hover {
   color: #f8fafc;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.08);
 }
 
-.side-link.active {
+.side-link.active,
+.side-link.active:hover {
   color: #ffffff;
   font-weight: 600;
-  background: linear-gradient(90deg, rgba(99, 102, 241, 0.28) 0%, rgba(34, 211, 238, 0.08) 100%);
-  border-color: rgba(129, 140, 248, 0.38);
+  background: linear-gradient(90deg, rgba(99, 102, 241, 0.34) 0%, rgba(34, 211, 238, 0.12) 100%);
+  border-color: rgba(129, 140, 248, 0.45);
   box-shadow: inset 3px 0 0 #6366f1;
 }
 
