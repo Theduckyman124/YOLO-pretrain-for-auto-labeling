@@ -1,0 +1,10 @@
+model: best-mvp.pt
+data: data/processed/bdd100k_1k/data.yaml
+imgsz: 640
+epochs: 30
+batch: 8
+device: auto
+workers: 2
+seed: 24
+project: runs/train
+name: m24_bdd100k

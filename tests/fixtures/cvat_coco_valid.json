@@ -1,0 +1,7 @@
+{
+  "info": {"description": "Synthetic CVAT-compatible COCO fixture, not a real BDD100K export"},
+  "licenses": [],
+  "images": [{"id": 101, "file_name": "sample.jpg", "width": 640, "height": 480}],
+  "categories": [{"id": 3, "name": "car", "supercategory": "vehicle"}],
+  "annotations": [{"id": 201, "image_id": 101, "category_id": 3, "bbox": [10, 20, 100, 80], "area": 8000, "iscrowd": 0}]
+}
