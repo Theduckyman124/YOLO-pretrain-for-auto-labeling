@@ -253,16 +253,88 @@ export interface MetricsSummary {
   status_label: string
   processed_images: number
   failed_images: number
+  verified_images: number
   precision: number | null
   recall: number | null
   f1: number | null
+  baseline_precision: number | null
+  baseline_recall: number | null
+  baseline_f1: number | null
   delta_f1: number | null
   new_fp_rate: number | null
+  correction_rate: number | null
   edit_rate: number | null
+  time_saved_pct: number | null
+  manual_sec_per_image: number
+  pilot_sec_per_image: number
   boxes_added: number
   boxes_modified: number
   boxes_removed: number
   avg_latency_ms: number
   checkpoint: string
   unavailable_tools: string[]
+}
+
+export type CocoExportScope = 'provisional' | 'verified' | 'all'
+
+export interface CocoImage {
+  id: number
+  file_name: string
+  width: number
+  height: number
+  m24_image_id?: string
+}
+
+export interface CocoCategory {
+  id: number
+  name: string
+  supercategory?: string
+}
+
+export interface CocoAnnotation {
+  id: number
+  image_id: number
+  category_id: number
+  bbox: [number, number, number, number]
+  area: number
+  iscrowd: 0 | 1
+  score?: number
+  attributes?: {
+    provenance?: BoxProvenance
+    version_tag?: string
+    label_status?: LabelStatus
+  }
+}
+
+export interface CocoDatasetJson {
+  info: {
+    description: string
+    version: string
+    date_created: string
+    dataset_id: string
+    scope: CocoExportScope
+  }
+  images: CocoImage[]
+  categories: CocoCategory[]
+  annotations: CocoAnnotation[]
+}
+
+export interface CvatImportError {
+  item: string
+  reason: string
+}
+
+export interface CvatImportResult {
+  review_batch_id: string
+  dataset_id: string
+  imported_images: number
+  verified_versions_created: number
+  total_boxes_imported: number
+  boxes_added: number
+  boxes_modified: number
+  boxes_removed: number
+  correction_rate: number
+  memory_updated: boolean
+  idempotent_replay: boolean
+  errors: CvatImportError[]
 }

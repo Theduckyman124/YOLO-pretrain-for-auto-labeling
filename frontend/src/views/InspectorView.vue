@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import { apiClient } from '@/api/client'
 import AnnotationCanvas from '@/components/AnnotationCanvas.vue'
 import BoxListPanel from '@/components/BoxListPanel.vue'
@@ -179,6 +179,17 @@ onMounted(() => {
           <code>v1</code> (SAHI / DINO repair) và bản <code>VERIFIED</code>.
         </p>
       </div>
+      <RouterLink
+        :to="{
+          path: '/review-queue',
+          query: selectedDatasetId
+            ? { dataset_id: selectedDatasetId, image_id: selectedImageId || undefined }
+            : undefined,
+        }"
+        class="btn btn-primary"
+      >
+        Review &amp; Export CVAT →
+      </RouterLink>
     </div>
 
     <section class="card" style="padding: 16px">

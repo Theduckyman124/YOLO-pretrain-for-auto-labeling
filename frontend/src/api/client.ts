@@ -1,7 +1,10 @@
 import { ref } from 'vue'
 import type {
   ActionEvent,
+  CocoDatasetJson,
+  CocoExportScope,
   CreateJobPayload,
+  CvatImportResult,
   Dataset,
   DatasetUploadPayload,
   HealthResponse,
@@ -10,6 +13,8 @@ import type {
   Job,
   MemoryStat,
   MetricsSummary,
+  ReviewEventResponse,
+  ReviewSubmitPayload,
 } from '@/types/api'
 import { getApiBaseUrl, requestJson } from '@/api/http'
 import { mockApiClient } from '@/mocks/mockClient'
@@ -26,6 +31,15 @@ export interface M24ApiClient {
   listDatasetImages(datasetId: string): Promise<ImageItem[]>
   getImageAnnotations(imageId: string): Promise<ImageAnnotationsResponse>
   getImageTrace(imageId: string): Promise<ActionEvent[]>
+  listActionEvents(datasetId: string): Promise<ActionEvent[]>
+  listReviewQueue(datasetId: string): Promise<ImageItem[]>
+  submitReview(imageId: string, payload: ReviewSubmitPayload): Promise<ReviewEventResponse>
+  exportCoco(datasetId: string, scope: CocoExportScope): Promise<CocoDatasetJson>
+  importCvatReview(
+    datasetId: string,
+    file: File,
+    reviewBatchId: string,
+  ): Promise<CvatImportResult>
   getMemoryStats(): Promise<MemoryStat[]>
   getDatasetMetrics(datasetId: string): Promise<MetricsSummary>
 }
@@ -96,6 +110,34 @@ const realApiClient: M24ApiClient = {
   getImageTrace: (imageId: string) =>
     requestJson<ActionEvent[]>(`/images/${encodeURIComponent(imageId)}/trace`),
 
+  listActionEvents: (datasetId: string) =>
+    requestJson<ActionEvent[]>(`/datasets/${encodeURIComponent(datasetId)}/trace`),
+
+  listReviewQueue: (datasetId: string) =>
+    requestJson<ImageItem[]>(`/datasets/${encodeURIComponent(datasetId)}/review-queue`),
+
+  submitReview: (imageId: string, payload: ReviewSubmitPayload) =>
+    requestJson<ReviewEventResponse>(`/images/${encodeURIComponent(imageId)}/reviews`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  exportCoco: (datasetId: string, scope: CocoExportScope) =>
+    requestJson<CocoDatasetJson>(
+      `/datasets/${encodeURIComponent(datasetId)}/export/coco?scope=${encodeURIComponent(scope)}`,
+    ),
+
+  importCvatReview: (datasetId: string, file: File, reviewBatchId: string) => {
+    const form = new FormData()
+    form.append('file', file, file.name)
+    form.append('review_batch_id', reviewBatchId)
+    return requestJson<CvatImportResult>(
+      `/datasets/${encodeURIComponent(datasetId)}/import-review`,
+      { method: 'POST', body: form },
+      60000,
+    )
+  },
+
   getMemoryStats: () => requestJson<MemoryStat[]>('/memory'),
 
   getDatasetMetrics: (datasetId: string) =>
@@ -130,6 +172,26 @@ export const apiClient: M24ApiClient = {
     isMockMode.value
       ? mockApiClient.getImageTrace(imageId)
       : realApiClient.getImageTrace(imageId),
+  listActionEvents: (datasetId) =>
+    isMockMode.value
+      ? mockApiClient.listActionEvents(datasetId)
+      : realApiClient.listActionEvents(datasetId),
+  listReviewQueue: (datasetId) =>
+    isMockMode.value
+      ? mockApiClient.listReviewQueue(datasetId)
+      : realApiClient.listReviewQueue(datasetId),
+  submitReview: (imageId, payload) =>
+    isMockMode.value
+      ? mockApiClient.submitReview(imageId, payload)
+      : realApiClient.submitReview(imageId, payload),
+  exportCoco: (datasetId, scope) =>
+    isMockMode.value
+      ? mockApiClient.exportCoco(datasetId, scope)
+      : realApiClient.exportCoco(datasetId, scope),
+  importCvatReview: (datasetId, file, reviewBatchId) =>
+    isMockMode.value
+      ? mockApiClient.importCvatReview(datasetId, file, reviewBatchId)
+      : realApiClient.importCvatReview(datasetId, file, reviewBatchId),
   getMemoryStats: () =>
     isMockMode.value ? mockApiClient.getMemoryStats() : realApiClient.getMemoryStats(),
   getDatasetMetrics: (datasetId) =>

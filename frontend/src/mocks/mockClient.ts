@@ -1,7 +1,13 @@
 import type {
   ActionEvent,
   AnnotationVersion,
+  BoxXYXY,
+  CocoAnnotation,
+  CocoDatasetJson,
+  CocoExportScope,
   CreateJobPayload,
+  CvatImportError,
+  CvatImportResult,
   Dataset,
   DatasetUploadPayload,
   HealthResponse,
@@ -11,6 +17,8 @@ import type {
   Job,
   MemoryStat,
   MetricsSummary,
+  ReviewEventResponse,
+  ReviewSubmitPayload,
   RiskBucket,
 } from '@/types/api'
 import { ApiClientError } from '@/api/http'
@@ -42,6 +50,18 @@ function safeCreateObjectUrl(file: File): string {
     }
   }
   return MOCK_IMAGES[0].image_url
+}
+
+async function readFileAsText(file: File): Promise<string> {
+  if (typeof file.text === 'function') {
+    return file.text()
+  }
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '')
+    reader.onerror = () => reject(reader.error ?? new Error('Không thể đọc file import'))
+    reader.readAsText(file)
+  })
 }
 
 function buildMockAnnotationsForUploadedImage(
@@ -150,6 +170,11 @@ export class MockApiClient {
   private jobs: Job[] = clone(MOCK_JOBS)
   private images: ImageItem[] = clone(MOCK_IMAGES)
   private versionsByImage: Record<string, AnnotationVersion[]> = clone(MOCK_VERSIONS_BY_IMAGE)
+  private actionEvents: ActionEvent[] = clone(MOCK_ACTION_EVENTS)
+  private memoryStats: MemoryStat[] = clone(MOCK_MEMORY_STATS)
+  private metricsSummary: MetricsSummary = clone(MOCK_METRICS_SUMMARY)
+  private processedReviewIds = new Map<string, ReviewEventResponse>()
+  private processedCvatBatches = new Map<string, CvatImportResult>()
   private pollCounts = new Map<string, number>()
 
   reset(): void {
@@ -157,6 +182,11 @@ export class MockApiClient {
     this.jobs = clone(MOCK_JOBS)
     this.images = clone(MOCK_IMAGES)
     this.versionsByImage = clone(MOCK_VERSIONS_BY_IMAGE)
+    this.actionEvents = clone(MOCK_ACTION_EVENTS)
+    this.memoryStats = clone(MOCK_MEMORY_STATS)
+    this.metricsSummary = clone(MOCK_METRICS_SUMMARY)
+    this.processedReviewIds.clear()
+    this.processedCvatBatches.clear()
     this.pollCounts.clear()
   }
 
@@ -423,15 +453,365 @@ export class MockApiClient {
   }
 
   async getImageTrace(imageId: string): Promise<ActionEvent[]> {
-    return clone(MOCK_ACTION_EVENTS.filter((a) => a.image_id === imageId))
+    return clone(this.actionEvents.filter((a) => a.image_id === imageId))
+  }
+
+  async listActionEvents(datasetId: string): Promise<ActionEvent[]> {
+    const imgIds = new Set((await this.listDatasetImages(datasetId)).map((i) => i.id))
+    const matched = this.actionEvents.filter((e) => imgIds.has(e.image_id))
+    return clone(matched.length > 0 ? matched : this.actionEvents)
+  }
+
+  async listReviewQueue(datasetId: string): Promise<ImageItem[]> {
+    return this.listDatasetImages(datasetId)
+  }
+
+  async submitReview(imageId: string, payload: ReviewSubmitPayload): Promise<ReviewEventResponse> {
+    if (!payload.review_id.trim()) {
+      throw new ApiClientError(422, 'MISSING_REVIEW_ID', 'review_id là bắt buộc để đảm bảo idempotency.')
+    }
+
+    const existing = this.processedReviewIds.get(payload.review_id)
+    if (existing) {
+      return clone({
+        ...existing,
+        memory_updated: false,
+        idempotent_replay: true,
+      })
+    }
+
+    const image = this.images.find((i) => i.id === imageId)
+    if (!image) {
+      throw new ApiClientError(404, 'IMAGE_NOT_FOUND', `Không tìm thấy ảnh ${imageId}`)
+    }
+
+    const dataset = this.datasets.find((d) => d.id === image.dataset_id)
+    const versions = this.versionsByImage[imageId] ?? []
+    const prevVersion = versions[versions.length - 1]
+    const nextNum = versions.length
+    const versionTag = `v${nextNum}`
+    const labelStatus = payload.complete ? 'VERIFIED' : 'PROVISIONAL'
+    const versionType = payload.complete ? 'verified' : 'provisional'
+    const createdVersionId = `ver-${imageId}-${versionTag}-${Date.now()}`
+
+    const prevBoxes = prevVersion?.boxes ?? []
+    const added = Math.max(0, payload.boxes.length - prevBoxes.length)
+    const removed = Math.max(0, prevBoxes.length - payload.boxes.length)
+    const modified = Math.min(payload.boxes.length, prevBoxes.length) > 0 ? 1 : 0
+
+    const newVersion: AnnotationVersion = {
+      id: createdVersionId,
+      image_id: imageId,
+      version_tag: versionTag,
+      version_type: versionType,
+      label_status: labelStatus,
+      is_immutable: payload.complete,
+      parent_version_id: payload.base_version_id || (prevVersion?.id ?? null),
+      model_version: null,
+      provenance: payload.source === 'cvat_import' ? 'cvat_import' : 'human',
+      boxes: clone(
+        payload.boxes.map((b) => ({
+          ...b,
+          confidence: payload.complete ? null : b.confidence,
+          provenance: payload.source === 'cvat_import' ? 'cvat_import' : 'human',
+        })),
+      ),
+      diff_summary: prevVersion
+        ? {
+            base_version_tag: prevVersion.version_tag,
+            added,
+            modified,
+            kept: Math.max(0, payload.boxes.length - added - modified),
+            removed,
+          }
+        : null,
+      created_at: new Date().toISOString(),
+    }
+
+    this.versionsByImage[imageId] = [...versions, newVersion]
+    image.latest_version_tag = versionTag
+    if (payload.complete) {
+      image.label_status = 'VERIFIED'
+      image.state = 'VERIFIED'
+    }
+
+    let memoryUpdated = false
+    if (payload.complete && dataset?.split !== 'test') {
+      memoryUpdated = true
+      const action = image.risk_bucket === 'MISSING_SUSPECTED' ? 'DINO' : 'SAHI'
+      const stat = this.memoryStats.find(
+        (m) => m.risk_bucket === image.risk_bucket && m.action === action,
+      )
+      if (stat) {
+        stat.n += 1
+        stat.k += 1
+        stat.source = 'observed'
+      } else {
+        this.memoryStats.push({
+          risk_bucket: image.risk_bucket,
+          action,
+          n: 1,
+          k: 1,
+          delta_f1: 0.06,
+          fp_rate: 0.08,
+          avg_cost_ms: 950,
+          source: 'observed',
+        })
+      }
+
+      this.metricsSummary.verified_images += 1
+      this.metricsSummary.boxes_added += added
+      this.metricsSummary.boxes_modified += modified
+      this.metricsSummary.boxes_removed += removed
+      const totalChanges =
+        this.metricsSummary.boxes_added +
+        this.metricsSummary.boxes_modified +
+        this.metricsSummary.boxes_removed
+      const denom = Math.max(1, this.metricsSummary.verified_images * 4)
+      const rate = Number(Math.min(1, totalChanges / denom).toFixed(2))
+      this.metricsSummary.correction_rate = rate
+      this.metricsSummary.edit_rate = rate
+      this.metricsSummary.pilot_sec_per_image = Number(
+        Math.max(6, 10 + rate * 20).toFixed(1),
+      )
+      this.metricsSummary.time_saved_pct = Number(
+        Math.max(
+          0,
+          ((this.metricsSummary.manual_sec_per_image - this.metricsSummary.pilot_sec_per_image) /
+            this.metricsSummary.manual_sec_per_image) *
+            100,
+        ).toFixed(1),
+      )
+    }
+
+    const response: ReviewEventResponse = {
+      review_id: payload.review_id,
+      image_id: imageId,
+      complete: payload.complete,
+      created_version_id: createdVersionId,
+      version_tag: versionTag,
+      label_status: labelStatus,
+      memory_updated: memoryUpdated,
+      idempotent_replay: false,
+    }
+
+    this.processedReviewIds.set(payload.review_id, clone(response))
+    return response
+  }
+
+  async exportCoco(datasetId: string, scope: CocoExportScope): Promise<CocoDatasetJson> {
+    const dataset = this.datasets.find((d) => d.id === datasetId) ?? this.datasets[0]
+    const classMap = dataset?.class_map ?? BDD100K_CLASS_MAP
+    const dsImages = await this.listDatasetImages(datasetId)
+
+    const filteredImages = dsImages.filter((img) => {
+      if (scope === 'verified') return img.label_status === 'VERIFIED'
+      if (scope === 'provisional') return img.label_status === 'PROVISIONAL'
+      return true
+    })
+
+    const cocoImages = filteredImages.map((img, idx) => ({
+      id: idx + 1,
+      file_name: img.file_name,
+      width: img.width,
+      height: img.height,
+      m24_image_id: img.id,
+    }))
+
+    const categories = Object.entries(classMap).map(([id, name]) => ({
+      id: Number(id),
+      name,
+      supercategory: 'bdd100k',
+    }))
+
+    const annotations: CocoAnnotation[] = []
+    let annId = 1
+
+    filteredImages.forEach((img, idx) => {
+      const cocoImgId = idx + 1
+      const versions = this.versionsByImage[img.id] ?? []
+      const targetVer =
+        scope === 'verified'
+          ? [...versions].reverse().find((v) => v.label_status === 'VERIFIED')
+          : versions[versions.length - 1]
+      if (!targetVer) return
+
+      for (const box of targetVer.boxes) {
+        const w = Math.max(1, Number((box.x2 - box.x1).toFixed(2)))
+        const h = Math.max(1, Number((box.y2 - box.y1).toFixed(2)))
+        annotations.push({
+          id: annId++,
+          image_id: cocoImgId,
+          category_id: box.class_id,
+          bbox: [Number(box.x1.toFixed(2)), Number(box.y1.toFixed(2)), w, h],
+          area: Number((w * h).toFixed(2)),
+          iscrowd: 0,
+          score: box.confidence ?? undefined,
+          attributes: {
+            provenance: box.provenance,
+            version_tag: targetVer.version_tag,
+            label_status: targetVer.label_status,
+          },
+        })
+      }
+    })
+
+    return {
+      info: {
+        description: `M24 YOLO Pre-Annotation Export for CVAT (${scope})`,
+        version: '1.0',
+        date_created: new Date().toISOString(),
+        dataset_id: datasetId,
+        scope,
+      },
+      images: cocoImages,
+      categories,
+      annotations,
+    }
+  }
+
+  async importCvatReview(
+    datasetId: string,
+    file: File,
+    reviewBatchId: string,
+  ): Promise<CvatImportResult> {
+    const existing = this.processedCvatBatches.get(reviewBatchId)
+    if (existing) {
+      return clone({ ...existing, memory_updated: false, idempotent_replay: true })
+    }
+
+    const rawText = await readFileAsText(file)
+    let parsed: Partial<CocoDatasetJson>
+    try {
+      parsed = JSON.parse(rawText) as Partial<CocoDatasetJson>
+    } catch {
+      throw new ApiClientError(400, 'INVALID_COCO_JSON', 'File import CVAT không phải JSON hợp lệ.')
+    }
+
+    if (!Array.isArray(parsed.images) || !Array.isArray(parsed.annotations)) {
+      throw new ApiClientError(
+        422,
+        'INVALID_COCO_SCHEMA',
+        'File COCO phải chứa đủ mảng "images" và "annotations" chuẩn CVAT COCO 1.0.',
+      )
+    }
+
+    const dataset = this.datasets.find((d) => d.id === datasetId) ?? this.datasets[0]
+    const classMap = dataset?.class_map ?? BDD100K_CLASS_MAP
+    const dsImages = await this.listDatasetImages(datasetId)
+    const errors: CvatImportError[] = []
+
+    const cocoIdToImage = new Map<number, ImageItem>()
+    for (const cImg of parsed.images) {
+      const matched =
+        dsImages.find((i) => i.id === cImg.m24_image_id) ??
+        dsImages.find((i) => i.file_name === cImg.file_name)
+      if (!matched) {
+        errors.push({
+          item: `image#${cImg.id} (${cImg.file_name})`,
+          reason: 'Không tìm thấy image_id hoặc file_name khớp trong batch hiện tại.',
+        })
+      } else {
+        cocoIdToImage.set(cImg.id, matched)
+      }
+    }
+
+    const boxesByImageId = new Map<string, BoxXYXY[]>()
+    for (const ann of parsed.annotations) {
+      const img = cocoIdToImage.get(ann.image_id)
+      if (!img) {
+        errors.push({
+          item: `annotation#${ann.id}`,
+          reason: `image_id=${ann.image_id} không khớp ảnh hợp lệ nào.`,
+        })
+        continue
+      }
+      const className = classMap[String(ann.category_id)]
+      if (!className) {
+        errors.push({
+          item: `annotation#${ann.id}`,
+          reason: `category_id=${ann.category_id} không tồn tại trong class_map BDD100K.`,
+        })
+        continue
+      }
+      const [x, y, w, h] = ann.bbox
+      const list = boxesByImageId.get(img.id) ?? []
+      list.push({
+        id: `cvat-${ann.id}`,
+        x1: Number(x.toFixed(1)),
+        y1: Number(y.toFixed(1)),
+        x2: Number((x + w).toFixed(1)),
+        y2: Number((y + h).toFixed(1)),
+        class_id: ann.category_id,
+        class_name: className,
+        confidence: null,
+        provenance: 'cvat_import',
+        diff_status: 'kept',
+      })
+      boxesByImageId.set(img.id, list)
+    }
+
+    let verifiedCreated = 0
+    let totalBoxes = 0
+    let addedTotal = 0
+    let modifiedTotal = 0
+    let removedTotal = 0
+    let memoryUpdatedAny = false
+
+    for (const img of cocoIdToImage.values()) {
+      const boxes = boxesByImageId.get(img.id) ?? []
+      totalBoxes += boxes.length
+      const prevBoxes = (this.versionsByImage[img.id] ?? []).at(-1)?.boxes ?? []
+      addedTotal += Math.max(0, boxes.length - prevBoxes.length)
+      removedTotal += Math.max(0, prevBoxes.length - boxes.length)
+      if (boxes.length > 0 && prevBoxes.length > 0) {
+        modifiedTotal += 1
+      }
+
+      const res = await this.submitReview(img.id, {
+        review_id: `${reviewBatchId}-${img.id}`,
+        base_version_id: (this.versionsByImage[img.id] ?? []).at(-1)?.id ?? '',
+        boxes,
+        complete: true,
+        source: 'cvat_import',
+        reviewer: 'cvat-reviewer',
+      })
+      verifiedCreated += 1
+      if (res.memory_updated) {
+        memoryUpdatedAny = true
+      }
+    }
+
+    const totalChanges = addedTotal + modifiedTotal + removedTotal
+    const correctionRate = Number(
+      Math.min(1, totalChanges / Math.max(1, totalBoxes)).toFixed(2),
+    )
+
+    const result: CvatImportResult = {
+      review_batch_id: reviewBatchId,
+      dataset_id: datasetId,
+      imported_images: cocoIdToImage.size,
+      verified_versions_created: verifiedCreated,
+      total_boxes_imported: totalBoxes,
+      boxes_added: addedTotal,
+      boxes_modified: modifiedTotal,
+      boxes_removed: removedTotal,
+      correction_rate: correctionRate,
+      memory_updated: memoryUpdatedAny,
+      idempotent_replay: false,
+      errors,
+    }
+
+    this.processedCvatBatches.set(reviewBatchId, clone(result))
+    return result
   }
 
   async getMemoryStats(): Promise<MemoryStat[]> {
-    return clone(MOCK_MEMORY_STATS)
+    return clone(this.memoryStats)
   }
 
   async getDatasetMetrics(datasetId: string): Promise<MetricsSummary> {
-    return clone({ ...MOCK_METRICS_SUMMARY, dataset_id: datasetId })
+    return clone({ ...this.metricsSummary, dataset_id: datasetId })
   }
 }
 

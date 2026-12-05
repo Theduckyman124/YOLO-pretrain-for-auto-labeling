@@ -21,7 +21,7 @@ const activePageLabel = computed(() => {
     case '/review-queue':
       return 'Review Queue & CVAT Round-Trip'
     case '/observability':
-      return 'Agent Trace, MemoryStat & Metrics'
+      return 'Benchmark, Agent Trace & MemoryStat'
     default:
       return 'M24 Vision Studio'
   }
@@ -96,7 +96,7 @@ onMounted(() => {
         </div>
 
         <nav class="side-nav">
-          <div class="nav-section-label">WORKSPACE (D1)</div>
+          <div class="nav-section-label">INFERENCE &amp; INSPECT</div>
 
           <RouterLink to="/upload" class="side-link" :class="{ active: route.path === '/upload' }">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -124,7 +124,7 @@ onMounted(() => {
             <span class="nav-pill">v0/v1</span>
           </RouterLink>
 
-          <div class="nav-section-label" style="margin-top: 14px">PIPELINE (D2)</div>
+          <div class="nav-section-label" style="margin-top: 14px">CVAT &amp; BENCHMARK</div>
 
           <RouterLink to="/review-queue" class="side-link" :class="{ active: route.path === '/review-queue' }">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -132,15 +132,15 @@ onMounted(() => {
               <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
             </svg>
             <span>Review &amp; CVAT</span>
-            <span class="nav-pill dim">D2</span>
+            <span class="nav-pill">CVAT</span>
           </RouterLink>
 
           <RouterLink to="/observability" class="side-link" :class="{ active: route.path === '/observability' }">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M4 19V5M4 19h16M8 15l3-4 4 2 4-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
-            <span>Trace &amp; Metrics</span>
-            <span class="nav-pill dim">D2</span>
+            <span>Benchmark &amp; Trace</span>
+            <span class="nav-pill">KPI</span>
           </RouterLink>
         </nav>
 
