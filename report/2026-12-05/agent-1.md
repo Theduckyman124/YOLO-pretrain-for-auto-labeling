@@ -1,62 +1,66 @@
-# BÁO CÁO CÔNG VIỆC HẰNG NGÀY — `agent-1` (AI ENGINEER — D1)
+# BÁO CÁO CÔNG VIỆC HẰNG NGÀY — `agent-1` (AI ENGINEER)
 
 ## A. Thông tin chung
 - **Ngày báo cáo:** `2026-12-05`
-- **Tên Agent & Vai trò:** `agent-1` *(AI Developer 1 — AI Engineer: YOLO Training, AI Engine, Critic/Repair, Evaluation & QA/E2E Test Harness)*
-- **Đã đọc đầy đủ tài liệu trong `docs/` (`docs/M24 - MVP.docx`, `docs/M24_MVP_2_ngay_BE_FE.xlsx`) và `plan.md` trước khi code:** `[ ] Đã đọc` *(bắt buộc đánh dấu trước khi bắt đầu code)*
-- **Branch / Worktree đang làm việc:** Chưa tách *(chờ commit M0 của `agent-3` để tạo `feature/agent-1-d1`)*
-- **Task ID đang phụ trách hôm nay (D1):** `A1-01` *(ưu tiên đầu)*, `A1-02`, `A1-03` *(M24: `AI02`, `AI01`, `AI03`, `BA02`, `QA01`)*
-- **Trạng thái công việc hiện tại:** `TODO` *(Khởi tạo form đầu ngày D1 — chưa bắt đầu triển khai code)*
-
----
+- **Tên Agent & Vai trò:** `agent-1` — AI Engineer
+- **Đã đọc docs/ và plan trước khi code:** Đã đọc; đặc tả DOCX/XLSX, `plan.md`, `AGENT_RULES.md`, `TASK_BOARD.md`.
+- **Branch / Worktree đang làm việc:** `ntduc` (repo hiện đang ở nhánh này; chưa có worktree `feature/agent-1-*`).
+- **Checkpoint do quản lý cung cấp:** `best-mvp.pt`, 5,438,469 bytes, SHA-256 `d39aa60491eccca21bd45b5505fa9ee867fc724c25c8608fa062239fa312de4e`; archive metadata nhận diện YOLO26n và 10 class names BDD100K.
+- **Trạng thái chung:** `IN_PROGRESS` — đã triển khai phần lớn AI library và unit tests; nghiệm thu inference/benchmark/E2E/batch còn bị chặn bởi dependency, shared contracts, backend và dataset/GT chưa có.
 
 ## B. Những việc đã hoàn thành
-- **Công việc đã thực hiện:**
-  - Chưa triển khai code (đang chờ chốt M0 `contracts/ai_interface.py` và `contracts/class_map.json` từ `agent-3`).
-- **Danh sách file đã tạo / chỉnh sửa:**
-  - Chưa có.
-- **Chức năng đã bổ sung / thay đổi:**
-  - Chưa có.
-- **Kết quả thực tế đạt được:**
-  - Đã ghi nhận giới hạn GPU cục bộ (`NVIDIA GeForce MX150 2048 MiB VRAM`) và phương án giảm thiểu rủi ro `R01`, `R02`, `R05`, `R09`, `R10`.
+- **Đã triển khai theo task:**
+  - `A1-01`: `YOLODetector` nhận checkpoint cố định, chọn CUDA/CPU, trả box `xyxy`, class, confidence, `model_version`, latency và nhãn `v0`/`PROVISIONAL`.
+  - `A1-02`: validator COCO/image kiểm tra ảnh hỏng, thiếu, SHA-256 trùng, class, bbox biên, tên đường dẫn an toàn; converter xuất YOLO labels, `data.yaml`, manifest, split theo source/video/sequence và từ chối chạy nếu thiếu metadata nhóm nguồn.
+  - `A1-03`: script fine-tune có seed/config/checkpoint metadata; fixture Critic tổng hợp và COCO hợp lệ/không hợp lệ.
+  - `A1-04`: Critic bốn bucket, SAHI/DINO adapters báo `unavailable` rõ ràng khi lỗi/thiếu dependency/model, merge/diff không mutate baseline.
+  - `A1-05`: IoU matching, Precision/Recall/F1, delta F1, new-FP, edit rate, cold prior, smoothing và chặn cập nhật từ `split=test`.
+  - `A1-06`: evaluator ghi hash/config/split/metrics từ Ultralytics; chưa chạy trên GT.
+- **File được tạo/sửa trong phạm vi agent-1:** `ai_engine/**`, `training/**`, `tests/ai/**`, `tests/fixtures/**`, `docs/ai_benchmark.md`, báo cáo này.
+- **Kết quả kiểm thử thực tế:** lần chạy cuối `python -m pytest tests/ai -q -rs` → `17 passed, 1 skipped`; `python -m compileall -q ai_engine training tests/ai` → thành công; `git diff --check` → không có whitespace error.
+- **Checkpoint:** metadata được đọc an toàn từ archive; SHA-256 và model/class metadata ghi ở `docs/ai_benchmark.md`. Không có benchmark metric được tuyên bố.
 
----
+## C. Những việc chưa hoàn thành / Blocker
 
-## C. Những việc chưa hoàn thành
-- **Task chưa hoàn thành:** `A1-01` (0%), `A1-02` (0%), `A1-03` (0%).
-- **Đang vướng ở đâu:** Chờ hoàn thành M0 (`A3-00`), đường dẫn bộ 1.000 ảnh BDD100K + GT và xác nhận hạ tầng GPU cho fine-tune YOLO.
-- **Nguyên nhân chưa hoàn thành:** Đang ở giai đoạn khởi tạo kế hoạch, chưa vào pha code.
-- **Có phụ thuộc vào agent khác hay không:** Có — phụ thuộc `A3-00` (`agent-3` khóa `contracts/ai_interface.py` và `contracts/class_map.json`).
+| Task | Trạng thái | Còn thiếu / nguyên nhân |
+|---|---|---|
+| `A1-01` | `BLOCKED` nghiệm thu inference | Runtime hiện tại `ultralytics==8.0.0` không tải được YOLO26 checkpoint dưới PyTorch hiện tại (`UnpicklingError` do `weights_only`); package requirement đã ghi `ultralytics>=8.4.0`, nhưng môi trường chưa được cập nhật. `contracts/` và ảnh giao thông thật cũng chưa có. Smoke test được skip với lý do cụ thể, không báo pass. |
+| `A1-02` | `BLOCKED` nghiệm thu dữ liệu thật | Không có 1.000 ảnh BDD100K, GT COCO hay source/sequence metadata và shared `class_map.json`; chỉ test bằng bộ dữ liệu synthetic trong pytest. |
+| `A1-03` | `IN_PROGRESS` | Script/config có; chưa chạy training smoke vì không có dataset và Ultralytics runtime phù hợp. QA fixtures hiện là synthetic, chưa có ≥30 ảnh BDD100K, ảnh corrupt/duplicate thật hoặc QA pack dùng được làm benchmark. Checkpoint user gửi được tích hợp làm inference checkpoint mặc định. |
+| `A1-04` | `IN_PROGRESS` | Logic unit test pass; chưa có SAHI runtime smoke, DINO local weights/dependency hoặc ảnh thật. DINO hiện trả unavailable khi model path thiếu. |
+| `A1-05` | `IN_PROGRESS` | Metric/calibration unit tests pass; chưa đối chiếu độc lập với GT thật / backend MemoryStat. |
+| `A1-06` | `BLOCKED` benchmark | Evaluator đã viết, nhưng không có GT split; checkpoint cũng chưa load được bằng runtime hiện tại. Không có Precision/Recall/F1/mAP thật để ghi. |
+| `A1-07` | `BLOCKED` E2E | `A3-04`, `A3-06`, backend API và ≥30 ảnh BDD100K chưa có trong checkout; chưa viết/chạy E2E nhắm tới API chưa được cung cấp. |
+| `A1-08` | `BLOCKED` batch D3 | Cần A1-07, `A3-07`, backend chạy thật và bộ 1.000 ảnh/GT; chưa thể chạy hoặc tuyên bố 0 crash/OOM. |
 
----
+Shared `contracts/` chưa tồn tại; các mapping trong `ai_engine` bám tên trường của `plan.md` ở mức nội bộ và cần đối chiếu/adapt sau khi Integration Owner chốt `contracts/ai_interface.py` và `class_map.json`. Checkpoint `best-mvp.pt` là tệp không được commit theo quy tắc dự án; hiện vẫn là untracked artifact.
 
 ## D. Kế hoạch tiếp theo
-- **Công việc cần thực hiện:**
-  1. Đọc kỹ `docs/M24 - MVP.docx` & `docs/M24_MVP_2_ngay_BE_FE.xlsx`, phối hợp với `agent-3` chốt `contracts/ai_interface.py` (4 cờ `SMALL_DENSE`/`MISSING_SUSPECTED`/`AMBIGUOUS`/`LOW_RISK`) và `contracts/class_map.json` BDD100K tại M0.
-  2. Triển khai ngay **`A1-01`** (`YOLODetector` sinh `v0` + smoke test pretrained) để mở khóa `A3-03` cho `agent-3`.
-  3. Triển khai **`A1-02`** (kiểm tra 1.000 ảnh BDD100K/GT, split theo nguồn chống leakage, `manifest.json`, `data.yaml`).
-  4. Triển khai **`A1-03`** (khởi chạy fine-tune YOLO + xây bộ `tests/fixtures/` & file CVAT COCO mẫu cho `QA01`/`QA02`/demo ≥30 ảnh).
-- **Task ưu tiên hàng đầu:** `A1-01` (nhằm không block `agent-3` ở `A3-03`).
-- **Cần agent khác hỗ trợ những gì:**
-  - `agent-3` chốt sớm `A3-00` và tạo worktree.
-  - Chủ dự án xác nhận đường dẫn 1.000 ảnh BDD100K và hạ tầng GPU (cloud/Colab hay máy cục bộ MX150 2GB).
-- **Nguy cơ ảnh hưởng tiến độ:** GPU local chỉ có 2 GB VRAM (`R10`) có thể khiến fine-tune YOLO chậm/OOM và Grounding DINO phải chạy fallback `unavailable` (`R01`, `R02`).
+1. Nhận đường dẫn 1.000 ảnh + COCO GT, class map chuẩn và metadata video/sequence; chạy validator rồi tạo manifest/split 800/100/100 theo nhóm nguồn.
+2. Cài runtime Ultralytics tương thích YOLO26 (`ai_engine/requirements.txt` yêu cầu `>=8.4.0`) trong môi trường dự án được quản lý; chạy smoke inference trên ảnh giao thông thật.
+3. Đồng bộ output với shared contract sau M0; chạy SAHI thật nếu khả dụng, ghi DINO unavailable nếu thiếu weights/VRAM.
+4. Chạy benchmark trên val độc lập, khóa model/config/hash và cập nhật số liệu thật vào `docs/ai_benchmark.md`.
+5. Khi backend/API và 30 ảnh có mặt, hoàn thành A1-07 E2E; sau khi gate D2 qua và dữ liệu đủ, chạy batch 1.000 ảnh cho A1-08.
+- **Task ưu tiên:** mở blocker dữ liệu/runtime/contract để nghiệm thu A1-01/A1-02, rồi A1-06; A1-07/08 phụ thuộc backend và gate tích hợp.
+- **Yêu cầu đầu vào:** đường dẫn dataset + GT + video/sequence metadata; class map chuẩn; shared contracts từ `agent-3`; môi trường Ultralytics YOLO26 tương thích; server/backend cho E2E.
+- **Rủi ro:** không đánh giá checkpoint hay chạy E2E trên synthetic data thay cho BDD100K/GT thật.
 
----
+## E. Báo cáo kiểm thử (không suy đoán kết quả)
+1. **Self-review `git diff`:** Đã rà soát các tệp mới trong phạm vi `agent-1`; chưa có thay đổi của agent khác trong diff.
+2. **Unit tests:** `PASSED` cho logic synthetic — `python -m pytest tests/ai -q -rs` → 17 passed, 1 skipped.
+3. **Integration tests:** `CHƯA TEST` — backend và shared contracts chưa có.
+4. **Build:** `N/A` — Python package, chưa có build pipeline.
+5. **Lint/type-check:** `CHƯA TEST` — repo chưa có cấu hình lint/type-check cho phân hệ.
+6. **Kết quả từng nhóm:**
 
-## E. Báo cáo kiểm thử (Bắt buộc — Không tự tạo kết quả)
-
-1. **Đã kiểm tra code (self-review `git diff`) chưa?** `CHƯA TEST` — Chưa bắt đầu triển khai code.
-2. **Đã chạy unit test chưa?** `CHƯA TEST` — Chưa có mã nguồn trong `ai_engine/`, `training/`, `tests/ai/`.
-3. **Đã chạy integration test chưa?** `CHƯA TEST` — Chưa đến mốc `IC1`.
-4. **Đã chạy build chưa?** `CHƯA TEST` — Chưa cài `ai_engine/requirements.txt`.
-5. **Đã chạy lint và type-check chưa?** `CHƯA TEST` — Chưa có mã nguồn.
-6. **Kết quả chi tiết từng bài test:**
-   | Loại test | Lệnh thực thi | Kết quả (`CHƯA TEST`/`PASSED`/`FAILED`) | Bằng chứng / Output tóm tắt |
+   | Loại test | Lệnh | Kết quả | Bằng chứng |
    |---|---|---|---|
-   | Unit & Smoke test (`tests/ai`) | *(chưa chạy)* | `CHƯA TEST` | Chưa có mã nguồn |
-   | Contract fixture test | *(chưa chạy)* | `CHƯA TEST` | Chưa có fixtures |
-   | E2E test (`tests/e2e`) | *(chưa chạy)* | `CHƯA TEST` | Kế hoạch D2 (`A1-07`) & D3 (`A1-08`) |
-7. **Có lỗi nào phát sinh không?** Chưa chạy kiểm thử nên chưa xác định lỗi.
-8. **Những phần nào chưa được kiểm thử?** Toàn bộ `A1-01`, `A1-02`, `A1-03`.
-9. **Có đảm bảo code không ảnh hưởng đến chức năng cũ (regression) không?** Chưa kiểm chứng regression (repo chưa có source code).
+   | Unit/logic AI và data prep | `python -m pytest tests/ai -q -rs` | `PASSED` | 17 passed; kiểm thử metrics, critic, merge, calibration, fixture, dataset synthetic. |
+   | Checkpoint inference | Bao gồm trong pytest `test_yolo_detector.py` | `BLOCKED` (pytest skip) | `UnpicklingError`: Ultralytics 8.0.0 + PyTorch serialization mặc định không tải checkpoint YOLO26. Không có detection output. |
+   | Bytecode compilation | `python -m compileall -q ai_engine training tests/ai` | `PASSED` | Không lỗi cú pháp. |
+   | Dataset 1k / benchmark | Chưa chạy | `CHƯA TEST` | Không có dataset/GT. |
+   | Backend E2E | Chưa chạy | `CHƯA TEST` | Backend/contracts/API chưa có. |
+
+7. **Lỗi phát sinh:** Trong lúc phát triển, test converter ban đầu bắt nhầm ID COCO category 1-based với YOLO class ID 0-based; đã sửa mapping theo tên category và chạy lại toàn bộ. Trạng thái cuối: 17 test pass. Checkpoint smoke còn bị chặn bởi runtime incompatibility nêu trên. Đã thử cài Ultralytics mới trong `/tmp`; pip không truy cập được `pypi.org` do DNS/network bị chặn. Ultralytics cũng phát một số warning dependency/deprecation.
+8. **Chưa được kiểm thử:** model inference thật sau runtime upgrade; SAHI thật; DINO model thật; split/manifest trên BDD100K 1k; benchmark GT; fine-tune smoke; CVAT/API contract integration; E2E ≥30 và batch 1.000 ảnh.
+9. **Regression:** chưa có chức năng cũ hoặc backend tích hợp để chạy regression; chưa thể xác nhận regression ngoài các unit tests mới.

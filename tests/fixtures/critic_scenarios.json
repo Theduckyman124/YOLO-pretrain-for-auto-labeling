@@ -1,0 +1,23 @@
+{
+  "description": "Synthetic geometry scenarios for unit tests; these are not BDD100K images or benchmark data.",
+  "image_size": [1000, 600],
+  "scenarios": {
+    "SMALL_DENSE": [
+      {"xyxy": [0, 100, 10, 110], "class_id": 2, "confidence": 0.9},
+      {"xyxy": [20, 100, 30, 110], "class_id": 2, "confidence": 0.9},
+      {"xyxy": [40, 100, 50, 110], "class_id": 2, "confidence": 0.9},
+      {"xyxy": [60, 100, 70, 110], "class_id": 2, "confidence": 0.9},
+      {"xyxy": [80, 100, 90, 110], "class_id": 2, "confidence": 0.9},
+      {"xyxy": [100, 100, 110, 110], "class_id": 2, "confidence": 0.9},
+      {"xyxy": [120, 100, 130, 110], "class_id": 2, "confidence": 0.9},
+      {"xyxy": [140, 100, 150, 110], "class_id": 2, "confidence": 0.9},
+      {"xyxy": [160, 100, 170, 110], "class_id": 2, "confidence": 0.9},
+      {"xyxy": [180, 100, 190, 110], "class_id": 2, "confidence": 0.9},
+      {"xyxy": [200, 100, 210, 110], "class_id": 2, "confidence": 0.9},
+      {"xyxy": [220, 100, 230, 110], "class_id": 2, "confidence": 0.9}
+    ],
+    "MISSING_SUSPECTED": [],
+    "AMBIGUOUS": [{"xyxy": [10, 10, 100, 100], "class_id": 2, "confidence": 0.9}, {"xyxy": [11, 11, 101, 101], "class_id": 2, "confidence": 0.9}],
+    "LOW_RISK": [{"xyxy": [20, 20, 160, 140], "class_id": 2, "confidence": 0.9}]
+  }
+}

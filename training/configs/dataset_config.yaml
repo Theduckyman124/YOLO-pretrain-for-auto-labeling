@@ -1,0 +1,11 @@
+# Fill in paths after BDD100K images/ground truth are supplied.
+images_dir: data/raw/images
+coco_annotations: data/raw/labels/bdd100k_coco.json
+class_map: contracts/class_map.json
+output_dir: data/processed/bdd100k_1k
+expected_images: 1000
+seed: 24
+split_ratios:
+  train: 0.8
+  val: 0.1
+  test: 0.1
