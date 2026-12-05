@@ -29,7 +29,7 @@ function diffBadgeClass(box: BoxXYXY): string {
 
 <template>
   <aside class="panel" data-testid="box-list-panel">
-    <div class="card critic-card" style="margin-bottom: 14px">
+    <div class="card" style="margin-bottom: 14px">
       <div class="card-header" style="margin-bottom: 10px">
         <h3 style="margin: 0">Critic &amp; Risk Bucket</h3>
         <span
@@ -80,7 +80,7 @@ function diffBadgeClass(box: BoxXYXY): string {
         <span class="badge badge-danger">-{{ activeVersion.diff_summary.removed }} removed</span>
       </div>
 
-      <div v-if="activeVersion.boxes.length === 0" class="muted" style="padding: 8px 0">
+      <div v-if="activeVersion.boxes.length === 0" class="muted" style="padding: 10px 0">
         Ảnh trống (0 bounding box).
       </div>
 
@@ -101,7 +101,7 @@ function diffBadgeClass(box: BoxXYXY): string {
               :key="box.id"
               :class="{ selected: selectedBoxId === box.id }"
               style="cursor: pointer"
-              @click="emit('select-box', box.id)"
+              @click="emit('select-box', selectedBoxId === box.id ? '' : box.id)"
             >
               <td>
                 <strong>{{ box.class_name }}</strong>
@@ -109,7 +109,7 @@ function diffBadgeClass(box: BoxXYXY): string {
               </td>
               <td class="mono">{{ formatConfidence(box.confidence) }}</td>
               <td class="mono" style="font-size: 11.5px">{{ box.provenance }}</td>
-              <td class="mono" style="font-size: 11.5px">
+              <td class="mono" style="font-size: 11px">
                 [{{ box.x1 }}, {{ box.y1 }}, {{ box.x2 }}, {{ box.y2 }}]
               </td>
               <td>
@@ -126,10 +126,6 @@ function diffBadgeClass(box: BoxXYXY): string {
 </template>
 
 <style scoped>
-.critic-card {
-  background: linear-gradient(180deg, #ffffff 0%, #fafbff 100%);
-}
-
 .flags-row {
   display: flex;
   flex-wrap: wrap;
@@ -137,13 +133,13 @@ function diffBadgeClass(box: BoxXYXY): string {
 }
 
 .reason-list {
-  margin: 10px 0 0;
+  margin: 12px 0 0;
   padding-left: 18px;
   font-size: 12.5px;
   color: var(--text-secondary);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 
 .diff-summary {
@@ -151,8 +147,8 @@ function diffBadgeClass(box: BoxXYXY): string {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  padding: 8px 10px;
-  background: var(--bg-subtle);
+  padding: 9px 11px;
+  background: var(--surface-muted);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   margin-bottom: 12px;

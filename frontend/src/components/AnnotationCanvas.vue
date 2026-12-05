@@ -16,6 +16,7 @@ const props = withDefaults(
     title?: string
     displayWidthOverride?: number
     displayHeightOverride?: number
+    compact?: boolean
   }>(),
   {
     removedBaselineBoxes: () => [],
@@ -24,6 +25,7 @@ const props = withDefaults(
     title: '',
     displayWidthOverride: 0,
     displayHeightOverride: 0,
+    compact: false,
   },
 )
 
@@ -32,6 +34,7 @@ const emit = defineEmits<{
 }>()
 
 const imgRef = ref<HTMLImageElement | null>(null)
+const showLabels = ref(true)
 const renderedWidth = ref<number>(props.displayWidthOverride || props.naturalWidth)
 const renderedHeight = ref<number>(props.displayHeightOverride || props.naturalHeight)
 let resizeObserver: ResizeObserver | null = null
@@ -64,17 +67,17 @@ function syncRenderedSize(): void {
 
 const PROVENANCE_COLORS: Record<BoxProvenance, string> = {
   yolo_baseline: '#38bdf8',
-  sahi: '#a855f7',
-  dino: '#06b6d4',
-  cvat_import: '#10b981',
-  human: '#22c55e',
+  sahi: '#c084fc',
+  dino: '#22d3ee',
+  cvat_import: '#34d399',
+  human: '#4ade80',
 }
 
 const DIFF_COLORS: Record<DiffStatus, string> = {
   kept: '#38bdf8',
   added: '#22c55e',
-  modified: '#f59e0b',
-  removed: '#ef4444',
+  modified: '#fbbf24',
+  removed: '#f87171',
 }
 
 function resolveColor(box: BoxXYXY): string {
@@ -146,14 +149,24 @@ onUnmounted(() => {
 
 <template>
   <div class="canvas-wrapper" data-testid="annotation-canvas">
-    <div v-if="title" class="canvas-chrome">
+    <div v-if="title && !compact" class="canvas-chrome">
       <div class="chrome-left">
         <span class="chrome-dot" />
         <strong>{{ title }}</strong>
       </div>
-      <span class="mono chrome-meta">
-        {{ effectiveNaturalWidth }}×{{ effectiveNaturalHeight }}px • {{ boxes.length }} box
-      </span>
+      <div class="chrome-right">
+        <span class="mono chrome-meta">
+          {{ effectiveNaturalWidth }}×{{ effectiveNaturalHeight }}px • {{ boxes.length }} box
+        </span>
+        <button
+          type="button"
+          class="hud-btn"
+          :class="{ active: showLabels }"
+          @click="showLabels = !showLabels"
+        >
+          {{ showLabels ? 'Ẩn nhãn' : 'Hiện nhãn' }}
+        </button>
+      </div>
     </div>
 
     <div class="stage">
@@ -176,7 +189,10 @@ onUnmounted(() => {
           v-for="item in renderedBoxes"
           :key="`${item.box.id}-${item.dashed ? 'rm' : 'ok'}`"
           class="box-group"
-          :class="{ active: selectedBoxId === item.box.id }"
+          :class="{
+            active: selectedBoxId === item.box.id,
+            dimmed: selectedBoxId !== null && selectedBoxId !== item.box.id,
+          }"
           :data-box-id="item.box.id"
           :data-diff-status="item.box.diff_status ?? 'kept'"
           @click="emit('select-box', item.box.id)"
@@ -190,44 +206,46 @@ onUnmounted(() => {
             :stroke-width="selectedBoxId === item.box.id ? 3.5 : 2.2"
             :stroke-dasharray="item.dashed ? '7 4' : undefined"
             :fill="item.color"
-            :fill-opacity="selectedBoxId === item.box.id ? 0.24 : 0.08"
+            :fill-opacity="selectedBoxId === item.box.id ? 0.26 : 0.09"
             rx="3"
           />
-          <rect
-            :x="item.rect.x"
-            :y="Math.max(0, item.rect.y - 20)"
-            :width="Math.min(activeWidth - item.rect.x, Math.max(92, item.label.length * 6.8))"
-            height="20"
-            :fill="item.color"
-            fill-opacity="0.92"
-            rx="3"
-          />
-          <text
-            :x="item.rect.x + 5"
-            :y="Math.max(14, item.rect.y - 6)"
-            fill="#020617"
-            font-size="11"
-            font-family="'JetBrains Mono', monospace"
-            font-weight="700"
-          >
-            {{ item.label }}
-          </text>
+          <template v-if="showLabels">
+            <rect
+              :x="item.rect.x"
+              :y="Math.max(0, item.rect.y - 21)"
+              :width="Math.min(activeWidth - item.rect.x, Math.max(94, item.label.length * 6.9))"
+              height="20"
+              :fill="item.color"
+              fill-opacity="0.94"
+              rx="4"
+            />
+            <text
+              :x="item.rect.x + 6"
+              :y="Math.max(14, item.rect.y - 7)"
+              fill="#020617"
+              font-size="11"
+              font-family="'JetBrains Mono', monospace"
+              font-weight="700"
+            >
+              {{ item.label }}
+            </text>
+          </template>
         </g>
       </svg>
     </div>
 
-    <div class="canvas-legend">
+    <div v-if="!compact" class="canvas-legend">
       <template v-if="highlightDiff">
         <span class="legend-item"><i style="background: #22c55e" /> Added</span>
-        <span class="legend-item"><i style="background: #f59e0b" /> Modified</span>
+        <span class="legend-item"><i style="background: #fbbf24" /> Modified</span>
         <span class="legend-item"><i style="background: #38bdf8" /> Kept</span>
-        <span class="legend-item"><i style="background: #ef4444" /> Removed (v0)</span>
+        <span class="legend-item"><i style="background: #f87171" /> Removed (v0)</span>
       </template>
       <template v-else>
         <span class="legend-item"><i style="background: #38bdf8" /> yolo_baseline</span>
-        <span class="legend-item"><i style="background: #a855f7" /> sahi</span>
-        <span class="legend-item"><i style="background: #06b6d4" /> dino</span>
-        <span class="legend-item"><i style="background: #10b981" /> cvat_import / human</span>
+        <span class="legend-item"><i style="background: #c084fc" /> sahi</span>
+        <span class="legend-item"><i style="background: #22d3ee" /> dino</span>
+        <span class="legend-item"><i style="background: #34d399" /> cvat_import / human</span>
       </template>
     </div>
   </div>
@@ -235,41 +253,60 @@ onUnmounted(() => {
 
 <style scoped>
 .canvas-wrapper {
-  border: 1px solid #1e293b;
+  border: 1px solid rgba(148, 163, 184, 0.22);
   border-radius: var(--radius);
-  background: var(--surface-dark);
+  background: #040711;
   overflow: hidden;
   box-shadow: var(--shadow-md);
 }
 
 .canvas-chrome {
-  background: var(--surface-dark-2);
-  color: #e2e8f0;
+  background: #0a1020;
+  color: #f1f5f9;
   padding: 9px 14px;
   font-size: 12.5px;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
 }
 
-.chrome-left {
+.chrome-left,
+.chrome-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
 }
 
 .chrome-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #38bdf8;
+  background: #22d3ee;
+  box-shadow: 0 0 10px #22d3ee;
 }
 
 .chrome-meta {
   font-size: 11.5px;
   color: #94a3b8;
+}
+
+.hud-btn {
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(30, 41, 59, 0.65);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.hud-btn.active {
+  background: rgba(99, 102, 241, 0.26);
+  border-color: rgba(129, 140, 248, 0.5);
+  color: #e0e7ff;
 }
 
 .stage {
@@ -296,17 +333,25 @@ onUnmounted(() => {
 
 .box-group {
   cursor: pointer;
-  transition: opacity 0.12s ease;
+  transition: opacity 0.16s ease;
+}
+
+.box-group.dimmed {
+  opacity: 0.35;
+}
+
+.box-group:hover {
+  opacity: 1;
 }
 
 .box-group:hover rect:first-child {
-  fill-opacity: 0.2;
+  fill-opacity: 0.22;
 }
 
 .canvas-legend {
-  background: var(--surface-dark-2);
-  border-top: 1px solid rgba(148, 163, 184, 0.16);
-  padding: 7px 14px;
+  background: #0a1020;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+  padding: 8px 14px;
   display: flex;
   flex-wrap: wrap;
   gap: 14px;

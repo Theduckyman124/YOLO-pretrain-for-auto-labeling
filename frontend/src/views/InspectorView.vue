@@ -26,6 +26,7 @@ const versions = ref<AnnotationVersion[]>([])
 const selectedVersionId = ref('')
 const viewMode = ref<ViewMode>('diff_overlay')
 const selectedBoxId = ref<string | null>(null)
+const sliderPos = ref<number>(50)
 
 const loading = ref(false)
 const errorMessage = ref<string | null>(null)
@@ -66,6 +67,10 @@ const removedBaselineBoxes = computed<BoxXYXY[]>(() => {
   }
   return baselineVersion.value.boxes.filter((b) => b.diff_status === 'removed')
 })
+
+function handleSelectBox(id: string): void {
+  selectedBoxId.value = id ? id : null
+}
 
 async function loadImageAnnotations(imageId: string): Promise<void> {
   if (!imageId) return
@@ -160,15 +165,19 @@ onMounted(() => {
 
 <template>
   <div data-testid="inspector-view">
-    <div class="page-title-bar">
+    <div class="page-hero">
       <div>
-        <h1>Annotation Inspector — Before / After</h1>
-        <p>Đối chiếu trực quan tọa độ <code>xyxy</code>, nguồn provenance và phân tách <code>v0</code> (bất biến) / <code>v1</code> / <code>VERIFIED</code>.</p>
+        <div class="hero-eyebrow">OPTICAL WORKBENCH • BEFORE / AFTER INSPECTOR</div>
+        <h1>Annotation Inspector</h1>
+        <p>
+          Soi tọa độ <code>xyxy</code> theo tỷ lệ thực, đối chiếu <code>v0</code> (YOLO gốc bất biến),
+          <code>v1</code> (SAHI / DINO repair) và bản <code>VERIFIED</code>.
+        </p>
       </div>
     </div>
 
-    <section class="card" style="padding: 14px 16px">
-      <div class="form-row" style="margin-bottom: 10px">
+    <section class="card" style="padding: 16px">
+      <div class="form-row" style="margin-bottom: 12px">
         <div class="field" style="flex: 1 1 240px">
           <label for="inspector-dataset">Dataset</label>
           <select id="inspector-dataset" v-model="selectedDatasetId" :disabled="loading">
@@ -189,7 +198,9 @@ onMounted(() => {
       </div>
 
       <div class="risk-pills" role="group" aria-label="Lọc theo Risk Bucket">
-        <span class="muted" style="font-size: 12px; font-weight: 600">Lọc Risk Bucket:</span>
+        <span class="muted" style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em">
+          Risk Bucket:
+        </span>
         <button
           v-for="opt in RISK_OPTIONS"
           :key="opt"
@@ -199,6 +210,30 @@ onMounted(() => {
           @click="riskFilter = opt"
         >
           {{ opt === 'ALL' ? `Tất cả (${images.length})` : opt }}
+        </button>
+      </div>
+
+      <div v-if="filteredImages.length > 0" class="filmstrip" aria-label="Image filmstrip">
+        <button
+          v-for="img in filteredImages"
+          :key="img.id"
+          type="button"
+          class="thumb-card"
+          :class="{ active: selectedImageId === img.id }"
+          @click="selectedImageId = img.id"
+        >
+          <img :src="img.image_url" :alt="img.file_name" class="thumb-img" />
+          <div class="thumb-meta">
+            <span class="mono thumb-name">{{ img.file_name }}</span>
+            <div class="thumb-badges">
+              <span class="badge" :class="`badge-risk-${img.risk_bucket}`">{{ img.risk_bucket }}</span>
+              <span
+                class="status-indicator"
+                :class="img.label_status === 'VERIFIED' ? 'verified' : 'provisional'"
+                :title="img.label_status"
+              />
+            </div>
+          </div>
         </button>
       </div>
     </section>
@@ -225,7 +260,7 @@ onMounted(() => {
               :boxes="baselineVersion.boxes"
               :selected-box-id="selectedBoxId"
               :title="`BEFORE — ${baselineVersion.version_tag} (${baselineVersion.label_status}, bất biến)`"
-              @select-box="selectedBoxId = $event"
+              @select-box="handleSelectBox"
             />
             <AnnotationCanvas
               :image-url="activeImage.image_url"
@@ -236,8 +271,65 @@ onMounted(() => {
               :selected-box-id="selectedBoxId"
               :highlight-diff="true"
               :title="`AFTER — ${activeVersion.version_tag} (${activeVersion.label_status})`"
-              @select-box="selectedBoxId = $event"
+              @select-box="handleSelectBox"
             />
+          </div>
+
+          <div
+            v-else-if="viewMode === 'curtain_slider' && baselineVersion && activeVersion"
+            class="curtain-shell"
+            data-testid="curtain-slider"
+          >
+            <div class="curtain-header">
+              <span>
+                <strong>BEFORE ({{ baselineVersion.version_tag }})</strong> vs
+                <strong>AFTER ({{ activeVersion.version_tag }})</strong>
+              </span>
+              <div class="slider-control">
+                <label for="curtain-range" class="mono">{{ sliderPos }}%</label>
+                <input
+                  id="curtain-range"
+                  v-model.number="sliderPos"
+                  type="range"
+                  min="5"
+                  max="95"
+                />
+              </div>
+            </div>
+
+            <div class="curtain-stage">
+              <div class="curtain-layer">
+                <AnnotationCanvas
+                  :image-url="activeImage.image_url"
+                  :image-name="activeImage.file_name"
+                  :natural-width="activeImage.width"
+                  :natural-height="activeImage.height"
+                  :boxes="activeVersion.boxes"
+                  :selected-box-id="selectedBoxId"
+                  :highlight-diff="true"
+                  :compact="true"
+                  @select-box="handleSelectBox"
+                />
+              </div>
+              <div
+                class="curtain-layer curtain-before"
+                :style="{ clipPath: `inset(0 ${100 - sliderPos}% 0 0)` }"
+              >
+                <AnnotationCanvas
+                  :image-url="activeImage.image_url"
+                  :image-name="activeImage.file_name"
+                  :natural-width="activeImage.width"
+                  :natural-height="activeImage.height"
+                  :boxes="baselineVersion.boxes"
+                  :selected-box-id="selectedBoxId"
+                  :compact="true"
+                  @select-box="handleSelectBox"
+                />
+              </div>
+              <div class="curtain-divider" :style="{ left: `${sliderPos}%` }">
+                <span class="curtain-knob">⇄</span>
+              </div>
+            </div>
           </div>
 
           <AnnotationCanvas
@@ -251,7 +343,7 @@ onMounted(() => {
             :selected-box-id="selectedBoxId"
             :highlight-diff="viewMode === 'diff_overlay'"
             :title="`${activeImage.file_name} • ${activeVersion.version_tag} (${activeVersion.label_status})`"
-            @select-box="selectedBoxId = $event"
+            @select-box="handleSelectBox"
           />
         </div>
 
@@ -260,7 +352,7 @@ onMounted(() => {
           :audit-selected="activeImage.audit_selected"
           :active-version="activeVersion"
           :selected-box-id="selectedBoxId"
-          @select-box="selectedBoxId = $event"
+          @select-box="handleSelectBox"
         />
       </div>
     </div>
@@ -272,14 +364,14 @@ onMounted(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
 }
 
 .pill-btn {
-  padding: 4px 10px;
+  padding: 4px 11px;
   border-radius: 999px;
   border: 1px solid var(--border-strong);
-  background: var(--bg-subtle);
+  background: var(--surface-muted);
   color: var(--text-secondary);
   font-size: 11.5px;
   font-weight: 600;
@@ -288,23 +380,167 @@ onMounted(() => {
 
 .pill-btn:hover {
   border-color: var(--primary);
-  color: var(--primary);
+  color: var(--text);
 }
 
 .pill-btn.active {
-  background: var(--primary);
-  border-color: var(--primary);
+  background: linear-gradient(135deg, #6366f1, #0ea5e9);
+  border-color: transparent;
   color: #ffffff;
+  box-shadow: var(--glow-primary);
+}
+
+.filmstrip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.thumb-card {
+  text-align: left;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.thumb-card:hover {
+  border-color: var(--primary-border);
+  transform: translateY(-2px);
+}
+
+.thumb-card.active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.35);
+}
+
+.thumb-img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 6px;
+  background: #020617;
+}
+
+.thumb-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 0 2px;
+}
+
+.thumb-name {
+  font-size: 11px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.thumb-badges {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.status-indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.status-indicator.verified {
+  background: var(--ok);
+  box-shadow: 0 0 8px var(--ok);
+}
+
+.status-indicator.provisional {
+  background: var(--warn);
 }
 
 .inspector-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(340px, 1fr);
-  gap: 16px;
+  gap: 18px;
   align-items: start;
 }
 
-@media (max-width: 1024px) {
+.curtain-shell {
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: var(--radius);
+  background: #040711;
+  overflow: hidden;
+  box-shadow: var(--shadow-md);
+}
+
+.curtain-header {
+  background: #0a1020;
+  color: #f1f5f9;
+  padding: 10px 14px;
+  font-size: 12.5px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.slider-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.curtain-stage {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+
+.curtain-before {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.curtain-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #22d3ee;
+  box-shadow: 0 0 12px #22d3ee;
+  pointer-events: none;
+}
+
+.curtain-knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #0a1020;
+  border: 2px solid #22d3ee;
+  color: #22d3ee;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+@media (max-width: 1060px) {
   .inspector-grid {
     grid-template-columns: 1fr;
   }

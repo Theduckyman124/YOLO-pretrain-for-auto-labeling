@@ -32,10 +32,10 @@
   - `frontend/src/views/DatasetsView.vue`, `JobsView.vue`, `InspectorView.vue`, `ReviewQueueView.vue`, `ObservabilityView.vue`
   - `tests/frontend/DatasetsJobs.spec.ts`, `tests/frontend/AnnotationCanvas.spec.ts`
   - `report/2026-12-05/agent-2.md`
-  - **Nâng cấp giao diện Studio UI (`A2-01`..`A2-03`):**
-    - Nâng cấp hệ thống design tokens (`Inter` + `JetBrains Mono`, header tối `#0b1120` kèm logo reticle, thanh tab segmented pill, chỉ báo API live/mock, KPI cards).
-    - Nâng cấp `DatasetUploader.vue` thành vùng kéo-thả (drag-and-drop) kèm file chips; `DatasetsView.vue` hiển thị `class_map` dạng chip grid thay vì raw JSON; `JobProgressPanel.vue` có progress bar gradient chuyển động & telemetry tiles.
-    - Nâng cấp `AnnotationCanvas.vue` với khung viewport quang học tối (`#0b1120`), thanh legend màu theo provenance/diff, và nâng cấp `fixtures.ts` vẽ cảnh đường phố BDD100K (xe hơi, xe buýt, xe máy, xe đạp, người đi bộ, đèn giao thông) khớp đúng vị trí từng bounding box.
+  - **Nâng cấp giao diện hiện đại — Obsidian Glassmorphic Vision Studio (`A2-01`..`A2-03`):**
+    - Chuyển sang bố cục **Left App Sidebar (`256px`) + Workspace Canvas nền dot-grid**, hỗ trợ chuyển **Dark / Light Mode** tức thì (`data-theme`), tích hợp Mini Pipeline Tracker 6 bước M24 và System Control Dock (API health + Mock ↔ API thật + Sáng/Tối).
+    - Nâng cấp `DatasetUploader.vue` với drag-and-drop phát sáng, file chips có badge định dạng và thanh tỷ lệ ảnh sạch; `JobProgressPanel.vue` có **Pipeline Stage Stepper 6 bước** và thanh tiến độ gradient phát sáng.
+    - Nâng cấp `InspectorView.vue` & `AnnotationCanvas.vue` bổ sung **dải thumbnail filmstrip** chọn ảnh nhanh theo 4 cờ Risk Bucket, chế độ **Thanh kéo Split Before/After (`curtain_slider`)** kéo trực tiếp `v0` vs `v1` trên cùng khung hình, nút ẩn/hiện nhãn HUD, và làm mờ box không chọn khi focus.
 - **Kết quả thực tế đạt được:** Toàn bộ 5 kiểm tra tĩnh & tự động (`eslint src`, `eslint tests/frontend`, `vue-tsc --noEmit`, `vitest run` 9/9 test, `vite build`) đều **PASSED** với mã thoát `0`.
 
 ---
@@ -78,7 +78,7 @@
    | Lint (`tests/frontend`) | `.\frontend\node_modules\.bin\eslint.cmd --config frontend\eslint.config.js tests\frontend` | `PASSED` | `TEST_LINT_EXIT=0` (0 errors, 0 warnings) |
    | Type-check (`vue-tsc`) | `npx vue-tsc --noEmit` (trong `frontend/`) | `PASSED` | `TSC_EXIT=0` |
    | Unit / Component test | `npm test` (`vitest run` trong `frontend/`) | `PASSED` | `Test Files 2 passed (2), Tests 9 passed (9)` (`AnnotationCanvas.spec.ts` 3/3, `DatasetsJobs.spec.ts` 6/6) |
-   | Production build | `npm run build` (`vite build` trong `frontend/`) | `PASSED` | `built in 3.20s`, `dist/assets/index-*.js 170.79 kB`, `BUILD_EXIT=0` |
+   | Production build | `npm run build` (`vite build` trong `frontend/`) | `PASSED` | `built in 4.94s`, `dist/assets/index-*.js 180.54 kB`, `BUILD_EXIT=0` |
    | Integration test API thật (`IC1`) | *(chưa chạy — chờ FastAPI `agent-3`)* | `CHƯA TEST` | Đang chờ `A3-00`..`A3-03` |
 7. **Có lỗi nào phát sinh không?**
    - Trong lần chạy thử đầu tiên gặp 2 lỗi cấu hình đường dẫn cho thư mục `../tests/frontend`: (a) ESLint 9 từ chối lint đường dẫn ngoài base directory của `eslint.config.js`; (b) Vite không tự resolve `@vue/test-utils` từ thư mục ngang cấp `../tests/frontend`.

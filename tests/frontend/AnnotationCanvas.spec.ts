@@ -135,6 +135,11 @@ describe('A2-03: Annotation Inspector Coordinate Scaling & Before/After Diff', (
     expect(canvases[0].text()).toContain('BEFORE — v0')
     expect(canvases[1].text()).toContain('AFTER — v1')
 
+    // Switch to interactive curtain split slider mode -> renders curtain slider with range control
+    await wrapper.find('[data-testid="mode-slider-btn"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="curtain-slider"]').exists()).toBe(true)
+
     // Switch explicitly back to v0 baseline in single mode
     await wrapper.find('[data-testid="mode-single-btn"]').trigger('click')
     await wrapper.find('[data-testid="version-btn-v0"]').trigger('click')

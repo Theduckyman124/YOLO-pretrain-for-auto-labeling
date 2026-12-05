@@ -37,6 +37,28 @@ const budgetUsedPct = computed(() => {
   return Math.min(100, Math.round((currentJob.value.elapsed_ms / currentJob.value.budget_ms) * 100))
 })
 
+const pipelineStageIndex = computed(() => {
+  const s = currentJob.value.status
+  if (s === 'CREATED' || s === 'QUEUED') return 1
+  if (s === 'VALIDATED') return 2
+  if (s === 'RUNNING') {
+    if (currentJob.value.progress_pct < 40) return 3
+    if (currentJob.value.progress_pct < 75) return 4
+    return 5
+  }
+  if (s === 'COMPLETED' || s === 'PARTIAL_FAILED') return 6
+  return 2
+})
+
+const stages = [
+  { id: 1, label: 'Queued (202)' },
+  { id: 2, label: 'Validated' },
+  { id: 3, label: 'YOLO v0' },
+  { id: 4, label: 'Critic 4-Risk' },
+  { id: 5, label: 'Repair v1' },
+  { id: 6, label: 'Provisional Ready' },
+]
+
 const statusBadgeClass = computed(() => {
   switch (currentJob.value.status) {
     case 'COMPLETED':
@@ -137,7 +159,7 @@ onUnmounted(() => {
   <section class="card job-card" data-testid="job-progress-panel">
     <div class="card-header">
       <div>
-        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+        <div style="display: flex; align-items: center; gap: 9px; flex-wrap: wrap">
           <h3 style="margin: 0">
             Job <span class="mono">{{ currentJob.id }}</span>
           </h3>
@@ -145,10 +167,10 @@ onUnmounted(() => {
             {{ currentJob.status }}
           </span>
           <span v-if="polling" class="badge badge-info">
-            <span class="pulse-dot" /> Đang polling
+            <span class="live-dot" /> Live Polling
           </span>
         </div>
-        <div class="muted" style="font-size: 12.5px; margin-top: 3px">
+        <div class="muted" style="font-size: 12.5px; margin-top: 4px">
           Dataset: <code>{{ currentJob.dataset_id }}</code>
         </div>
       </div>
@@ -188,6 +210,21 @@ onUnmounted(() => {
 
     <div v-if="pollError" class="alert-error" role="alert" data-testid="job-poll-error">
       {{ pollError }}
+    </div>
+
+    <div class="stepper" aria-label="Pipeline stage progress">
+      <div
+        v-for="st in stages"
+        :key="st.id"
+        class="step-item"
+        :class="{
+          done: pipelineStageIndex > st.id,
+          current: pipelineStageIndex === st.id,
+        }"
+      >
+        <span class="step-num">{{ st.id }}</span>
+        <span class="step-label">{{ st.label }}</span>
+      </div>
     </div>
 
     <div class="progress-wrapper">
@@ -234,7 +271,7 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <div v-if="currentJob.item_errors.length > 0" style="margin-top: 16px" data-testid="job-errors-table">
+    <div v-if="currentJob.item_errors.length > 0" style="margin-top: 18px" data-testid="job-errors-table">
       <h4 style="margin: 0 0 8px; font-size: 13.5px; color: var(--danger)">
         Danh sách ảnh lỗi đã cô lập (không làm hỏng toàn Job)
       </h4>
@@ -264,7 +301,7 @@ onUnmounted(() => {
 
 <style scoped>
 .job-card {
-  border-top: 3px solid var(--primary);
+  border-top: 2px solid var(--primary);
 }
 
 .header-actions {
@@ -274,12 +311,12 @@ onUnmounted(() => {
   gap: 8px;
 }
 
-.pulse-dot {
+.live-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--primary);
-  display: inline-block;
+  background: var(--cyan);
+  box-shadow: 0 0 8px var(--cyan);
   animation: pulse 1.2s infinite;
 }
 
@@ -288,31 +325,91 @@ onUnmounted(() => {
   50% { opacity: 0.35; transform: scale(0.8); }
 }
 
+.stepper {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.step-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.step-num {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  flex-shrink: 0;
+}
+
+.step-item.done {
+  border-color: var(--ok-border);
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.step-item.done .step-num {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: #022c22;
+}
+
+.step-item.current {
+  border-color: var(--primary-border);
+  background: var(--primary-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.step-item.current .step-num {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
 .progress-wrapper {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 14px;
+  gap: 14px;
+  margin-bottom: 16px;
 }
 
 .progress-bar-track {
   flex: 1;
-  height: 11px;
-  background: #e2e8f0;
+  height: 10px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
   border-radius: 999px;
   overflow: hidden;
 }
 
 .progress-bar-fill {
   height: 100%;
-  background: linear-gradient(90deg, #4f46e5 0%, #0ea5e9 100%);
+  background: linear-gradient(90deg, #6366f1 0%, #22d3ee 100%);
+  box-shadow: 0 0 16px rgba(34, 211, 238, 0.45);
   border-radius: 999px;
   transition: width 0.25s ease;
 }
 
 .progress-bar-fill.active {
   background-size: 200% 100%;
-  animation: shimmer 1.8s linear infinite;
+  animation: shimmer 1.6s linear infinite;
 }
 
 @keyframes shimmer {
@@ -321,39 +418,39 @@ onUnmounted(() => {
 }
 
 .progress-label {
-  font-size: 13.5px;
-  font-weight: 700;
-  min-width: 44px;
+  font-size: 15px;
+  font-weight: 800;
+  min-width: 48px;
   text-align: right;
-  color: var(--primary);
+  color: var(--cyan);
 }
 
 .telemetry-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 10px;
 }
 
 .tele-tile {
-  background: var(--bg-subtle);
+  background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 9px 12px;
+  padding: 11px 13px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
 
 .tele-label {
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 10.5px;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.05em;
   color: var(--text-muted);
 }
 
 .tele-tile strong {
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--text);
 }
 </style>

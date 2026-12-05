@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { AnnotationVersion } from '@/types/api'
 
-export type ViewMode = 'single' | 'diff_overlay' | 'side_by_side'
+export type ViewMode = 'single' | 'diff_overlay' | 'side_by_side' | 'curtain_slider'
 
 defineProps<{
   versions: AnnotationVersion[]
@@ -71,7 +71,17 @@ const emit = defineEmits<{
           data-testid="mode-side-btn"
           @click="emit('update:viewMode', 'side_by_side')"
         >
-          Song song (Before / After)
+          Song song
+        </button>
+        <button
+          type="button"
+          class="seg-btn"
+          :class="{ active: viewMode === 'curtain_slider' }"
+          :disabled="versions.length < 2"
+          data-testid="mode-slider-btn"
+          @click="emit('update:viewMode', 'curtain_slider')"
+        >
+          Thanh kéo Split
         </button>
       </div>
     </div>
@@ -87,9 +97,10 @@ const emit = defineEmits<{
   gap: 14px;
   padding: 12px 16px;
   background: var(--surface);
+  backdrop-filter: blur(12px);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: var(--shadow-xs);
+  box-shadow: var(--shadow-sm), var(--inner-highlight);
   margin-bottom: 16px;
 }
 
@@ -101,10 +112,10 @@ const emit = defineEmits<{
 }
 
 .group-label {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   color: var(--text-muted);
 }
 
@@ -113,16 +124,16 @@ const emit = defineEmits<{
   flex-wrap: wrap;
   gap: 4px;
   padding: 4px;
-  background: #f1f5f9;
+  background: var(--surface-muted);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 9px;
 }
 
 .seg-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 10px;
+  padding: 5px 11px;
   border-radius: 6px;
   border: 1px solid transparent;
   background: transparent;
@@ -132,16 +143,16 @@ const emit = defineEmits<{
 }
 
 .seg-btn:hover:not(:disabled):not(.active) {
-  background: rgba(255, 255, 255, 0.7);
+  background: var(--surface-hover);
   color: var(--text);
 }
 
 .seg-btn.active {
-  background: var(--surface);
-  color: var(--primary);
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.28), rgba(34, 211, 238, 0.14));
+  color: var(--text);
   border-color: var(--primary-border);
-  box-shadow: var(--shadow-xs);
   font-weight: 600;
+  box-shadow: 0 0 12px rgba(99, 102, 241, 0.2);
 }
 
 .immut-tag {

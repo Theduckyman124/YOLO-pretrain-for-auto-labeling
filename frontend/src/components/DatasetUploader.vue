@@ -33,6 +33,15 @@ const parsedClassMap = computed<{ value: ClassMap | null; error: string | null }
   }
 })
 
+const validRatioPct = computed(() => {
+  if (!lastResult.value) return 0
+  const sum =
+    lastResult.value.valid_image_count +
+    lastResult.value.corrupt_count +
+    lastResult.value.duplicate_count
+  return sum > 0 ? Math.round((lastResult.value.valid_image_count / sum) * 100) : 0
+})
+
 function onFileChange(event: Event): void {
   const input = event.target as HTMLInputElement
   selectedFiles.value = input.files ? Array.from(input.files) : []
@@ -91,9 +100,9 @@ async function handleSubmit(): Promise<void> {
   <section class="card" data-testid="dataset-uploader">
     <div class="card-header">
       <div>
-        <h3 style="margin-bottom: 2px">Tải lên Dataset BDD100K</h3>
+        <h3 style="margin-bottom: 3px">Tải lên Dataset BDD100K</h3>
         <span class="muted" style="font-size: 12.5px">
-          Hỗ trợ archive <code>.zip</code> hoặc chọn nhiều ảnh; tự lọc file hỏng, trùng SHA-256 và chặn ZIP path traversal.
+          Hỗ trợ <code>.zip</code> hoặc chọn nhiều ảnh; tự động validate định dạng, lọc trùng SHA-256 và chặn ZIP path traversal.
         </span>
       </div>
       <button type="button" class="btn btn-sm" @click="showClassMapEditor = !showClassMapEditor">
@@ -124,26 +133,29 @@ async function handleSubmit(): Promise<void> {
             @change="onFileChange"
           />
           <label for="dataset-files" class="dropzone-label">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path
-                d="M12 16V4m0 0-4 4m4-4 4 4M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"
-                stroke="#4f46e5"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
+            <div class="upload-icon-well" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M12 16V4m0 0-4 4m4-4 4 4M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </div>
             <span class="dropzone-title">
-              {{ selectedFiles.length > 0 ? `Đã chọn ${selectedFiles.length} file` : 'Kéo thả file ZIP / ảnh vào đây hoặc bấm để chọn' }}
+              {{ selectedFiles.length > 0 ? `Đã chọn ${selectedFiles.length} file sẵn sàng kiểm định` : 'Kéo thả file ZIP / ảnh BDD100K hoặc bấm để chọn' }}
             </span>
             <span class="dropzone-sub">
-              Định dạng: .zip, .jpg, .jpeg, .png, .bmp, .webp
+              Định dạng hợp lệ: .zip, .jpg, .jpeg, .png, .bmp, .webp
             </span>
           </label>
 
           <div v-if="selectedFiles.length > 0" class="file-chips">
             <span v-for="file in selectedFiles.slice(0, 6)" :key="file.name + file.size" class="file-chip mono">
-              {{ file.name }} <small>({{ formatSize(file.size) }})</small>
+              <span class="ext-tag">{{ file.name.split('.').pop()?.toUpperCase() }}</span>
+              {{ file.name }} <small class="muted">({{ formatSize(file.size) }})</small>
             </span>
             <span v-if="selectedFiles.length > 6" class="file-chip">
               +{{ selectedFiles.length - 6 }} file khác
@@ -176,7 +188,7 @@ async function handleSubmit(): Promise<void> {
           <button
             type="submit"
             class="btn btn-primary"
-            style="width: 100%; padding: 9px 14px"
+            style="width: 100%; padding: 10px 14px"
             data-testid="upload-submit-btn"
             :disabled="submitting"
           >
@@ -185,13 +197,13 @@ async function handleSubmit(): Promise<void> {
         </div>
       </div>
 
-      <div v-if="split === 'test'" class="alert-info" style="margin-top: 12px; margin-bottom: 0">
+      <div v-if="split === 'test'" class="alert-info" style="margin-top: 14px; margin-bottom: 0">
         <strong>Ràng buộc R09:</strong> Dữ liệu thuộc split <code>test</code> chỉ dùng đánh giá độc lập;
         Backend tuyệt đối không cập nhật <code>MemoryStat</code> từ các ảnh này.
       </div>
 
       <div v-if="showClassMapEditor" class="field" style="margin-top: 14px">
-        <label for="class-map-json">class_map (JSON — đồng bộ BDD100K)</label>
+        <label for="class-map-json">class_map (JSON — chuẩn 10 lớp BDD100K)</label>
         <textarea
           id="class-map-json"
           v-model="classMapText"
@@ -207,9 +219,11 @@ async function handleSubmit(): Promise<void> {
 
     <div v-if="lastResult" class="upload-summary" data-testid="upload-summary">
       <div class="card-header" style="margin-bottom: 10px">
-        <h4 style="margin: 0; font-size: 14px">
-          Kết quả Validate • <code class="mono">{{ lastResult.id }}</code>
-        </h4>
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+          <h4 style="margin: 0; font-size: 14px">Kết quả kiểm định</h4>
+          <code class="mono">{{ lastResult.id }}</code>
+          <span class="muted" style="font-size: 12px">Tỷ lệ sạch: {{ validRatioPct }}%</span>
+        </div>
         <div class="summary-pills">
           <span class="badge badge-verified">Hợp lệ: {{ lastResult.valid_image_count }}</span>
           <span class="badge badge-danger">Ảnh lỗi / không hỗ trợ: {{ lastResult.corrupt_count }}</span>
@@ -217,7 +231,11 @@ async function handleSubmit(): Promise<void> {
         </div>
       </div>
 
-      <div v-if="lastResult.invalid_files.length > 0" class="table-wrap">
+      <div class="health-bar">
+        <div class="health-bar-fill" :style="{ width: `${validRatioPct}%` }" />
+      </div>
+
+      <div v-if="lastResult.invalid_files.length > 0" class="table-wrap" style="margin-top: 12px">
         <table class="data-table">
           <thead>
             <tr>
@@ -242,12 +260,12 @@ async function handleSubmit(): Promise<void> {
 <style scoped>
 .upload-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(250px, 1fr);
-  gap: 16px;
+  grid-template-columns: minmax(0, 1.55fr) minmax(260px, 1fr);
+  gap: 18px;
   align-items: stretch;
 }
 
-@media (max-width: 780px) {
+@media (max-width: 820px) {
   .upload-layout {
     grid-template-columns: 1fr;
   }
@@ -255,28 +273,28 @@ async function handleSubmit(): Promise<void> {
 
 .dropzone {
   position: relative;
-  border: 2px dashed var(--border-strong);
+  border: 1.5px dashed var(--border-strong);
   border-radius: var(--radius);
-  background: var(--bg-subtle);
-  padding: 18px;
+  background: var(--surface-muted);
+  padding: 24px 18px;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
   text-align: center;
-  transition: all 0.16s ease;
+  transition: all 0.2s ease;
 }
 
 .dropzone:hover,
 .dropzone.dragging {
   border-color: var(--primary);
   background: var(--primary-soft);
+  box-shadow: var(--glow-primary);
 }
 
 .dropzone.has-files {
   border-style: solid;
   border-color: var(--primary-border);
-  background: #fafbff;
 }
 
 .dropzone-input {
@@ -292,13 +310,24 @@ async function handleSubmit(): Promise<void> {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   width: 100%;
+}
+
+.upload-icon-well {
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.24), rgba(34, 211, 238, 0.16));
+  border: 1px solid var(--primary-border);
+  color: var(--cyan);
+  display: grid;
+  place-items: center;
 }
 
 .dropzone-title {
   font-weight: 600;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--text);
 }
 
@@ -312,16 +341,28 @@ async function handleSubmit(): Promise<void> {
   flex-wrap: wrap;
   justify-content: center;
   gap: 6px;
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
 .file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 11.5px;
-  background: var(--surface);
+  background: var(--bg-elevated);
   border: 1px solid var(--border-strong);
-  padding: 2px 8px;
+  padding: 3px 9px;
   border-radius: 999px;
   color: var(--text-secondary);
+}
+
+.ext-tag {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--primary-soft);
+  color: var(--primary-hover);
 }
 
 .meta-col {
@@ -332,8 +373,8 @@ async function handleSubmit(): Promise<void> {
 }
 
 .upload-summary {
-  margin-top: 16px;
-  padding-top: 14px;
+  margin-top: 18px;
+  padding-top: 16px;
   border-top: 1px solid var(--border);
 }
 
@@ -341,5 +382,19 @@ async function handleSubmit(): Promise<void> {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.health-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--danger-bg);
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.health-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #10b981, #22d3ee);
+  transition: width 0.3s ease;
 }
 </style>

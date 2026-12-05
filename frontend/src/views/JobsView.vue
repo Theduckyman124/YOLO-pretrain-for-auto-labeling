@@ -82,10 +82,14 @@ onMounted(() => {
 
 <template>
   <div>
-    <div class="page-title-bar">
+    <div class="page-hero">
       <div>
-        <h1>Khởi chạy &amp; Theo dõi Jobs</h1>
-        <p>Gọi bất đồng bộ HTTP <code>202 Accepted</code>, theo dõi checkpoint từng ảnh trong ngân sách <code>max_actions</code> &amp; <code>budget_ms</code>.</p>
+        <div class="hero-eyebrow">STEP 02–04 • ASYNC WORKER &amp; ORCHESTRATOR</div>
+        <h1>Khởi chạy &amp; Giám sát Jobs</h1>
+        <p>
+          Gửi yêu cầu xử lý bất đồng bộ (HTTP <code>202 Accepted</code>), theo dõi checkpoint từng ảnh trong ngân sách
+          <code>max_actions</code> &amp; <code>budget_ms</code>.
+        </p>
       </div>
       <RouterLink to="/inspector" class="btn btn-primary">Mở Annotation Inspector →</RouterLink>
     </div>
@@ -157,7 +161,7 @@ onMounted(() => {
         <button
           type="submit"
           class="btn btn-primary"
-          style="padding: 8px 18px"
+          style="padding: 9px 18px"
           data-testid="create-job-btn"
           :disabled="creating || !selectedDatasetId"
         >
@@ -182,7 +186,7 @@ onMounted(() => {
               <th>Dataset</th>
               <th>Trạng thái</th>
               <th>Tiến độ</th>
-              <th>Ngân sách (max_actions / budget_ms)</th>
+              <th>Ngân sách</th>
               <th style="text-align: right">Thao tác</th>
             </tr>
           </thead>
@@ -233,6 +237,6 @@ onMounted(() => {
 
 <style scoped>
 .row-active {
-  background: var(--primary-soft);
+  background: var(--primary-soft) !important;
 }
 </style>
