@@ -30,6 +30,14 @@ const selectedBoxId = ref<string | null>(null)
 const loading = ref(false)
 const errorMessage = ref<string | null>(null)
 
+const RISK_OPTIONS: Array<'ALL' | RiskBucket> = [
+  'ALL',
+  'SMALL_DENSE',
+  'MISSING_SUSPECTED',
+  'AMBIGUOUS',
+  'LOW_RISK',
+]
+
 const filteredImages = computed(() => {
   if (riskFilter.value === 'ALL') {
     return images.value
@@ -136,6 +144,15 @@ watch(selectedImageId, (next, prev) => {
   }
 })
 
+watch(riskFilter, () => {
+  if (
+    filteredImages.value.length > 0 &&
+    !filteredImages.value.some((img) => img.id === selectedImageId.value)
+  ) {
+    selectedImageId.value = filteredImages.value[0].id
+  }
+})
+
 onMounted(() => {
   void loadDatasets()
 })
@@ -143,8 +160,15 @@ onMounted(() => {
 
 <template>
   <div data-testid="inspector-view">
-    <section class="card">
-      <div class="form-row" style="margin-bottom: 0">
+    <div class="page-title-bar">
+      <div>
+        <h1>Annotation Inspector — Before / After</h1>
+        <p>Đối chiếu trực quan tọa độ <code>xyxy</code>, nguồn provenance và phân tách <code>v0</code> (bất biến) / <code>v1</code> / <code>VERIFIED</code>.</p>
+      </div>
+    </div>
+
+    <section class="card" style="padding: 14px 16px">
+      <div class="form-row" style="margin-bottom: 10px">
         <div class="field" style="flex: 1 1 240px">
           <label for="inspector-dataset">Dataset</label>
           <select id="inspector-dataset" v-model="selectedDatasetId" :disabled="loading">
@@ -154,25 +178,28 @@ onMounted(() => {
           </select>
         </div>
 
-        <div class="field" style="width: 210px">
-          <label for="inspector-risk-filter">Lọc Risk Bucket (4 cờ chuẩn)</label>
-          <select id="inspector-risk-filter" v-model="riskFilter">
-            <option value="ALL">Tất cả ({{ images.length }})</option>
-            <option value="SMALL_DENSE">SMALL_DENSE</option>
-            <option value="MISSING_SUSPECTED">MISSING_SUSPECTED</option>
-            <option value="AMBIGUOUS">AMBIGUOUS</option>
-            <option value="LOW_RISK">LOW_RISK</option>
-          </select>
-        </div>
-
-        <div class="field" style="flex: 1 1 280px">
-          <label for="inspector-image">Ảnh cần kiểm tra</label>
+        <div class="field" style="flex: 1.4 1 320px">
+          <label for="inspector-image">Ảnh đang kiểm tra ({{ filteredImages.length }})</label>
           <select id="inspector-image" v-model="selectedImageId" :disabled="loading">
             <option v-for="img in filteredImages" :key="img.id" :value="img.id">
               {{ img.file_name }} — [{{ img.risk_bucket }}] ({{ img.label_status }})
             </option>
           </select>
         </div>
+      </div>
+
+      <div class="risk-pills" role="group" aria-label="Lọc theo Risk Bucket">
+        <span class="muted" style="font-size: 12px; font-weight: 600">Lọc Risk Bucket:</span>
+        <button
+          v-for="opt in RISK_OPTIONS"
+          :key="opt"
+          type="button"
+          class="pill-btn"
+          :class="{ active: riskFilter === opt }"
+          @click="riskFilter = opt"
+        >
+          {{ opt === 'ALL' ? `Tất cả (${images.length})` : opt }}
+        </button>
       </div>
     </section>
 
@@ -241,14 +268,43 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.risk-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.pill-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.pill-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.pill-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
 .inspector-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
+  grid-template-columns: minmax(0, 1.6fr) minmax(340px, 1fr);
   gap: 16px;
   align-items: start;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1024px) {
   .inspector-grid {
     grid-template-columns: 1fr;
   }

@@ -26,19 +26,187 @@ export const BDD100K_CLASS_MAP: ClassMap = {
 }
 
 /**
- * Generates an inline SVG data-URI representing a 1280x720 BDD100K road frame so
- * AnnotationCanvas can render exact pixel-scaled overlays offline in MOCK MODE.
+ * Generates crisp, stylized 1280x720 BDD100K dashcam road scenes with vehicles,
+ * pedestrians, and traffic signals positioned inside mock bounding boxes so the
+ * Annotation Inspector looks visually meaningful offline in MOCK MODE.
  */
-function buildMockSceneSvg(title: string, skyHex: string, roadHex: string, accent: string): string {
+function buildMockSceneSvg(
+  variant: 'dense' | 'night' | 'bus' | 'highway',
+  title: string,
+): string {
+  const palettes = {
+    dense: {
+      skyTop: '#1d4ed8',
+      skyBot: '#93c5fd',
+      horizon: '#334155',
+      road: '#334155',
+      asphalt: '#1e293b',
+      badge: '#38bdf8',
+      objects: `
+        <!-- Car 1 (260,390 -> 520,580) -->
+        <g>
+          <rect x="272" y="455" width="236" height="92" rx="18" fill="#e2e8f0" stroke="#94a3b8" stroke-width="3"/>
+          <path d="M310 455 L345 405 L445 405 L480 455 Z" fill="#cbd5e1" stroke="#94a3b8" stroke-width="3"/>
+          <rect x="348" y="416" width="90" height="32" rx="4" fill="#38bdf8" opacity="0.65"/>
+          <circle cx="318" cy="548" r="24" fill="#0f172a"/><circle cx="462" cy="548" r="24" fill="#0f172a"/>
+          <rect x="280" y="485" width="26" height="14" rx="4" fill="#ef4444"/>
+          <rect x="476" y="485" width="26" height="14" rx="4" fill="#ef4444"/>
+        </g>
+        <!-- Car 2 (672,404 -> 892,556) -->
+        <g>
+          <rect x="684" y="452" width="196" height="78" rx="14" fill="#3b82f6" stroke="#1d4ed8" stroke-width="3"/>
+          <path d="M712 452 L738 414 L824 414 L852 452 Z" fill="#60a5fa"/>
+          <circle cx="724" cy="532" r="20" fill="#0f172a"/><circle cx="842" cy="532" r="20" fill="#0f172a"/>
+          <rect x="692" y="476" width="20" height="10" rx="3" fill="#fca5a5"/>
+          <rect x="850" y="476" width="20" height="10" rx="3" fill="#fca5a5"/>
+        </g>
+        <!-- Small Pedestrian SAHI (585,372 -> 616,436) -->
+        <g>
+          <circle cx="600" cy="382" r="7" fill="#fde68a"/>
+          <rect x="593" y="390" width="14" height="24" rx="4" fill="#f97316"/>
+          <line x1="597" y1="414" x2="594" y2="432" stroke="#1e293b" stroke-width="4"/>
+          <line x1="603" y1="414" x2="607" y2="432" stroke="#1e293b" stroke-width="4"/>
+        </g>
+        <!-- Pedestrian right (930,365 -> 965,435) -->
+        <g>
+          <circle cx="947" cy="376" r="8" fill="#fde68a"/>
+          <rect x="939" y="385" width="16" height="26" rx="4" fill="#ec4899"/>
+          <line x1="943" y1="411" x2="940" y2="432" stroke="#0f172a" stroke-width="4"/>
+          <line x1="951" y1="411" x2="955" y2="432" stroke="#0f172a" stroke-width="4"/>
+        </g>
+        <!-- Motorcycle SAHI (1015,395 -> 1072,468) -->
+        <g>
+          <circle cx="1028" cy="452" r="12" fill="#0f172a" stroke="#64748b" stroke-width="2"/>
+          <circle cx="1058" cy="452" r="12" fill="#0f172a" stroke="#64748b" stroke-width="2"/>
+          <rect x="1026" y="424" width="34" height="20" rx="5" fill="#14b8a6"/>
+          <circle cx="1044" cy="408" r="8" fill="#e2e8f0"/>
+        </g>
+        <!-- Traffic light (180,230 -> 225,295) -->
+        <g>
+          <rect x="190" y="236" width="24" height="54" rx="5" fill="#0f172a" stroke="#475569" stroke-width="2"/>
+          <circle cx="202" cy="248" r="5" fill="#ef4444"/>
+          <circle cx="202" cy="263" r="5" fill="#f59e0b" opacity="0.35"/>
+          <circle cx="202" cy="278" r="5" fill="#22c55e" opacity="0.35"/>
+        </g>
+      `,
+    },
+    night: {
+      skyTop: '#020617',
+      skyBot: '#1e1b4b',
+      horizon: '#0f172a',
+      road: '#0f172a',
+      asphalt: '#111827',
+      badge: '#fbbf24',
+      objects: `
+        <!-- Crosswalk stripes -->
+        <g opacity="0.45">
+          <polygon points="360,570 430,570 410,630 330,630" fill="#e2e8f0"/>
+          <polygon points="480,570 550,570 540,630 465,630" fill="#e2e8f0"/>
+          <polygon points="600,570 670,570 675,630 600,630" fill="#e2e8f0"/>
+          <polygon points="720,570 790,570 810,630 735,630" fill="#e2e8f0"/>
+        </g>
+        <!-- Streetlamp glow -->
+        <circle cx="280" cy="180" r="55" fill="#fbbf24" opacity="0.14"/>
+        <circle cx="960" cy="175" r="55" fill="#fbbf24" opacity="0.14"/>
+        <!-- Car (420,420 -> 640,590) -->
+        <g>
+          <rect x="432" y="478" width="196" height="84" rx="16" fill="#1e293b" stroke="#475569" stroke-width="3"/>
+          <path d="M462 478 L490 434 L575 434 L600 478 Z" fill="#334155"/>
+          <circle cx="468" cy="562" r="21" fill="#020617"/><circle cx="590" cy="562" r="21" fill="#020617"/>
+          <rect x="442" y="502" width="24" height="12" rx="4" fill="#ef4444"/>
+          <rect x="594" y="502" width="24" height="12" rx="4" fill="#ef4444"/>
+        </g>
+        <!-- Dim pedestrian near crosswalk (missed by YOLO) -->
+        <g opacity="0.65">
+          <circle cx="758" cy="465" r="9" fill="#94a3b8"/>
+          <rect x="748" y="476" width="20" height="34" rx="5" fill="#475569"/>
+          <line x1="754" y1="510" x2="750" y2="538" stroke="#64748b" stroke-width="5"/>
+          <line x1="762" y1="510" x2="766" y2="538" stroke="#64748b" stroke-width="5"/>
+        </g>
+      `,
+    },
+    bus: {
+      skyTop: '#475569',
+      skyBot: '#cbd5e1',
+      horizon: '#334155',
+      road: '#334155',
+      asphalt: '#1f2937',
+      badge: '#34d399',
+      objects: `
+        <!-- Transit Bus (308,268 -> 765,562) -->
+        <g>
+          <rect x="316" y="280" width="440" height="248" rx="18" fill="#f59e0b" stroke="#b45309" stroke-width="4"/>
+          <rect x="336" y="308" width="90" height="84" rx="6" fill="#bae6fd" opacity="0.85"/>
+          <rect x="440" y="308" width="90" height="84" rx="6" fill="#bae6fd" opacity="0.85"/>
+          <rect x="544" y="308" width="90" height="84" rx="6" fill="#bae6fd" opacity="0.85"/>
+          <rect x="648" y="308" width="88" height="84" rx="6" fill="#bae6fd" opacity="0.85"/>
+          <rect x="316" y="432" width="440" height="24" fill="#0f172a" opacity="0.22"/>
+          <circle cx="408" cy="532" r="28" fill="#0f172a" stroke="#64748b" stroke-width="4"/>
+          <circle cx="670" cy="532" r="28" fill="#0f172a" stroke="#64748b" stroke-width="4"/>
+        </g>
+        <!-- Bicycle + Rider (860,365 -> 960,520) -->
+        <g>
+          <circle cx="882" cy="492" r="22" fill="none" stroke="#e2e8f0" stroke-width="5"/>
+          <circle cx="940" cy="492" r="22" fill="none" stroke="#e2e8f0" stroke-width="5"/>
+          <line x1="882" y1="492" x2="914" y2="452" stroke="#38bdf8" stroke-width="5"/>
+          <line x1="914" y1="452" x2="940" y2="492" stroke="#38bdf8" stroke-width="5"/>
+          <circle cx="912" cy="382" r="11" fill="#fde68a"/>
+          <rect x="899" y="395" width="26" height="44" rx="7" fill="#10b981"/>
+        </g>
+      `,
+    },
+    highway: {
+      skyTop: '#0284c7',
+      skyBot: '#bae6fd',
+      horizon: '#64748b',
+      road: '#475569',
+      asphalt: '#1e293b',
+      badge: '#67e8f9',
+      objects: `
+        <!-- Car left (380,430 -> 610,610) -->
+        <g>
+          <rect x="394" y="492" width="204" height="88" rx="16" fill="#f8fafc" stroke="#94a3b8" stroke-width="3"/>
+          <path d="M426 492 L456 446 L544 446 L572 492 Z" fill="#e2e8f0"/>
+          <circle cx="436" cy="580" r="22" fill="#0f172a"/><circle cx="556" cy="580" r="22" fill="#0f172a"/>
+          <rect x="404" y="518" width="24" height="12" rx="4" fill="#ef4444"/>
+          <rect x="564" y="518" width="24" height="12" rx="4" fill="#ef4444"/>
+        </g>
+        <!-- Car right (720,425 -> 910,580) -->
+        <g>
+          <rect x="732" y="480" width="166" height="74" rx="14" fill="#ef4444" stroke="#b91c1c" stroke-width="3"/>
+          <path d="M758 480 L782 438 L854 438 L878 480 Z" fill="#f87171"/>
+          <circle cx="768" cy="554" r="19" fill="#0f172a"/><circle cx="864" cy="554" r="19" fill="#0f172a"/>
+        </g>
+      `,
+    },
+  }[variant]
+
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
-    <rect width="1280" height="360" fill="${skyHex}" />
-    <rect y="360" width="1280" height="360" fill="${roadHex}" />
-    <polygon points="560,360 720,360 1080,720 200,720" fill="#2c333f" />
-    <line x1="640" y1="370" x2="640" y2="720" stroke="#e2b93b" stroke-width="6" stroke-dasharray="28 20" />
-    <rect x="88" y="210" width="170" height="150" fill="#1e293b" opacity="0.7" />
-    <rect x="1010" y="190" width="190" height="170" fill="#1e293b" opacity="0.7" />
-    <rect x="30" y="24" width="440" height="44" rx="6" fill="#0f172a" opacity="0.82" />
-    <text x="48" y="52" fill="${accent}" font-family="monospace" font-size="20">${title} (1280x720 MOCK)</text>
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${palettes.skyTop}" />
+        <stop offset="100%" stop-color="${palettes.skyBot}" />
+      </linearGradient>
+    </defs>
+    <rect width="1280" height="360" fill="url(#sky)" />
+    <rect y="360" width="1280" height="360" fill="${palettes.road}" />
+    <!-- Skyline silhouettes -->
+    <g fill="${palettes.horizon}" opacity="0.65">
+      <rect x="30" y="210" width="110" height="150" />
+      <rect x="155" y="170" width="130" height="190" />
+      <rect x="975" y="185" width="125" height="175" />
+      <rect x="1120" y="220" width="130" height="140" />
+    </g>
+    <!-- Perspective Highway / Road -->
+    <polygon points="490,360 790,360 1180,720 100,720" fill="${palettes.asphalt}" />
+    <line x1="640" y1="365" x2="640" y2="720" stroke="#facc15" stroke-width="6" stroke-dasharray="28 22" opacity="0.85" />
+    <line x1="490" y1="360" x2="100" y2="720" stroke="#e2e8f0" stroke-width="4" opacity="0.6" />
+    <line x1="790" y1="360" x2="1180" y2="720" stroke="#e2e8f0" stroke-width="4" opacity="0.6" />
+    ${palettes.objects}
+    <!-- Dashcam HUD stamp -->
+    <rect x="22" y="20" width="470" height="38" rx="8" fill="#020617" opacity="0.72" />
+    <circle cx="42" cy="39" r="5" fill="${palettes.badge}" />
+    <text x="58" y="45" fill="#f8fafc" font-family="monospace" font-size="16" font-weight="600">${title} • 1280×720 BDD100K</text>
   </svg>`
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }
@@ -117,7 +285,7 @@ export const MOCK_IMAGES: ImageItem[] = [
     audit_selected: false,
     latest_version_tag: 'v1',
     label_status: 'PROVISIONAL',
-    image_url: buildMockSceneSvg('bdd_downtown_dense_001.jpg', '#3b82f6', '#475569', '#f8fafc'),
+    image_url: buildMockSceneSvg('dense', 'bdd_downtown_dense_001.jpg'),
     critic: {
       risk_bucket: 'SMALL_DENSE',
       flags: ['small_objects', 'high_density'],
@@ -142,7 +310,7 @@ export const MOCK_IMAGES: ImageItem[] = [
     audit_selected: false,
     latest_version_tag: 'v0',
     label_status: 'PROVISIONAL',
-    image_url: buildMockSceneSvg('bdd_night_crosswalk_002.jpg', '#0f172a', '#1e293b', '#fbbf24'),
+    image_url: buildMockSceneSvg('night', 'bdd_night_crosswalk_002.jpg'),
     critic: {
       risk_bucket: 'MISSING_SUSPECTED',
       flags: ['low_brightness', 'empty_or_sparse_prediction'],
@@ -167,7 +335,7 @@ export const MOCK_IMAGES: ImageItem[] = [
     audit_selected: false,
     latest_version_tag: 'v2',
     label_status: 'VERIFIED',
-    image_url: buildMockSceneSvg('bdd_occlusion_bus_003.jpg', '#64748b', '#334155', '#34d399'),
+    image_url: buildMockSceneSvg('bus', 'bdd_occlusion_bus_003.jpg'),
     critic: {
       risk_bucket: 'AMBIGUOUS',
       flags: ['low_confidence', 'class_overlap'],
@@ -192,7 +360,7 @@ export const MOCK_IMAGES: ImageItem[] = [
     audit_selected: true,
     latest_version_tag: 'v0',
     label_status: 'PROVISIONAL',
-    image_url: buildMockSceneSvg('bdd_highway_clear_004.jpg', '#0ea5e9', '#475569', '#a5f3fc'),
+    image_url: buildMockSceneSvg('highway', 'bdd_highway_clear_004.jpg'),
     critic: {
       risk_bucket: 'LOW_RISK',
       flags: ['audit_sampled_by_seed'],
@@ -660,3 +828,4 @@ export const MOCK_METRICS_SUMMARY: MetricsSummary = {
   checkpoint: 'yolov8n-pretrained (mock)',
   unavailable_tools: ['DINO'],
 }
+

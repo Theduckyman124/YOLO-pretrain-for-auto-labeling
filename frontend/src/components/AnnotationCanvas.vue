@@ -63,25 +63,25 @@ function syncRenderedSize(): void {
 }
 
 const PROVENANCE_COLORS: Record<BoxProvenance, string> = {
-  yolo_baseline: '#2563eb',
-  sahi: '#7c3aed',
-  dino: '#0891b2',
-  cvat_import: '#059669',
-  human: '#047857',
+  yolo_baseline: '#38bdf8',
+  sahi: '#a855f7',
+  dino: '#06b6d4',
+  cvat_import: '#10b981',
+  human: '#22c55e',
 }
 
 const DIFF_COLORS: Record<DiffStatus, string> = {
-  kept: '#2563eb',
-  added: '#16a34a',
-  modified: '#d97706',
-  removed: '#dc2626',
+  kept: '#38bdf8',
+  added: '#22c55e',
+  modified: '#f59e0b',
+  removed: '#ef4444',
 }
 
 function resolveColor(box: BoxXYXY): string {
   if (props.highlightDiff && box.diff_status) {
     return DIFF_COLORS[box.diff_status]
   }
-  return PROVENANCE_COLORS[box.provenance] ?? '#2563eb'
+  return PROVENANCE_COLORS[box.provenance] ?? '#38bdf8'
 }
 
 interface RenderedBox {
@@ -146,9 +146,12 @@ onUnmounted(() => {
 
 <template>
   <div class="canvas-wrapper" data-testid="annotation-canvas">
-    <div v-if="title" class="canvas-title">
-      <strong>{{ title }}</strong>
-      <span class="mono muted">
+    <div v-if="title" class="canvas-chrome">
+      <div class="chrome-left">
+        <span class="chrome-dot" />
+        <strong>{{ title }}</strong>
+      </div>
+      <span class="mono chrome-meta">
         {{ effectiveNaturalWidth }}×{{ effectiveNaturalHeight }}px • {{ boxes.length }} box
       </span>
     </div>
@@ -173,6 +176,7 @@ onUnmounted(() => {
           v-for="item in renderedBoxes"
           :key="`${item.box.id}-${item.dashed ? 'rm' : 'ok'}`"
           class="box-group"
+          :class="{ active: selectedBoxId === item.box.id }"
           :data-box-id="item.box.id"
           :data-diff-status="item.box.diff_status ?? 'kept'"
           @click="emit('select-box', item.box.id)"
@@ -183,57 +187,96 @@ onUnmounted(() => {
             :width="item.rect.width"
             :height="item.rect.height"
             :stroke="item.color"
-            :stroke-width="selectedBoxId === item.box.id ? 3.5 : 2"
-            :stroke-dasharray="item.dashed ? '6 4' : undefined"
+            :stroke-width="selectedBoxId === item.box.id ? 3.5 : 2.2"
+            :stroke-dasharray="item.dashed ? '7 4' : undefined"
             :fill="item.color"
-            :fill-opacity="selectedBoxId === item.box.id ? 0.22 : 0.08"
+            :fill-opacity="selectedBoxId === item.box.id ? 0.24 : 0.08"
+            rx="3"
           />
           <rect
             :x="item.rect.x"
-            :y="Math.max(0, item.rect.y - 18)"
-            :width="Math.min(activeWidth - item.rect.x, Math.max(84, item.label.length * 6.5))"
-            height="18"
+            :y="Math.max(0, item.rect.y - 20)"
+            :width="Math.min(activeWidth - item.rect.x, Math.max(92, item.label.length * 6.8))"
+            height="20"
             :fill="item.color"
-            rx="2"
+            fill-opacity="0.92"
+            rx="3"
           />
           <text
-            :x="item.rect.x + 4"
-            :y="Math.max(13, item.rect.y - 5)"
-            fill="#ffffff"
+            :x="item.rect.x + 5"
+            :y="Math.max(14, item.rect.y - 6)"
+            fill="#020617"
             font-size="11"
-            font-family="monospace"
-            font-weight="600"
+            font-family="'JetBrains Mono', monospace"
+            font-weight="700"
           >
             {{ item.label }}
           </text>
         </g>
       </svg>
     </div>
+
+    <div class="canvas-legend">
+      <template v-if="highlightDiff">
+        <span class="legend-item"><i style="background: #22c55e" /> Added</span>
+        <span class="legend-item"><i style="background: #f59e0b" /> Modified</span>
+        <span class="legend-item"><i style="background: #38bdf8" /> Kept</span>
+        <span class="legend-item"><i style="background: #ef4444" /> Removed (v0)</span>
+      </template>
+      <template v-else>
+        <span class="legend-item"><i style="background: #38bdf8" /> yolo_baseline</span>
+        <span class="legend-item"><i style="background: #a855f7" /> sahi</span>
+        <span class="legend-item"><i style="background: #06b6d4" /> dino</span>
+        <span class="legend-item"><i style="background: #10b981" /> cvat_import / human</span>
+      </template>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .canvas-wrapper {
-  border: 1px solid var(--border);
+  border: 1px solid #1e293b;
   border-radius: var(--radius);
-  background: #0f172a;
+  background: var(--surface-dark);
   overflow: hidden;
+  box-shadow: var(--shadow-md);
 }
 
-.canvas-title {
-  background: var(--surface-muted);
-  color: var(--text);
-  padding: 6px 10px;
-  font-size: 12px;
+.canvas-chrome {
+  background: var(--surface-dark-2);
+  color: #e2e8f0;
+  padding: 9px 14px;
+  font-size: 12.5px;
   display: flex;
   justify-content: space-between;
-  border-bottom: 1px solid var(--border);
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.chrome-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chrome-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #38bdf8;
+}
+
+.chrome-meta {
+  font-size: 11.5px;
+  color: #94a3b8;
 }
 
 .stage {
   position: relative;
   width: 100%;
   line-height: 0;
+  background: #020617;
 }
 
 .stage-image {
@@ -253,5 +296,34 @@ onUnmounted(() => {
 
 .box-group {
   cursor: pointer;
+  transition: opacity 0.12s ease;
+}
+
+.box-group:hover rect:first-child {
+  fill-opacity: 0.2;
+}
+
+.canvas-legend {
+  background: var(--surface-dark-2);
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  padding: 7px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 11.5px;
+  color: #cbd5e1;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-item i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
 }
 </style>

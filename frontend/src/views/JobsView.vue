@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import { apiClient } from '@/api/client'
 import JobProgressPanel from '@/components/JobProgressPanel.vue'
 import type { Dataset, Job } from '@/types/api'
@@ -82,16 +82,24 @@ onMounted(() => {
 
 <template>
   <div>
+    <div class="page-title-bar">
+      <div>
+        <h1>Khởi chạy &amp; Theo dõi Jobs</h1>
+        <p>Gọi bất đồng bộ HTTP <code>202 Accepted</code>, theo dõi checkpoint từng ảnh trong ngân sách <code>max_actions</code> &amp; <code>budget_ms</code>.</p>
+      </div>
+      <RouterLink to="/inspector" class="btn btn-primary">Mở Annotation Inspector →</RouterLink>
+    </div>
+
     <section class="card" data-testid="create-job-card">
-      <h3>Tạo Job Auto-Labeling bất đồng bộ (HTTP 202)</h3>
+      <h3>Cấu hình Job Auto-Labeling mới</h3>
 
       <div v-if="errorMessage" class="alert-error" role="alert" data-testid="jobs-error">
         {{ errorMessage }}
       </div>
 
-      <form class="form-row" @submit.prevent="handleCreateJob">
-        <div class="field" style="flex: 1 1 240px">
-          <label for="job-dataset">Dataset</label>
+      <form class="form-row" style="margin-bottom: 0" @submit.prevent="handleCreateJob">
+        <div class="field" style="flex: 1 1 260px">
+          <label for="job-dataset">Dataset đầu vào</label>
           <select id="job-dataset" v-model="selectedDatasetId" :disabled="creating || loading">
             <option v-for="ds in datasets" :key="ds.id" :value="ds.id">
               {{ ds.name }} ({{ ds.valid_image_count }} ảnh • {{ ds.split }})
@@ -99,7 +107,7 @@ onMounted(() => {
           </select>
         </div>
 
-        <div class="field" style="width: 120px">
+        <div class="field" style="width: 125px">
           <label for="job-max-actions">max_actions</label>
           <input
             id="job-max-actions"
@@ -111,7 +119,7 @@ onMounted(() => {
           />
         </div>
 
-        <div class="field" style="width: 140px">
+        <div class="field" style="width: 150px">
           <label for="job-budget-ms">budget_ms</label>
           <input
             id="job-budget-ms"
@@ -133,8 +141,8 @@ onMounted(() => {
           />
         </div>
 
-        <div class="field" style="width: 120px">
-          <label for="job-audit-ratio">audit_ratio (0-1)</label>
+        <div class="field" style="width: 130px">
+          <label for="job-audit-ratio">audit_ratio (0–1)</label>
           <input
             id="job-audit-ratio"
             v-model.number="auditRatio"
@@ -149,6 +157,7 @@ onMounted(() => {
         <button
           type="submit"
           class="btn btn-primary"
+          style="padding: 8px 18px"
           data-testid="create-job-btn"
           :disabled="creating || !selectedDatasetId"
         >
@@ -160,32 +169,70 @@ onMounted(() => {
     <JobProgressPanel v-if="activeJob" :job="activeJob" @updated="handleJobUpdated" />
 
     <section class="card">
-      <h3>Lịch sử Jobs</h3>
+      <div class="card-header">
+        <h3 style="margin: 0">Lịch sử Jobs ({{ jobs.length }})</h3>
+      </div>
+
       <div v-if="!loading && jobs.length === 0" class="muted">Chưa có job nào.</div>
-      <table v-else class="data-table">
-        <thead>
-          <tr>
-            <th>Job ID</th>
-            <th>Dataset</th>
-            <th>Trạng thái</th>
-            <th>Tiến độ</th>
-            <th>Ngân sách (max_actions / budget_ms)</th>
-            <th>Xem</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="j in jobs" :key="j.id">
-            <td class="mono">{{ j.id }}</td>
-            <td class="mono">{{ j.dataset_id }}</td>
-            <td><span class="badge badge-neutral">{{ j.status }}</span></td>
-            <td>{{ j.processed_count }}/{{ j.total_count }} ({{ j.progress_pct }}%) • {{ j.failed_count }} lỗi</td>
-            <td class="mono">{{ j.max_actions }} / {{ j.budget_ms }} ms</td>
-            <td>
-              <button type="button" class="btn" @click="activeJob = j">Theo dõi</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div v-else class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Job ID</th>
+              <th>Dataset</th>
+              <th>Trạng thái</th>
+              <th>Tiến độ</th>
+              <th>Ngân sách (max_actions / budget_ms)</th>
+              <th style="text-align: right">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="j in jobs"
+              :key="j.id"
+              :class="{ 'row-active': activeJob?.id === j.id }"
+            >
+              <td class="mono" style="font-weight: 600">{{ j.id }}</td>
+              <td class="mono muted">{{ j.dataset_id }}</td>
+              <td>
+                <span
+                  class="badge"
+                  :class="
+                    j.status === 'COMPLETED'
+                      ? 'badge-verified'
+                      : j.status === 'FAILED'
+                        ? 'badge-danger'
+                        : j.status === 'PARTIAL_FAILED' || j.status === 'CANCELLED'
+                          ? 'badge-provisional'
+                          : 'badge-info'
+                  "
+                >
+                  {{ j.status }}
+                </span>
+              </td>
+              <td>
+                <strong>{{ j.processed_count }}/{{ j.total_count }}</strong>
+                <span class="muted"> ({{ j.progress_pct }}%)</span>
+                <span v-if="j.failed_count > 0" class="badge badge-danger" style="margin-left: 6px">
+                  {{ j.failed_count }} lỗi
+                </span>
+              </td>
+              <td class="mono">{{ j.max_actions }} lượt • {{ j.budget_ms }} ms</td>
+              <td style="text-align: right">
+                <button type="button" class="btn btn-sm" @click="activeJob = j">
+                  {{ activeJob?.id === j.id ? 'Đang xem' : 'Theo dõi' }}
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
   </div>
 </template>
+
+<style scoped>
+.row-active {
+  background: var(--primary-soft);
+}
+</style>
