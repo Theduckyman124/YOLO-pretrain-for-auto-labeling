@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import { apiClient } from '@/api/client'
 import BoxEditorToolbar, { type EditorMode } from '@/components/BoxEditorToolbar.vue'
 import CocoImportExport from '@/components/CocoImportExport.vue'
@@ -314,7 +314,11 @@ onMounted(() => {
           </select>
         </div>
 
-        <div class="queue-list">
+        <div v-if="filteredQueue.length === 0" class="queue-empty">
+          Chưa có ảnh nào trong hàng đợi.
+        </div>
+
+        <div v-else class="queue-list">
           <button
             v-for="img in filteredQueue"
             :key="img.id"
@@ -446,6 +450,14 @@ onMounted(() => {
           @regenerate-review-id="reviewId = createUuid()"
         />
       </div>
+
+      <div v-else class="card empty-editor" style="margin-bottom: 0">
+        <h3>Chưa có ảnh để kiểm duyệt</h3>
+        <p class="muted" style="margin: 0 0 14px; font-size: 13px">
+          Tải ảnh lên và chạy auto-label để sinh bounding box, sau đó duyệt trực tiếp hoặc export sang CVAT tại đây.
+        </p>
+        <RouterLink to="/upload" class="btn btn-primary">Tải ảnh lên ngay</RouterLink>
+      </div>
     </div>
   </div>
 </template>
@@ -464,11 +476,37 @@ onMounted(() => {
   }
 }
 
+.queue-col {
+  min-width: 0;
+}
+
 .queue-filters {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
   margin-bottom: 12px;
+}
+
+.queue-filters select {
+  width: 100%;
+  min-width: 0;
+}
+
+.queue-empty {
+  padding: 14px 10px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.empty-editor {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 220px;
 }
 
 .queue-list {

@@ -169,6 +169,8 @@ textarea {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   padding: 7px 10px;
+  min-width: 0;
+  max-width: 100%;
   transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
 

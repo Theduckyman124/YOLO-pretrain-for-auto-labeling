@@ -40,8 +40,12 @@ async function init(): Promise<void> {
   loading.value = true
   errorMessage.value = null
   try {
-    const list = await apiClient.listDatasets()
+    const [list, mem] = await Promise.all([
+      apiClient.listDatasets(),
+      apiClient.getMemoryStats(),
+    ])
     datasets.value = list
+    memoryStats.value = mem
     if (list.length > 0) {
       selectedDatasetId.value = list[0].id
       await loadObservability(list[0].id)
