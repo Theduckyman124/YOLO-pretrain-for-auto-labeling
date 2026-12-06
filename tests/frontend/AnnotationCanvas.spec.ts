@@ -185,6 +185,7 @@ describe('A2-03: Annotation Inspector Coordinate Scaling & Before/After Diff', (
     expect(wrapper.find('.stage-transform svg').exists()).toBe(false)
     expect(wrapper.find('[data-testid="annotation-svg"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="zoom-level"]').text()).toBe('100%')
+    expect(wrapper.find('[data-testid="zoom-out-btn"]').attributes('disabled')).toBeDefined()
     expect(wrapper.find('g[data-box-id="z1"] rect').attributes('width')).toBe('130')
 
     await wrapper.find('[data-testid="zoom-in-btn"]').trigger('click')
@@ -201,6 +202,7 @@ describe('A2-03: Annotation Inspector Coordinate Scaling & Before/After Diff', (
 
     await wrapper.find('[data-testid="zoom-reset-btn"]').trigger('click')
     expect(wrapper.find('[data-testid="zoom-level"]').text()).toBe('100%')
+    expect(wrapper.find('[data-testid="zoom-out-btn"]').attributes('disabled')).toBeDefined()
     expect(wrapper.find('g[data-box-id="z1"] rect').attributes('width')).toBe('130')
 
     await wrapper.find('[data-testid="fullscreen-btn"]').trigger('click')

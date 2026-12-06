@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { BoxProvenance, BoxXYXY, DiffStatus } from '@/types/api'
 import { formatConfidence, scaleBoxToDisplay, type ScaledRect } from '@/utils/geometry'
 
-const MIN_ZOOM = 0.5
+const MIN_ZOOM = 1
 const MAX_ZOOM = 6
 
 const props = withDefaults(
@@ -76,18 +76,33 @@ function clampZoom(next: number): number {
   return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number(next.toFixed(2))))
 }
 
+function clampPan(nextX: number, nextY: number, z: number): { x: number; y: number } {
+  if (z <= 1) return { x: 0, y: 0 }
+  const w = stageRef.value?.clientWidth || activeWidth.value
+  const h = stageRef.value?.clientHeight || activeHeight.value
+  const minX = -Math.round(w * (z - 1))
+  const minY = -Math.round(h * (z - 1))
+  return {
+    x: Math.max(minX, Math.min(0, Math.round(nextX))),
+    y: Math.max(minY, Math.min(0, Math.round(nextY))),
+  }
+}
+
 function applyZoomAtPoint(nextZoomRaw: number, focalX: number, focalY: number): void {
   const nextZoom = clampZoom(nextZoomRaw)
   if (nextZoom === zoom.value) return
   if (nextZoom <= 1) {
-    zoom.value = nextZoom
+    zoom.value = 1
     panX.value = 0
     panY.value = 0
     return
   }
   const ratio = nextZoom / zoom.value
-  panX.value = Math.round(focalX - (focalX - panX.value) * ratio)
-  panY.value = Math.round(focalY - (focalY - panY.value) * ratio)
+  const rawX = focalX - (focalX - panX.value) * ratio
+  const rawY = focalY - (focalY - panY.value) * ratio
+  const clamped = clampPan(rawX, rawY, nextZoom)
+  panX.value = clamped.x
+  panY.value = clamped.y
   zoom.value = nextZoom
 }
 
@@ -142,8 +157,9 @@ function onStageMouseMove(event: MouseEvent): void {
   if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
     didDrag.value = true
   }
-  panX.value = panStart.value.originX + dx
-  panY.value = panStart.value.originY + dy
+  const clamped = clampPan(panStart.value.originX + dx, panStart.value.originY + dy, zoom.value)
+  panX.value = clamped.x
+  panY.value = clamped.y
 }
 
 function onStageMouseUp(): void {

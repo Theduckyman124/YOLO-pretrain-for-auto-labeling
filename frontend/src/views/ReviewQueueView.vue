@@ -99,18 +99,33 @@ function projectEditorBox(box: { x1: number; y1: number; x2: number; y2: number 
   }
 }
 
+function clampEditorPan(nextX: number, nextY: number, z: number): { x: number; y: number } {
+  if (z <= 1) return { x: 0, y: 0 }
+  const w = stageRef.value?.clientWidth || editorWidth.value
+  const h = stageRef.value?.clientHeight || editorHeight.value
+  const minX = -Math.round(w * (z - 1))
+  const minY = -Math.round(h * (z - 1))
+  return {
+    x: Math.max(minX, Math.min(0, Math.round(nextX))),
+    y: Math.max(minY, Math.min(0, Math.round(nextY))),
+  }
+}
+
 function applyEditorZoom(nextRaw: number, focalX: number, focalY: number): void {
-  const next = Math.max(0.5, Math.min(6, Number(nextRaw.toFixed(2))))
+  const next = Math.max(1, Math.min(6, Number(nextRaw.toFixed(2))))
   if (next === editorZoom.value) return
   if (next <= 1) {
-    editorZoom.value = next
+    editorZoom.value = 1
     editorPanX.value = 0
     editorPanY.value = 0
     return
   }
   const ratio = next / editorZoom.value
-  editorPanX.value = Math.round(focalX - (focalX - editorPanX.value) * ratio)
-  editorPanY.value = Math.round(focalY - (focalY - editorPanY.value) * ratio)
+  const rawX = focalX - (focalX - editorPanX.value) * ratio
+  const rawY = focalY - (focalY - editorPanY.value) * ratio
+  const clamped = clampEditorPan(rawX, rawY, next)
+  editorPanX.value = clamped.x
+  editorPanY.value = clamped.y
   editorZoom.value = next
 }
 
@@ -210,8 +225,13 @@ function onSvgMouseDown(event: MouseEvent): void {
 
 function onSvgMouseMove(event: MouseEvent): void {
   if (isPanning.value && panStart.value) {
-    editorPanX.value = panStart.value.originX + (event.clientX - panStart.value.x)
-    editorPanY.value = panStart.value.originY + (event.clientY - panStart.value.y)
+    const clamped = clampEditorPan(
+      panStart.value.originX + (event.clientX - panStart.value.x),
+      panStart.value.originY + (event.clientY - panStart.value.y),
+      editorZoom.value,
+    )
+    editorPanX.value = clamped.x
+    editorPanY.value = clamped.y
     return
   }
   if (!drawingOrigin.value) return
@@ -497,7 +517,7 @@ onUnmounted(() => {
                   type="button"
                   class="hud-btn"
                   title="Thu nhỏ"
-                  :disabled="editorZoom <= 0.5"
+                  :disabled="editorZoom <= 1"
                   @click="editorZoomCenter(0.8)"
                 >
                   −
