@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { apiClient } from '@/api/client'
 import BoxEditorToolbar, { type EditorMode } from '@/components/BoxEditorToolbar.vue'
@@ -51,9 +51,14 @@ const errorMessage = ref<string | null>(null)
 
 // Interactive mouse drag state for drawing a new box on SVG + Zoom/Pan
 const stageRef = ref<HTMLDivElement | null>(null)
+const imgRef = ref<HTMLImageElement | null>(null)
 const svgRef = ref<SVGSVGElement | null>(null)
 const drawingOrigin = ref<{ x: number; y: number } | null>(null)
 const drawingCurrent = ref<{ x: number; y: number } | null>(null)
+
+const stageWidth = ref<number>(0)
+const stageHeight = ref<number>(0)
+let stageObserver: ResizeObserver | null = null
 
 const editorZoom = ref<number>(1)
 const editorPanX = ref<number>(0)
@@ -62,11 +67,37 @@ const isPanning = ref(false)
 const panStart = ref<{ x: number; y: number; originX: number; originY: number } | null>(null)
 const showEditorLabels = ref(true)
 
-const editorInvZoom = computed(() => 1 / Math.max(1, editorZoom.value))
+const editorWidth = computed(() => stageWidth.value || activeImage.value?.width || 1280)
+const editorHeight = computed(() => stageHeight.value || activeImage.value?.height || 720)
+
 const editorTransformStyle = computed(() => ({
   transform: `translate(${editorPanX.value}px, ${editorPanY.value}px) scale(${editorZoom.value})`,
   transformOrigin: '0 0',
 }))
+
+function syncStageSize(): void {
+  const el = imgRef.value
+  if (el && el.clientWidth > 0 && el.clientHeight > 0) {
+    stageWidth.value = el.clientWidth
+    stageHeight.value = el.clientHeight
+  } else if (activeImage.value) {
+    stageWidth.value = activeImage.value.width
+    stageHeight.value = activeImage.value.height
+  }
+}
+
+function projectEditorBox(box: { x1: number; y1: number; x2: number; y2: number }) {
+  const img = activeImage.value
+  if (!img) return { x: 0, y: 0, width: 0, height: 0 }
+  const base = scaleBoxToDisplay(box, img.width, img.height, editorWidth.value, editorHeight.value)
+  const z = editorZoom.value
+  return {
+    x: Number((base.x * z + editorPanX.value).toFixed(2)),
+    y: Number((base.y * z + editorPanY.value).toFixed(2)),
+    width: Number((base.width * z).toFixed(2)),
+    height: Number((base.height * z).toFixed(2)),
+  }
+}
 
 function applyEditorZoom(nextRaw: number, focalX: number, focalY: number): void {
   const next = Math.max(0.5, Math.min(6, Number(nextRaw.toFixed(2))))
@@ -135,11 +166,11 @@ const isDirty = computed(() => JSON.stringify(draftBoxes.value) !== originalBoxe
 
 const previewDraftRect = computed(() => {
   if (!drawingOrigin.value || !drawingCurrent.value) return null
-  const x = Math.min(drawingOrigin.value.x, drawingCurrent.value.x)
-  const y = Math.min(drawingOrigin.value.y, drawingCurrent.value.y)
-  const width = Math.abs(drawingCurrent.value.x - drawingOrigin.value.x)
-  const height = Math.abs(drawingCurrent.value.y - drawingOrigin.value.y)
-  return { x, y, width, height }
+  const x1 = Math.min(drawingOrigin.value.x, drawingCurrent.value.x)
+  const y1 = Math.min(drawingOrigin.value.y, drawingCurrent.value.y)
+  const x2 = Math.max(drawingOrigin.value.x, drawingCurrent.value.x)
+  const y2 = Math.max(drawingOrigin.value.y, drawingCurrent.value.y)
+  return projectEditorBox({ x1, y1, x2, y2 })
 })
 
 function pointerToImageCoords(event: MouseEvent): { x: number; y: number } | null {
@@ -148,8 +179,10 @@ function pointerToImageCoords(event: MouseEvent): { x: number; y: number } | nul
   if (!svg || !img) return null
   const rect = svg.getBoundingClientRect()
   if (rect.width <= 0 || rect.height <= 0) return null
-  const x = ((event.clientX - rect.left) / rect.width) * img.width
-  const y = ((event.clientY - rect.top) / rect.height) * img.height
+  const dispX = (event.clientX - rect.left - editorPanX.value) / editorZoom.value
+  const dispY = (event.clientY - rect.top - editorPanY.value) / editorZoom.value
+  const x = (dispX / rect.width) * img.width
+  const y = (dispY / rect.height) * img.height
   return {
     x: Math.max(0, Math.min(img.width, Math.round(x))),
     y: Math.max(0, Math.min(img.height, Math.round(y))),
@@ -340,8 +373,23 @@ watch(selectedDatasetId, (next, prev) => {
   }
 })
 
+watch(imgRef, (el) => {
+  stageObserver?.disconnect()
+  stageObserver = null
+  if (el && typeof ResizeObserver !== 'undefined') {
+    stageObserver = new ResizeObserver(() => syncStageSize())
+    stageObserver.observe(el)
+    syncStageSize()
+  }
+})
+
 onMounted(() => {
   void init()
+})
+
+onUnmounted(() => {
+  stageObserver?.disconnect()
+  stageObserver = null
 })
 </script>
 
@@ -503,74 +551,80 @@ onMounted(() => {
           >
             <div class="editor-transform" :style="editorTransformStyle">
               <img
+                ref="imgRef"
                 :src="activeImage.image_url"
                 :alt="activeImage.file_name"
                 class="stage-img"
                 draggable="false"
+                @load="syncStageSize"
               />
-              <svg
-                ref="svgRef"
-                class="stage-svg"
-                :viewBox="`0 0 ${activeImage.width} ${activeImage.height}`"
-                @mousedown="onSvgMouseDown"
-                @mousemove="onSvgMouseMove"
-                @mouseup="onSvgMouseUp"
-                @mouseleave="onSvgMouseUp"
-              >
-                <g
-                  v-for="box in draftBoxes"
-                  :key="box.id"
-                  :data-testid="`editor-box-${box.id}`"
-                  style="cursor: pointer"
-                  @click.stop="selectedBoxId = box.id"
-                >
-                  <rect
-                    :x="scaleBoxToDisplay(box, activeImage.width, activeImage.height, activeImage.width, activeImage.height).x"
-                    :y="scaleBoxToDisplay(box, activeImage.width, activeImage.height, activeImage.width, activeImage.height).y"
-                    :width="scaleBoxToDisplay(box, activeImage.width, activeImage.height, activeImage.width, activeImage.height).width"
-                    :height="scaleBoxToDisplay(box, activeImage.width, activeImage.height, activeImage.width, activeImage.height).height"
-                    :stroke="selectedBoxId === box.id ? '#facc15' : box.provenance === 'human' ? '#22c55e' : '#38bdf8'"
-                    :stroke-width="(selectedBoxId === box.id ? 4 : 2.5) * editorInvZoom"
-                    :fill="selectedBoxId === box.id ? '#facc15' : '#38bdf8'"
-                    :fill-opacity="selectedBoxId === box.id ? 0.22 : 0.08"
-                    :rx="3 * editorInvZoom"
-                  />
-                  <template v-if="showEditorLabels">
-                    <rect
-                      :x="box.x1"
-                      :y="Math.max(0, box.y1 - 24 * editorInvZoom)"
-                      :width="Math.max(105, (box.class_name.length + 12) * 8) * editorInvZoom"
-                      :height="22 * editorInvZoom"
-                      :fill="selectedBoxId === box.id ? '#facc15' : box.provenance === 'human' ? '#22c55e' : '#38bdf8'"
-                      :rx="4 * editorInvZoom"
-                    />
-                    <text
-                      :x="box.x1 + 6 * editorInvZoom"
-                      :y="Math.max(15 * editorInvZoom, box.y1 - 8 * editorInvZoom)"
-                      fill="#09090b"
-                      :font-size="13 * editorInvZoom"
-                      font-family="'JetBrains Mono', monospace"
-                      font-weight="700"
-                    >
-                      {{ box.class_name }} {{ formatConfidence(box.confidence) }}
-                    </text>
-                  </template>
-                </g>
-
-                <rect
-                  v-if="previewDraftRect"
-                  :x="previewDraftRect.x"
-                  :y="previewDraftRect.y"
-                  :width="previewDraftRect.width"
-                  :height="previewDraftRect.height"
-                  stroke="#22c55e"
-                  :stroke-width="3 * editorInvZoom"
-                  :stroke-dasharray="`${8 * editorInvZoom} ${4 * editorInvZoom}`"
-                  fill="#22c55e"
-                  fill-opacity="0.18"
-                />
-              </svg>
             </div>
+
+            <svg
+              ref="svgRef"
+              class="stage-svg"
+              :viewBox="`0 0 ${editorWidth} ${editorHeight}`"
+              :width="editorWidth"
+              :height="editorHeight"
+              @mousedown="onSvgMouseDown"
+              @mousemove="onSvgMouseMove"
+              @mouseup="onSvgMouseUp"
+              @mouseleave="onSvgMouseUp"
+            >
+              <g
+                v-for="box in draftBoxes"
+                :key="box.id"
+                :data-testid="`editor-box-${box.id}`"
+                style="cursor: pointer"
+                @click.stop="selectedBoxId = box.id"
+              >
+                <rect
+                  :x="projectEditorBox(box).x"
+                  :y="projectEditorBox(box).y"
+                  :width="projectEditorBox(box).width"
+                  :height="projectEditorBox(box).height"
+                  :stroke="selectedBoxId === box.id ? '#facc15' : box.provenance === 'human' ? '#22c55e' : '#38bdf8'"
+                  :stroke-width="selectedBoxId === box.id ? 2.5 : 1.75"
+                  :fill="selectedBoxId === box.id ? '#facc15' : '#38bdf8'"
+                  :fill-opacity="selectedBoxId === box.id ? 0.22 : 0.08"
+                  rx="2"
+                />
+                <template v-if="showEditorLabels">
+                  <rect
+                    :x="projectEditorBox(box).x"
+                    :y="Math.max(0, projectEditorBox(box).y - 19)"
+                    :width="Math.max(58, (`${box.class_name} ${formatConfidence(box.confidence)}`).length * 6.5 + 10)"
+                    height="18"
+                    :fill="selectedBoxId === box.id ? '#facc15' : box.provenance === 'human' ? '#22c55e' : '#38bdf8'"
+                    fill-opacity="0.95"
+                    rx="3"
+                  />
+                  <text
+                    :x="projectEditorBox(box).x + 5"
+                    :y="Math.max(13, projectEditorBox(box).y - 6)"
+                    fill="#09090b"
+                    font-size="11"
+                    font-family="'JetBrains Mono', monospace"
+                    font-weight="600"
+                  >
+                    {{ box.class_name }} {{ formatConfidence(box.confidence) }}
+                  </text>
+                </template>
+              </g>
+
+              <rect
+                v-if="previewDraftRect"
+                :x="previewDraftRect.x"
+                :y="previewDraftRect.y"
+                :width="previewDraftRect.width"
+                :height="previewDraftRect.height"
+                stroke="#22c55e"
+                stroke-width="2"
+                stroke-dasharray="6 4"
+                fill="#22c55e"
+                fill-opacity="0.18"
+              />
+            </svg>
           </div>
         </div>
 
@@ -761,9 +815,7 @@ onMounted(() => {
 }
 
 .editor-transform {
-  position: relative;
   width: 100%;
-  will-change: transform;
 }
 
 .editor-stage.cursor-crosshair {

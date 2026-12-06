@@ -66,7 +66,6 @@ const activeHeight = computed(() =>
 
 const zoomPct = computed(() => Math.round(zoom.value * 100))
 const isZoomed = computed(() => zoom.value !== 1 || panX.value !== 0 || panY.value !== 0)
-const invZoom = computed(() => 1 / Math.max(1, zoom.value))
 
 const transformStyle = computed(() => ({
   transform: `translate(${panX.value}px, ${panY.value}px) scale(${zoom.value})`,
@@ -230,16 +229,28 @@ interface RenderedBox {
   dashed: boolean
 }
 
+function projectToScreen(box: BoxXYXY): ScaledRect {
+  const base = scaleBoxToDisplay(
+    box,
+    effectiveNaturalWidth.value,
+    effectiveNaturalHeight.value,
+    activeWidth.value,
+    activeHeight.value,
+  )
+  if (props.compact) return base
+  const z = zoom.value
+  return {
+    x: Number((base.x * z + panX.value).toFixed(2)),
+    y: Number((base.y * z + panY.value).toFixed(2)),
+    width: Number((base.width * z).toFixed(2)),
+    height: Number((base.height * z).toFixed(2)),
+  }
+}
+
 const renderedBoxes = computed<RenderedBox[]>(() => {
   const active = props.boxes.map((box) => ({
     box,
-    rect: scaleBoxToDisplay(
-      box,
-      effectiveNaturalWidth.value,
-      effectiveNaturalHeight.value,
-      activeWidth.value,
-      activeHeight.value,
-    ),
+    rect: projectToScreen(box),
     color: resolveColor(box),
     label: `${box.class_name} ${formatConfidence(box.confidence)} [${box.provenance}]`,
     dashed: box.diff_status === 'removed',
@@ -251,13 +262,7 @@ const renderedBoxes = computed<RenderedBox[]>(() => {
 
   const removed = props.removedBaselineBoxes.map((box) => ({
     box: { ...box, diff_status: 'removed' as const },
-    rect: scaleBoxToDisplay(
-      box,
-      effectiveNaturalWidth.value,
-      effectiveNaturalHeight.value,
-      activeWidth.value,
-      activeHeight.value,
-    ),
+    rect: projectToScreen(box),
     color: DIFF_COLORS.removed,
     label: `REMOVED: ${box.class_name} [${box.provenance}]`,
     dashed: true,
@@ -373,7 +378,6 @@ onUnmounted(() => {
     </div>
 
     <div
-      ref="stageRef"
       class="stage"
       :class="{
         pannable: !compact && zoom > 1,
@@ -386,15 +390,17 @@ onUnmounted(() => {
       @mouseleave="onStageMouseUp"
       @dblclick="onStageDoubleClick"
     >
-      <div class="stage-transform" :style="compact ? undefined : transformStyle">
-        <img
-          ref="imgRef"
-          :src="imageUrl"
-          :alt="imageName"
-          class="stage-image"
-          draggable="false"
-          @load="syncRenderedSize"
-        />
+      <div ref="stageRef" class="stage-frame">
+        <div class="stage-transform" :style="compact ? undefined : transformStyle">
+          <img
+            ref="imgRef"
+            :src="imageUrl"
+            :alt="imageName"
+            class="stage-image"
+            draggable="false"
+            @load="syncRenderedSize"
+          />
+        </div>
 
         <svg
           class="overlay-svg"
@@ -421,34 +427,29 @@ onUnmounted(() => {
               :width="item.rect.width"
               :height="item.rect.height"
               :stroke="item.color"
-              :stroke-width="(selectedBoxId === item.box.id ? 3.2 : 2) * invZoom"
-              :stroke-dasharray="item.dashed ? `${7 * invZoom} ${4 * invZoom}` : undefined"
+              :stroke-width="selectedBoxId === item.box.id ? 2.5 : 1.75"
+              :stroke-dasharray="item.dashed ? '6 4' : undefined"
               :fill="item.color"
-              :fill-opacity="selectedBoxId === item.box.id ? 0.24 : 0.08"
-              :rx="2.5 * invZoom"
+              :fill-opacity="selectedBoxId === item.box.id ? 0.22 : 0.07"
+              rx="2"
             />
             <template v-if="showLabels">
               <rect
                 :x="item.rect.x"
-                :y="Math.max(0, item.rect.y - 19 * invZoom)"
-                :width="
-                  Math.min(
-                    activeWidth - item.rect.x,
-                    Math.max(88, item.label.length * 6.5) * invZoom,
-                  )
-                "
-                :height="18 * invZoom"
+                :y="Math.max(0, item.rect.y - 19)"
+                :width="Math.max(64, item.label.length * 6.4 + 10)"
+                height="18"
                 :fill="item.color"
-                fill-opacity="0.92"
-                :rx="3 * invZoom"
+                fill-opacity="0.95"
+                rx="3"
               />
               <text
-                :x="item.rect.x + 5 * invZoom"
-                :y="Math.max(13 * invZoom, item.rect.y - 6 * invZoom)"
+                :x="item.rect.x + 5"
+                :y="Math.max(13, item.rect.y - 6)"
                 fill="#09090b"
-                :font-size="10.5 * invZoom"
+                font-size="11"
                 font-family="'JetBrains Mono', monospace"
-                font-weight="700"
+                font-weight="600"
               >
                 {{ item.label }}
               </text>
@@ -611,10 +612,14 @@ onUnmounted(() => {
   cursor: grabbing;
 }
 
-.stage-transform {
+.stage-frame {
   position: relative;
   width: 100%;
-  will-change: transform;
+  overflow: hidden;
+}
+
+.stage-transform {
+  width: 100%;
 }
 
 .stage-image {

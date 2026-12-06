@@ -155,7 +155,7 @@ describe('A2-03: Annotation Inspector Coordinate Scaling & Before/After Diff', (
     expect(wrapper.find('[data-testid="active-version-status"]').text()).toBe('VERIFIED')
   })
 
-  it('supports zoom in, zoom out, reset (Fit), and fullscreen toggle in AnnotationCanvas', async () => {
+  it('supports zoom in, zoom out, reset (Fit), crisp 1:1 SVG projection, and fullscreen toggle in AnnotationCanvas', async () => {
     const wrapper = mount(AnnotationCanvas, {
       props: {
         imageUrl: 'data:image/svg+xml;utf8,<svg/>',
@@ -164,15 +164,34 @@ describe('A2-03: Annotation Inspector Coordinate Scaling & Before/After Diff', (
         naturalHeight: 720,
         displayWidthOverride: 640,
         displayHeightOverride: 360,
-        boxes: [],
+        boxes: [
+          {
+            id: 'z1',
+            x1: 260,
+            y1: 390,
+            x2: 520,
+            y2: 580,
+            class_id: 2,
+            class_name: 'car',
+            confidence: 0.9,
+            provenance: 'yolo_baseline',
+          },
+        ],
         title: 'bdd_zoom.jpg • v0',
       },
     })
 
+    // SVG must sit outside .stage-transform so CSS scale() never blurs vector boxes/labels
+    expect(wrapper.find('.stage-transform svg').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="annotation-svg"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="zoom-level"]').text()).toBe('100%')
+    expect(wrapper.find('g[data-box-id="z1"] rect').attributes('width')).toBe('130')
 
     await wrapper.find('[data-testid="zoom-in-btn"]').trigger('click')
     expect(wrapper.find('[data-testid="zoom-level"]').text()).toBe('125%')
+    // Box geometry scales numerically in 1:1 SVG screen space while text stays crisp at 11px
+    expect(wrapper.find('g[data-box-id="z1"] rect').attributes('width')).toBe('162.5')
+    expect(wrapper.find('g[data-box-id="z1"] text').attributes('font-size')).toBe('11')
 
     await wrapper.find('[data-testid="zoom-in-btn"]').trigger('click')
     expect(wrapper.find('[data-testid="zoom-level"]').text()).toBe('156%')
@@ -182,6 +201,7 @@ describe('A2-03: Annotation Inspector Coordinate Scaling & Before/After Diff', (
 
     await wrapper.find('[data-testid="zoom-reset-btn"]').trigger('click')
     expect(wrapper.find('[data-testid="zoom-level"]').text()).toBe('100%')
+    expect(wrapper.find('g[data-box-id="z1"] rect').attributes('width')).toBe('130')
 
     await wrapper.find('[data-testid="fullscreen-btn"]').trigger('click')
     expect(wrapper.find('[data-testid="annotation-canvas"]').classes()).toContain('fullscreen')
