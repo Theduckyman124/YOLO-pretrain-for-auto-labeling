@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { apiClient } from '@/api/client'
 import JobProgressPanel from '@/components/JobProgressPanel.vue'
@@ -8,6 +8,7 @@ import type { Dataset, Job } from '@/types/api'
 const route = useRoute()
 
 const datasets = ref<Dataset[]>([])
+const selectedDatasetDetail = ref<Dataset | null>(null)
 const jobs = ref<Job[]>([])
 const activeJob = ref<Job | null>(null)
 
@@ -74,6 +75,22 @@ function handleJobUpdated(updated: Job): void {
   activeJob.value = updated
   jobs.value = jobs.value.map((j) => (j.id === updated.id ? updated : j))
 }
+
+async function loadDatasetDetail(datasetId: string): Promise<void> {
+  if (!datasetId) {
+    selectedDatasetDetail.value = null
+    return
+  }
+  try {
+    selectedDatasetDetail.value = await apiClient.getDataset(datasetId)
+  } catch {
+    selectedDatasetDetail.value = null
+  }
+}
+
+watch(selectedDatasetId, (next) => {
+  void loadDatasetDetail(next)
+})
 
 onMounted(() => {
   void loadInitial()
@@ -167,6 +184,16 @@ onMounted(() => {
           {{ creating ? 'Đang tạo Job...' : 'Khởi chạy Job' }}
         </button>
       </form>
+
+      <div v-if="selectedDatasetDetail" class="dataset-meta-strip" data-testid="dataset-detail-strip">
+        <span class="badge badge-info">{{ selectedDatasetDetail.split }}</span>
+        <span class="badge badge-verified">Hợp lệ: {{ selectedDatasetDetail.valid_image_count }}</span>
+        <span class="badge badge-danger">Lỗi: {{ selectedDatasetDetail.corrupt_count }}</span>
+        <span class="badge badge-provisional">Trùng SHA-256: {{ selectedDatasetDetail.duplicate_count }}</span>
+        <span class="muted mono" style="font-size: 11.5px; margin-left: auto">
+          {{ Object.keys(selectedDatasetDetail.class_map).length }} lớp • ID: {{ selectedDatasetDetail.id.slice(0, 12) }}
+        </span>
+      </div>
     </section>
 
     <JobProgressPanel v-if="activeJob" :job="activeJob" @updated="handleJobUpdated" />
@@ -237,5 +264,15 @@ onMounted(() => {
 <style scoped>
 .row-active {
   background: var(--primary-soft) !important;
+}
+
+.dataset-meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
 }
 </style>

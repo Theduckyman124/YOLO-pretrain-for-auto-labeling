@@ -138,6 +138,18 @@ export interface JobItemError {
   message: string
 }
 
+export interface JobItemCheckpoint {
+  id: string
+  job_id: string
+  image_id: string
+  state: PipelineState
+  actions_used: number
+  budget_used_ms: number
+  retry_count: number
+  error_message: string | null
+  updated_at: string
+}
+
 export interface Job {
   id: string
   dataset_id: string
@@ -367,4 +379,65 @@ export interface CvatImportResult {
   memory_updated: boolean
   idempotent_replay: boolean
   errors: CvatImportError[]
+}
+
+export interface CreateAnnotationVersionPayload {
+  job_id?: string | null
+  parent_version_id?: string | null
+  status?: LabelStatus
+  source?:
+    | 'yolo_baseline'
+    | 'sahi_repair'
+    | 'dino_repair'
+    | 'merged_repair'
+    | 'web_draft'
+    | 'web_review'
+    | 'cvat_import'
+    | 'ground_truth'
+  model_version?: string | null
+  is_baseline?: boolean
+  diff_summary?: Record<string, unknown>
+  boxes: BoxXYXY[]
+}
+
+export interface CreateBenchmarkPayload {
+  dataset_id?: string | null
+  job_id?: string | null
+  name: string
+  method: string
+  split: DatasetSplit
+  model_version: string
+  checkpoint_path?: string | null
+  image_count: number
+  precision?: number | null
+  recall?: number | null
+  f1?: number | null
+  delta_f1?: number | null
+  new_fp_rate?: number | null
+  edit_rate?: number | null
+  avg_latency_ms?: number | null
+  unavailable_tools?: string[]
+  details?: Record<string, unknown>
+}
+
+export interface BenchmarkRecord {
+  id: string
+  dataset_id: string | null
+  job_id: string | null
+  name: string
+  method: string
+  split: DatasetSplit
+  model_version: string
+  checkpoint_path: string | null
+  image_count: number
+  precision: number | null
+  recall: number | null
+  f1: number | null
+  delta_f1: number | null
+  new_fp_rate: number | null
+  edit_rate: number | null
+  avg_latency_ms: number | null
+  unavailable_tools: string[]
+  details: Record<string, unknown>
+  created_at: string
 }

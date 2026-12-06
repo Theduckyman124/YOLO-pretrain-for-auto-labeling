@@ -364,5 +364,150 @@ describe('Real FastAPI Adapter (contracts/api_contract.md 1-to-1 verification)',
 
     await expect(apiClient.getDatasetMetrics('missing')).rejects.toThrowError(ApiClientError)
   })
+
+  it('maps GET /datasets/{id}, GET /jobs/{id}/items, POST /images/{id}/annotations, and GET/POST /benchmarks', async () => {
+    const dsId = '11111111-1111-4111-8111-111111111111'
+    const jobId = '22222222-2222-4222-8222-222222222222'
+    const imgId = '33333333-3333-4333-8333-333333333333'
+
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        mockJsonResponse({
+          id: dsId,
+          name: 'bdd_single',
+          description: null,
+          split: 'val',
+          class_map: { '2': 'car' },
+          storage_path: null,
+          total_files: 5,
+          valid_images: 5,
+          corrupt_files: 0,
+          duplicate_files: 0,
+          validation_report: {},
+          created_at: '2026-12-06T12:00:00Z',
+          updated_at: '2026-12-06T12:00:00Z',
+        }),
+      )
+      .mockResolvedValueOnce(
+        mockJsonResponse([
+          {
+            id: 'ji-1',
+            job_id: jobId,
+            image_id: imgId,
+            state: 'PROVISIONAL',
+            actions_used: 1,
+            budget_used_ms: 950,
+            retry_count: 0,
+            error_message: null,
+            updated_at: '2026-12-06T12:01:00Z',
+          },
+        ]),
+      )
+      .mockResolvedValueOnce(
+        mockJsonResponse(
+          {
+            id: 'ver-new',
+            image_id: imgId,
+            job_id: jobId,
+            parent_version_id: null,
+            version_number: 0,
+            version_tag: 'v0',
+            status: 'PROVISIONAL',
+            source: 'yolo_baseline',
+            model_version: 'best-mvp.pt',
+            is_baseline: true,
+            diff_summary: {},
+            created_at: '2026-12-06T12:01:00Z',
+            boxes: [],
+          },
+          201,
+        ),
+      )
+      .mockResolvedValueOnce(
+        mockJsonResponse(
+          {
+            id: 'bench-1',
+            dataset_id: dsId,
+            job_id: null,
+            name: 'Val Pilot v1',
+            method: 'pilot_v1',
+            split: 'val',
+            model_version: 'best-mvp.pt',
+            checkpoint_path: null,
+            image_count: 50,
+            precision: 0.87,
+            recall: 0.82,
+            f1: 0.844,
+            delta_f1: 0.055,
+            new_fp_rate: 0.03,
+            edit_rate: 0.18,
+            avg_latency_ms: 540,
+            unavailable_tools: ['DINO'],
+            details: {},
+            created_at: '2026-12-06T14:00:00Z',
+          },
+          201,
+        ),
+      )
+      .mockResolvedValueOnce(
+        mockJsonResponse([
+          {
+            id: 'bench-1',
+            dataset_id: dsId,
+            job_id: null,
+            name: 'Val Pilot v1',
+            method: 'pilot_v1',
+            split: 'val',
+            model_version: 'best-mvp.pt',
+            checkpoint_path: null,
+            image_count: 50,
+            precision: 0.87,
+            recall: 0.82,
+            f1: 0.844,
+            delta_f1: 0.055,
+            new_fp_rate: 0.03,
+            edit_rate: 0.18,
+            avg_latency_ms: 540,
+            unavailable_tools: ['DINO'],
+            details: {},
+            created_at: '2026-12-06T14:00:00Z',
+          },
+        ]),
+      )
+
+    const singleDs = await apiClient.getDataset(dsId)
+    expect(singleDs.name).toBe('bdd_single')
+    expect(singleDs.valid_image_count).toBe(5)
+
+    const items = await apiClient.listJobItems(jobId)
+    expect(items).toHaveLength(1)
+    expect(items[0].state).toBe('PROVISIONAL')
+
+    const createdVer = await apiClient.createAnnotationVersion(imgId, {
+      job_id: jobId,
+      is_baseline: true,
+      boxes: [],
+    })
+    expect(createdVer.version_tag).toBe('v0')
+
+    const createdBench = await apiClient.createBenchmark({
+      dataset_id: dsId,
+      name: 'Val Pilot v1',
+      method: 'pilot_v1',
+      split: 'val',
+      model_version: 'best-mvp.pt',
+      image_count: 50,
+      precision: 0.87,
+      recall: 0.82,
+      f1: 0.844,
+      unavailable_tools: ['DINO'],
+    })
+    expect(createdBench.id).toBe('bench-1')
+    expect(createdBench.precision).toBe(0.87)
+
+    const listed = await apiClient.listBenchmarks(dsId)
+    expect(listed).toHaveLength(1)
+    expect(listed[0].unavailable_tools).toEqual(['DINO'])
+  })
 })
 

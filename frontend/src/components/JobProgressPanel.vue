@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import { apiClient } from '@/api/client'
-import type { Job, JobStatus } from '@/types/api'
+import type { Job, JobItemCheckpoint, JobStatus } from '@/types/api'
 
 const TERMINAL_STATUSES = new Set<JobStatus>([
   'COMPLETED',
@@ -29,6 +30,9 @@ const currentJob = ref<Job>({ ...props.job })
 const polling = ref(false)
 const actionBusy = ref(false)
 const pollError = ref<string | null>(null)
+const showItems = ref(false)
+const loadingItems = ref(false)
+const jobItems = ref<JobItemCheckpoint[]>([])
 let timerId: number | null = null
 
 const isTerminal = computed(() => TERMINAL_STATUSES.has(currentJob.value.status))
@@ -139,10 +143,28 @@ async function handleRetry(): Promise<void> {
   }
 }
 
+async function toggleJobItems(): Promise<void> {
+  showItems.value = !showItems.value
+  if (!showItems.value) return
+  loadingItems.value = true
+  try {
+    jobItems.value = await apiClient.listJobItems(currentJob.value.id)
+  } catch (err) {
+    pollError.value = err instanceof Error ? err.message : 'Không thể tải checkpoint từng ảnh.'
+  } finally {
+    loadingItems.value = false
+  }
+}
+
 watch(
   () => props.job,
   (next) => {
+    const jobChanged = next.id !== currentJob.value.id
     currentJob.value = { ...next }
+    if (jobChanged) {
+      showItems.value = false
+      jobItems.value = []
+    }
     if (TERMINAL_STATUSES.has(next.status)) {
       stopPolling()
     } else {
@@ -178,6 +200,15 @@ onUnmounted(() => {
       </div>
 
       <div class="header-actions">
+        <button
+          type="button"
+          class="btn btn-sm"
+          :disabled="loadingItems"
+          data-testid="toggle-job-items-btn"
+          @click="toggleJobItems"
+        >
+          {{ showItems ? 'Ẩn checkpoint ảnh' : 'Checkpoint từng ảnh' }}
+        </button>
         <button
           type="button"
           class="btn btn-sm"
@@ -270,6 +301,65 @@ onUnmounted(() => {
       <div class="tele-tile">
         <span class="tele-label">Audit mẫu LOW_RISK</span>
         <strong class="mono">seed {{ currentJob.audit_seed }} ({{ Math.round(currentJob.audit_ratio * 100) }}%)</strong>
+      </div>
+    </div>
+
+    <div v-if="showItems" style="margin-top: 16px" data-testid="job-items-table">
+      <div class="card-header" style="margin-bottom: 8px">
+        <h4 style="margin: 0; font-size: 13px">
+          Checkpoint từng ảnh (<code>GET /jobs/{{ currentJob.id.slice(0, 8) }}/items</code>)
+        </h4>
+        <span class="muted mono" style="font-size: 12px">{{ jobItems.length }} ảnh</span>
+      </div>
+      <div v-if="loadingItems" class="muted" style="font-size: 12.5px">Đang tải checkpoint...</div>
+      <div v-else-if="jobItems.length === 0" class="muted" style="font-size: 12.5px">
+        Chưa có checkpoint ảnh nào cho Job này.
+      </div>
+      <div v-else class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Image ID</th>
+              <th>State</th>
+              <th>Actions</th>
+              <th>Budget Used</th>
+              <th>Retry</th>
+              <th>Lỗi</th>
+              <th style="text-align: right">Mở</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="item in jobItems" :key="item.id">
+              <td class="mono">{{ item.image_id.slice(0, 12) }}</td>
+              <td>
+                <span
+                  class="badge"
+                  :class="
+                    item.state === 'VERIFIED' || item.state === 'PROVISIONAL'
+                      ? 'badge-verified'
+                      : item.state === 'FAILED'
+                        ? 'badge-danger'
+                        : 'badge-provisional'
+                  "
+                >
+                  {{ item.state }}
+                </span>
+              </td>
+              <td class="mono">{{ item.actions_used }}</td>
+              <td class="mono">{{ item.budget_used_ms }} ms</td>
+              <td class="mono">{{ item.retry_count }}</td>
+              <td class="muted">{{ item.error_message ?? '—' }}</td>
+              <td style="text-align: right">
+                <RouterLink
+                  :to="`/inspector?dataset_id=${encodeURIComponent(currentJob.dataset_id)}&image_id=${encodeURIComponent(item.image_id)}`"
+                  class="btn btn-sm"
+                >
+                  Inspector
+                </RouterLink>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </div>
 

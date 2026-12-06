@@ -6,6 +6,7 @@ import AnnotationCanvas from '@/components/AnnotationCanvas.vue'
 import BoxListPanel from '@/components/BoxListPanel.vue'
 import VersionDiffToggle, { type ViewMode } from '@/components/VersionDiffToggle.vue'
 import type {
+  ActionEvent,
   AnnotationVersion,
   BoxXYXY,
   Dataset,
@@ -23,6 +24,7 @@ const riskFilter = ref<'ALL' | RiskBucket>('ALL')
 const selectedImageId = ref('')
 const activeImage = ref<ImageItem | null>(null)
 const versions = ref<AnnotationVersion[]>([])
+const imageTrace = ref<ActionEvent[]>([])
 const selectedVersionId = ref('')
 const viewMode = ref<ViewMode>('diff_overlay')
 const selectedBoxId = ref<string | null>(null)
@@ -78,9 +80,13 @@ async function loadImageAnnotations(imageId: string): Promise<void> {
   errorMessage.value = null
   selectedBoxId.value = null
   try {
-    const data = await apiClient.getImageAnnotations(imageId)
+    const [data, trace] = await Promise.all([
+      apiClient.getImageAnnotations(imageId),
+      apiClient.getImageTrace(imageId).catch(() => [] as ActionEvent[]),
+    ])
     activeImage.value = data.image
     versions.value = data.versions
+    imageTrace.value = trace
     const latest = data.versions[data.versions.length - 1]
     selectedVersionId.value = latest ? latest.id : ''
     if (data.versions.length < 2) {
@@ -369,6 +375,54 @@ onMounted(() => {
           @select-box="handleSelectBox"
         />
       </div>
+
+      <section v-if="imageTrace.length > 0" class="card" style="margin-top: 16px" data-testid="inspector-image-trace">
+        <div class="card-header" style="margin-bottom: 10px">
+          <h3 style="margin: 0">
+            Agent Trace của ảnh này (<code>GET /images/{{ activeImage.id.slice(0, 8) }}/trace</code>)
+          </h3>
+          <span class="muted mono" style="font-size: 12px">{{ imageTrace.length }} bước</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Bước</th>
+                <th>State</th>
+                <th>Action</th>
+                <th>Trạng thái</th>
+                <th>Utility</th>
+                <th>Latency</th>
+                <th>Lý do</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="ev in imageTrace" :key="ev.id">
+                <td class="mono">#{{ ev.step }}</td>
+                <td class="mono">{{ ev.state }}</td>
+                <td><code class="mono">{{ ev.chosen_action }}</code></td>
+                <td>
+                  <span
+                    class="badge"
+                    :class="
+                      ev.status === 'ok'
+                        ? 'badge-verified'
+                        : ev.status === 'fallback_review' || ev.status === 'skipped'
+                          ? 'badge-provisional'
+                          : 'badge-danger'
+                    "
+                  >
+                    {{ ev.status }}
+                  </span>
+                </td>
+                <td class="mono">{{ ev.utility !== null ? ev.utility.toFixed(2) : '—' }}</td>
+                <td class="mono">{{ ev.latency_ms }} ms</td>
+                <td>{{ ev.reason }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   </div>
 </template>

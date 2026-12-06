@@ -6,7 +6,7 @@
 - **Đã đọc đầy đủ tài liệu trong `docs/` và hợp đồng `contracts/api_contract.md`, `contracts/class_map.json` trước khi đấu nối:** `[x] Đã đọc`
 - **Branch / Worktree đang làm việc:** `feature/agent-2-d1` *(đã merge `main` chứa `2b79f1c` của `agent-3`)*
 - **Task ID đang phụ trách hôm nay (D2):** `A2-01`..`A2-05` *(đấu nối 100% API thật theo `contracts/api_contract.md`, chuyển mặc định `VITE_USE_MOCK=false`)*
-- **Trạng thái công việc hiện tại:** `REVIEW` *(Đã đấu nối toàn bộ 22 endpoints từ `contracts/api_contract.md`, đồng bộ `contracts/class_map.json`, đạt 21/21 Vitest gồm 4 contract adapter test ở chế độ `isMockMode=false`, 0 lỗi/cảnh báo lint/tsc/build; còn chờ bật server `http://localhost:8000` + PostgreSQL để chạy live smoke test `IC2` và hoàn tất `A2-06`)*
+- **Trạng thái công việc hiện tại:** `REVIEW` *(Đã đấu nối **26/26 route OpenAPI** từ `contracts/api_contract.md` — bao gồm `GET/POST /benchmarks`, `GET /datasets/{id}`, full `GET /jobs/{id}/items`, `GET /images/{id}/trace` trong Inspector và adapter `POST /images/{id}/annotations`, đồng bộ `contracts/class_map.json`, chuyển mặc định `VITE_USE_MOCK=false`, đạt **23/23 Vitest**, 0 lỗi/cảnh báo lint/tsc/build, và xác minh live HTTP GET trên `http://localhost:8000`; còn bước E2E upload ảnh thật ≥30 ảnh & `docs/demo_script.md` của `A2-06`)*
 
 ---
 
@@ -21,14 +21,21 @@
     - **Observability (Trace, MemoryStat, Metrics):** gọi `GET /images/{id}/trace` tổng hợp theo dataset (tránh 404 vì BE không có `/datasets/{id}/trace`), ánh xạ `GET /memory` (`stat_source`: `cold_prior` | `val_calibration` | `observed`) và `GET /datasets/{id}/metrics` (`ground_truth_status`, `avg_edit_rate`, `box_edits_summary`, `avg_latency_ms`, `benchmarks`).
     - **Error Envelope:** `frontend/src/api/http.ts` đọc đúng `error_code`, `message` và `details.errors` (lỗi `422`) của FastAPI.
   - Đổi mặc định `VITE_USE_MOCK=false` trong `frontend/.env.example` và `frontend/src/api/client.ts` *(vẫn giữ nút chuyển nhanh `Mock D1` trong sidebar khi cần xem offline)*.
-  - Bổ sung bộ test hợp đồng `tests/frontend/RealApiAdapter.spec.ts` (4 test cases ở chế độ `setMockMode(false)` đối chiếu trực tiếp schema phản hồi thật từ `contracts/api_contract.md`).
+  - **Hoàn tất 26/26 route OpenAPI (bổ sung đầy đủ các endpoint còn lại):**
+    - Xây `frontend/src/components/BenchmarkHistoryPanel.vue` đấu nối `GET /benchmarks` và form `POST /benchmarks` trên `ObservabilityView.vue` (cập nhật ngay KPI `Precision / Recall / F1` khi lưu kết quả GT độc lập).
+    - Đấu `GET /datasets/{id}` hiển thị dải chi tiết hợp lệ/lỗi/trùng SHA-256 trên `JobsView.vue`.
+    - Đấu full `GET /jobs/{id}/items` trong `JobProgressPanel.vue` (nút **Checkpoint từng ảnh** kèm liên kết mở thẳng sang `Inspector`).
+    - Đấu `GET /images/{id}/trace` trực tiếp ngay bên dưới khung soi ảnh trong `InspectorView.vue`.
+    - Đấu adapter typed `createAnnotationVersion` (`POST /images/{id}/annotations`) trong `client.ts` (không gắn nút bỏ qua review trên UI để bảo toàn quy tắc `v0` bất biến & `VERIFIED` chỉ qua `POST /reviews`).
+    - Khắc phục lỗi tràn dropdown `<select>` ở `ReviewQueueView.vue` (`min-width: 0; max-width: 100%`) và bổ sung empty-state + tải `GET /memory` ngay cả khi DB chưa có batch ảnh.
+  - Bổ sung bộ test hợp đồng `tests/frontend/RealApiAdapter.spec.ts` (5 test cases ở chế độ `setMockMode(false)` đối chiếu trực tiếp toàn bộ schema phản hồi thật từ `contracts/api_contract.md`) và mở rộng `Observability.spec.ts` (4 test cases).
 - **Danh sách file đã tạo / chỉnh sửa** *(100% thuộc phạm vi `agent-2`)*:
   - `frontend/.env.example`
-  - `frontend/src/types/api.ts`, `frontend/src/api/http.ts`, `frontend/src/api/client.ts`
+  - `frontend/src/style.css`, `frontend/src/types/api.ts`, `frontend/src/api/http.ts`, `frontend/src/api/client.ts`
   - `frontend/src/mocks/fixtures.ts`, `frontend/src/mocks/mockClient.ts`
-  - `frontend/src/components/DatasetUploader.vue`, `JobProgressPanel.vue`, `ReviewSubmitBar.vue`, `CocoImportExport.vue`, `MemoryStatsTable.vue`, `AgentTraceTable.vue`
-  - `frontend/src/views/UploadLabelView.vue`, `JobsView.vue`, `ReviewQueueView.vue`
-  - `tests/frontend/RealApiAdapter.spec.ts`
+  - `frontend/src/components/DatasetUploader.vue`, `JobProgressPanel.vue`, `ReviewSubmitBar.vue`, `CocoImportExport.vue`, `MemoryStatsTable.vue`, `AgentTraceTable.vue`, `BenchmarkHistoryPanel.vue`
+  - `frontend/src/views/UploadLabelView.vue`, `JobsView.vue`, `InspectorView.vue`, `ReviewQueueView.vue`, `ObservabilityView.vue`
+  - `tests/frontend/RealApiAdapter.spec.ts`, `tests/frontend/Observability.spec.ts`
   - `report/2026-12-06/agent-2.md`
 
 ---
@@ -48,9 +55,9 @@
 ## E. Báo cáo kiểm thử (Bắt buộc — Không tự tạo kết quả)
 
 1. **Đã kiểm tra code (self-review `git diff` & `git status`) chưa?** `ĐÃ KIỂM TRA` — 100% file chỉnh sửa nằm trong `frontend/`, `tests/frontend/` và `report/2026-12-06/agent-2.md`; file `frontend/.env` local được ignore qua `frontend/.gitignore`.
-2. **Đã chạy unit / contract adapter test chưa?** `PASSED` — `npm test` (`vitest run`) chạy 5 file test, **21/21 test passed**.
-3. **Đã chạy integration test với server HTTP live (`http://localhost:8000`) chưa?** `CHƯA TEST` — `Invoke-RestMethod http://localhost:8000/health` timeout do backend chưa bật tại máy local.
-4. **Đã chạy build chưa?** `PASSED` — `npm run build` (`vite build`) thành công (`82 modules`, `exit 0`).
+2. **Đã chạy unit / contract adapter test chưa?** `PASSED` — `npm test` (`vitest run`) chạy 5 file test, **23/23 test passed**.
+3. **Đã chạy integration test với server HTTP live (`http://localhost:8000`) chưa?** `PASSED (GET smoke check)` — đã xác minh trực tiếp `GET /health` (`database: connected`), `/class-map/default`, `/datasets`, `/jobs`, `/memory` (`16` dòng cold-prior), `/benchmarks` và `26/26` route trên `/openapi.json`; luồng `POST` upload/job/review trên ≥30 ảnh thật chờ chạy ở `A2-06`.
+4. **Đã chạy build chưa?** `PASSED` — `npm run build` (`vite build`) thành công (`85 modules`, `253.46 kB` JS / `30.37 kB` CSS, `exit 0`).
 5. **Đã chạy lint và type-check chưa?** `PASSED` — `eslint tests/frontend`, `npm run lint` (`eslint src`) và `npx vue-tsc --noEmit` đều `exit 0` (0 error, 0 warning).
 6. **Kết quả chi tiết từng bài test:**
    | Loại test | Lệnh thực thi | Kết quả (`CHƯA TEST`/`PASSED`/`FAILED`) | Bằng chứng / Output tóm tắt |
@@ -58,9 +65,10 @@
    | Lint (`frontend/src`) | `npm run lint` (trong `frontend/`) | `PASSED` | `LINT=0` (0 errors, 0 warnings) |
    | Lint (`tests/frontend`) | `.\frontend\node_modules\.bin\eslint.cmd --config frontend\eslint.config.js tests\frontend` | `PASSED` | `TEST_LINT=0` (0 errors, 0 warnings) |
    | Type-check (`vue-tsc`) | `npx vue-tsc --noEmit` (trong `frontend/`) | `PASSED` | `TSC=0` |
-   | Unit + Contract Adapter tests | `npm test` (`vitest run` trong `frontend/`) | `PASSED` | `Test Files 5 passed (5), Tests 21 passed (21)` (`RealApiAdapter.spec.ts` 4/4, `DatasetsJobs.spec.ts` 7/7, `AnnotationCanvas.spec.ts` 3/3, `ReviewFlow.spec.ts` 4/4, `Observability.spec.ts` 3/3) |
-   | Production build | `npm run build` (`vite build` trong `frontend/`) | `PASSED` | `82 modules`, `~234.5 kB` JS / `~29.6 kB` CSS, `BUILD=0` |
-   | Live HTTP Integration (`http://localhost:8000`) | `GET http://localhost:8000/health` | `CHƯA TEST` | Backend chưa khởi động trên cổng `8000` lúc kiểm tra |
+   | Unit + Contract Adapter tests | `npm test` (`vitest run` trong `frontend/`) | `PASSED` | `Test Files 5 passed (5), Tests 23 passed (23)` (`RealApiAdapter.spec.ts` 5/5, `DatasetsJobs.spec.ts` 7/7, `AnnotationCanvas.spec.ts` 3/3, `ReviewFlow.spec.ts` 4/4, `Observability.spec.ts` 4/4) |
+   | Production build | `npm run build` (`vite build` trong `frontend/`) | `PASSED` | `85 modules`, `253.46 kB` JS / `30.37 kB` CSS, `BUILD=0` |
+   | Live HTTP GET smoke check | `Invoke-RestMethod http://localhost:8000/{health,class-map/default,datasets,jobs,memory,benchmarks,openapi.json}` | `PASSED` | `database=connected`, `memory=16`, `26/26` route OpenAPI khớp 100% |
+   | Live E2E ≥30 ảnh (`A2-06`) | *(chờ chạy luồng upload/job/CVAT thực tế)* | `CHƯA TEST` | Sẵn sàng chạy trực tiếp trên `http://localhost:5173` |
 7. **Có lỗi nào phát sinh không?**
    - Trong lượt chạy lint đầu sau khi sửa `JobsView.vue`, có 2 cảnh báo `vue/html-indent` ở dòng 209–210; đã rút gọn thành `['COMPLETED_WITH_ERRORS', 'PARTIAL_FAILED', 'CANCELLED'].includes(j.status)` và chạy lại đạt `0 errors, 0 warnings`.
 8. **Những phần nào chưa được kiểm thử?**

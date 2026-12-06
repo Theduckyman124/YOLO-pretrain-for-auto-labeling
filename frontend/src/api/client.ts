@@ -2,11 +2,14 @@ import { ref } from 'vue'
 import type {
   ActionEvent,
   AnnotationVersion,
+  BenchmarkRecord,
   BoxProvenance,
   BoxXYXY,
   ClassMap,
   CocoDatasetJson,
   CocoExportScope,
+  CreateAnnotationVersionPayload,
+  CreateBenchmarkPayload,
   CreateJobPayload,
   CvatImportError,
   CvatImportResult,
@@ -19,6 +22,7 @@ import type {
   ImageItem,
   InvalidFileItem,
   Job,
+  JobItemCheckpoint,
   JobItemError,
   JobStatus,
   LabelStatus,
@@ -116,6 +120,7 @@ interface RawJobItemRead {
   budget_used_ms: number
   retry_count: number
   error_message: string | null
+  updated_at?: string
 }
 
 interface RawImageRead {
@@ -240,8 +245,11 @@ interface RawMemoryStatRead {
 
 interface RawBenchmarkRead {
   id: string
+  dataset_id?: string | null
+  job_id?: string | null
   name: string
   method: string
+  split?: DatasetSplit
   model_version: string
   checkpoint_path: string | null
   image_count: number
@@ -254,6 +262,7 @@ interface RawBenchmarkRead {
   avg_latency_ms: number | null
   unavailable_tools: string[]
   details: Record<string, unknown>
+  created_at?: string
 }
 
 interface RawDatasetMetricsResponse {
@@ -546,6 +555,30 @@ function mapDatasetMetrics(raw: RawDatasetMetricsResponse): MetricsSummary {
   }
 }
 
+function mapBenchmarkRecord(raw: RawBenchmarkRead): BenchmarkRecord {
+  return {
+    id: raw.id,
+    dataset_id: raw.dataset_id ?? null,
+    job_id: raw.job_id ?? null,
+    name: raw.name,
+    method: raw.method,
+    split: raw.split ?? 'val',
+    model_version: raw.model_version,
+    checkpoint_path: raw.checkpoint_path ?? null,
+    image_count: raw.image_count,
+    precision: raw.precision,
+    recall: raw.recall,
+    f1: raw.f1,
+    delta_f1: raw.delta_f1,
+    new_fp_rate: raw.new_fp_rate,
+    edit_rate: raw.edit_rate,
+    avg_latency_ms: raw.avg_latency_ms,
+    unavailable_tools: Array.isArray(raw.unavailable_tools) ? raw.unavailable_tools.map(String) : [],
+    details: raw.details ?? {},
+    created_at: raw.created_at ?? new Date().toISOString(),
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Public API Client Interface & Mode Toggle
 // ---------------------------------------------------------------------------
@@ -553,14 +586,20 @@ export interface M24ApiClient {
   getHealth(): Promise<HealthResponse>
   getDefaultClassMap(): Promise<ClassMap>
   listDatasets(): Promise<Dataset[]>
+  getDataset(datasetId: string): Promise<Dataset>
   uploadDataset(payload: DatasetUploadPayload): Promise<Dataset>
   listJobs(): Promise<Job[]>
   createJob(payload: CreateJobPayload): Promise<Job>
   getJob(jobId: string): Promise<Job>
+  listJobItems(jobId: string, state?: PipelineState): Promise<JobItemCheckpoint[]>
   cancelJob(jobId: string): Promise<Job>
   retryJob(jobId: string): Promise<Job>
   listDatasetImages(datasetId: string): Promise<ImageItem[]>
   getImageAnnotations(imageId: string): Promise<ImageAnnotationsResponse>
+  createAnnotationVersion(
+    imageId: string,
+    payload: CreateAnnotationVersionPayload,
+  ): Promise<AnnotationVersion>
   getImageTrace(imageId: string): Promise<ActionEvent[]>
   listActionEvents(datasetId: string): Promise<ActionEvent[]>
   listReviewQueue(datasetId: string): Promise<ImageItem[]>
@@ -574,6 +613,8 @@ export interface M24ApiClient {
   ): Promise<CvatImportResult>
   getMemoryStats(): Promise<MemoryStat[]>
   getDatasetMetrics(datasetId: string): Promise<MetricsSummary>
+  listBenchmarks(datasetId?: string): Promise<BenchmarkRecord[]>
+  createBenchmark(payload: CreateBenchmarkPayload): Promise<BenchmarkRecord>
 }
 
 function parseInitialMockFlag(): boolean {
@@ -611,6 +652,11 @@ const realApiClient: M24ApiClient = {
   listDatasets: async () => {
     const list = await requestJson<RawDatasetRead[]>('/datasets?limit=100&offset=0')
     return list.map((d) => mapDataset(d))
+  },
+
+  getDataset: async (datasetId: string) => {
+    const raw = await requestJson<RawDatasetRead>(`/datasets/${encodeURIComponent(datasetId)}`)
+    return mapDataset(raw)
   },
 
   uploadDataset: async (payload: DatasetUploadPayload) => {
@@ -691,6 +737,24 @@ const realApiClient: M24ApiClient = {
     return mapJob(raw)
   },
 
+  listJobItems: async (jobId: string, state?: PipelineState) => {
+    const qs = state ? `?state=${encodeURIComponent(state)}` : ''
+    const items = await requestJson<RawJobItemRead[]>(
+      `/jobs/${encodeURIComponent(jobId)}/items${qs}`,
+    )
+    return items.map((it) => ({
+      id: it.id,
+      job_id: it.job_id,
+      image_id: it.image_id,
+      state: it.state,
+      actions_used: it.actions_used,
+      budget_used_ms: it.budget_used_ms,
+      retry_count: it.retry_count,
+      error_message: it.error_message,
+      updated_at: it.updated_at ?? new Date().toISOString(),
+    }))
+  },
+
   retryJob: async (jobId: string) => {
     const raw = await requestJson<RawJobRead>(`/jobs/${encodeURIComponent(jobId)}/retry`, {
       method: 'POST',
@@ -715,6 +779,26 @@ const realApiClient: M24ApiClient = {
     const versions = rawVersions.map(mapAnnotationVersion)
     const image = mapImage(rawImg, versions)
     return { image, versions }
+  },
+
+  createAnnotationVersion: async (imageId: string, payload: CreateAnnotationVersionPayload) => {
+    const raw = await requestJson<RawAnnotationVersionRead>(
+      `/images/${encodeURIComponent(imageId)}/annotations`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          job_id: payload.job_id ?? null,
+          parent_version_id: payload.parent_version_id ?? null,
+          status: payload.status ?? 'PROVISIONAL',
+          source: payload.source ?? 'yolo_baseline',
+          model_version: payload.model_version ?? 'best-mvp.pt',
+          is_baseline: payload.is_baseline ?? false,
+          diff_summary: payload.diff_summary ?? {},
+          boxes: sanitizeBoxesForBackend(payload.boxes),
+        }),
+      },
+    )
+    return mapAnnotationVersion(raw)
   },
 
   getImageTrace: async (imageId: string) => {
@@ -848,6 +932,38 @@ const realApiClient: M24ApiClient = {
     )
     return mapDatasetMetrics(raw)
   },
+
+  listBenchmarks: async (datasetId?: string) => {
+    const qs = datasetId ? `?dataset_id=${encodeURIComponent(datasetId)}` : ''
+    const list = await requestJson<RawBenchmarkRead[]>(`/benchmarks${qs}`)
+    return list.map(mapBenchmarkRecord)
+  },
+
+  createBenchmark: async (payload: CreateBenchmarkPayload) => {
+    const raw = await requestJson<RawBenchmarkRead>('/benchmarks', {
+      method: 'POST',
+      body: JSON.stringify({
+        dataset_id: payload.dataset_id ?? null,
+        job_id: payload.job_id ?? null,
+        name: payload.name.trim(),
+        method: payload.method.trim(),
+        split: payload.split,
+        model_version: payload.model_version.trim(),
+        checkpoint_path: payload.checkpoint_path ?? null,
+        image_count: payload.image_count,
+        precision: payload.precision ?? null,
+        recall: payload.recall ?? null,
+        f1: payload.f1 ?? null,
+        delta_f1: payload.delta_f1 ?? null,
+        new_fp_rate: payload.new_fp_rate ?? null,
+        edit_rate: payload.edit_rate ?? null,
+        avg_latency_ms: payload.avg_latency_ms ?? null,
+        unavailable_tools: payload.unavailable_tools ?? [],
+        details: payload.details ?? {},
+      }),
+    })
+    return mapBenchmarkRecord(raw)
+  },
 }
 
 export const apiClient: M24ApiClient = {
@@ -856,6 +972,8 @@ export const apiClient: M24ApiClient = {
     isMockMode.value ? mockApiClient.getDefaultClassMap() : realApiClient.getDefaultClassMap(),
   listDatasets: () =>
     isMockMode.value ? mockApiClient.listDatasets() : realApiClient.listDatasets(),
+  getDataset: (datasetId) =>
+    isMockMode.value ? mockApiClient.getDataset(datasetId) : realApiClient.getDataset(datasetId),
   uploadDataset: (payload) =>
     isMockMode.value
       ? mockApiClient.uploadDataset(payload)
@@ -864,6 +982,10 @@ export const apiClient: M24ApiClient = {
   createJob: (payload) =>
     isMockMode.value ? mockApiClient.createJob(payload) : realApiClient.createJob(payload),
   getJob: (jobId) => (isMockMode.value ? mockApiClient.getJob(jobId) : realApiClient.getJob(jobId)),
+  listJobItems: (jobId, state) =>
+    isMockMode.value
+      ? mockApiClient.listJobItems(jobId, state)
+      : realApiClient.listJobItems(jobId, state),
   cancelJob: (jobId) =>
     isMockMode.value ? mockApiClient.cancelJob(jobId) : realApiClient.cancelJob(jobId),
   retryJob: (jobId) =>
@@ -876,6 +998,10 @@ export const apiClient: M24ApiClient = {
     isMockMode.value
       ? mockApiClient.getImageAnnotations(imageId)
       : realApiClient.getImageAnnotations(imageId),
+  createAnnotationVersion: (imageId, payload) =>
+    isMockMode.value
+      ? mockApiClient.createAnnotationVersion(imageId, payload)
+      : realApiClient.createAnnotationVersion(imageId, payload),
   getImageTrace: (imageId) =>
     isMockMode.value
       ? mockApiClient.getImageTrace(imageId)
@@ -906,4 +1032,12 @@ export const apiClient: M24ApiClient = {
     isMockMode.value
       ? mockApiClient.getDatasetMetrics(datasetId)
       : realApiClient.getDatasetMetrics(datasetId),
+  listBenchmarks: (datasetId) =>
+    isMockMode.value
+      ? mockApiClient.listBenchmarks(datasetId)
+      : realApiClient.listBenchmarks(datasetId),
+  createBenchmark: (payload) =>
+    isMockMode.value
+      ? mockApiClient.createBenchmark(payload)
+      : realApiClient.createBenchmark(payload),
 }

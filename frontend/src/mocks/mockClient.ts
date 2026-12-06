@@ -1,10 +1,13 @@
 import type {
   ActionEvent,
   AnnotationVersion,
+  BenchmarkRecord,
   BoxXYXY,
   CocoAnnotation,
   CocoDatasetJson,
   CocoExportScope,
+  CreateAnnotationVersionPayload,
+  CreateBenchmarkPayload,
   CreateJobPayload,
   CvatImportError,
   CvatImportResult,
@@ -15,8 +18,10 @@ import type {
   ImageItem,
   InvalidFileItem,
   Job,
+  JobItemCheckpoint,
   MemoryStat,
   MetricsSummary,
+  PipelineState,
   ReviewEventResponse,
   ReviewSubmitPayload,
   RiskBucket,
@@ -173,6 +178,7 @@ export class MockApiClient {
   private actionEvents: ActionEvent[] = clone(MOCK_ACTION_EVENTS)
   private memoryStats: MemoryStat[] = clone(MOCK_MEMORY_STATS)
   private metricsSummary: MetricsSummary = clone(MOCK_METRICS_SUMMARY)
+  private benchmarks: BenchmarkRecord[] = []
   private processedReviewIds = new Map<string, ReviewEventResponse>()
   private processedCvatBatches = new Map<string, CvatImportResult>()
   private pollCounts = new Map<string, number>()
@@ -185,6 +191,7 @@ export class MockApiClient {
     this.actionEvents = clone(MOCK_ACTION_EVENTS)
     this.memoryStats = clone(MOCK_MEMORY_STATS)
     this.metricsSummary = clone(MOCK_METRICS_SUMMARY)
+    this.benchmarks = []
     this.processedReviewIds.clear()
     this.processedCvatBatches.clear()
     this.pollCounts.clear()
@@ -205,6 +212,14 @@ export class MockApiClient {
 
   async listDatasets(): Promise<Dataset[]> {
     return clone(this.datasets)
+  }
+
+  async getDataset(datasetId: string): Promise<Dataset> {
+    const found = this.datasets.find((d) => d.id === datasetId)
+    if (!found) {
+      throw new ApiClientError(404, 'DATASET_NOT_FOUND', `Không tìm thấy batch ảnh ${datasetId}`)
+    }
+    return clone(found)
   }
 
   async uploadDataset(payload: DatasetUploadPayload): Promise<Dataset> {
@@ -816,6 +831,94 @@ export class MockApiClient {
 
   async getDatasetMetrics(datasetId: string): Promise<MetricsSummary> {
     return clone({ ...this.metricsSummary, dataset_id: datasetId })
+  }
+
+  async listJobItems(jobId: string, state?: PipelineState): Promise<JobItemCheckpoint[]> {
+    const job = this.jobs.find((j) => j.id === jobId)
+    if (!job) {
+      throw new ApiClientError(404, 'JOB_NOT_FOUND', `Không tìm thấy job ${jobId}`)
+    }
+    const imgs = await this.listDatasetImages(job.dataset_id)
+    const items: JobItemCheckpoint[] = imgs.map((img, idx) => ({
+      id: `ji-${jobId}-${idx + 1}`,
+      job_id: jobId,
+      image_id: img.id,
+      state: img.state,
+      actions_used: img.risk_bucket === 'LOW_RISK' ? 0 : 1,
+      budget_used_ms: img.risk_bucket === 'LOW_RISK' ? 120 : 1420,
+      retry_count: 0,
+      error_message: null,
+      updated_at: job.updated_at,
+    }))
+    return clone(state ? items.filter((i) => i.state === state) : items)
+  }
+
+  async createAnnotationVersion(
+    imageId: string,
+    payload: CreateAnnotationVersionPayload,
+  ): Promise<AnnotationVersion> {
+    const versions = this.versionsByImage[imageId] ?? []
+    const nextNum = versions.length
+    const ver: AnnotationVersion = {
+      id: `ver-${imageId}-v${nextNum}-${Date.now()}`,
+      image_id: imageId,
+      version_tag: `v${nextNum}`,
+      version_type: payload.is_baseline ? 'baseline' : 'provisional',
+      label_status: payload.status ?? 'PROVISIONAL',
+      is_immutable: Boolean(payload.is_baseline),
+      parent_version_id: payload.parent_version_id ?? null,
+      model_version: payload.model_version ?? 'best-mvp.pt',
+      provenance: 'yolo_baseline',
+      boxes: clone(payload.boxes),
+      diff_summary: null,
+      created_at: new Date().toISOString(),
+    }
+    this.versionsByImage[imageId] = [...versions, ver]
+    return clone(ver)
+  }
+
+  async listBenchmarks(datasetId?: string): Promise<BenchmarkRecord[]> {
+    const list = datasetId
+      ? this.benchmarks.filter((b) => b.dataset_id === datasetId)
+      : this.benchmarks
+    return clone(list)
+  }
+
+  async createBenchmark(payload: CreateBenchmarkPayload): Promise<BenchmarkRecord> {
+    const rec: BenchmarkRecord = {
+      id: `bench-${Date.now()}`,
+      dataset_id: payload.dataset_id ?? null,
+      job_id: payload.job_id ?? null,
+      name: payload.name.trim(),
+      method: payload.method.trim(),
+      split: payload.split,
+      model_version: payload.model_version.trim(),
+      checkpoint_path: payload.checkpoint_path ?? null,
+      image_count: payload.image_count,
+      precision: payload.precision ?? null,
+      recall: payload.recall ?? null,
+      f1: payload.f1 ?? null,
+      delta_f1: payload.delta_f1 ?? null,
+      new_fp_rate: payload.new_fp_rate ?? null,
+      edit_rate: payload.edit_rate ?? null,
+      avg_latency_ms: payload.avg_latency_ms ?? null,
+      unavailable_tools: payload.unavailable_tools ?? [],
+      details: payload.details ?? {},
+      created_at: new Date().toISOString(),
+    }
+    this.benchmarks.unshift(rec)
+    if (rec.precision !== null && rec.recall !== null && rec.f1 !== null) {
+      this.metricsSummary.has_ground_truth = true
+      this.metricsSummary.status_label = `Có Ground Truth (${rec.name} • ${rec.method})`
+      this.metricsSummary.precision = rec.precision
+      this.metricsSummary.recall = rec.recall
+      this.metricsSummary.f1 = rec.f1
+      this.metricsSummary.delta_f1 = rec.delta_f1
+      this.metricsSummary.new_fp_rate = rec.new_fp_rate
+      this.metricsSummary.checkpoint = rec.model_version
+      this.metricsSummary.unavailable_tools = rec.unavailable_tools
+    }
+    return clone(rec)
   }
 }
 

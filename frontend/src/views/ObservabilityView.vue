@@ -3,31 +3,43 @@ import { onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { apiClient } from '@/api/client'
 import AgentTraceTable from '@/components/AgentTraceTable.vue'
+import BenchmarkHistoryPanel from '@/components/BenchmarkHistoryPanel.vue'
 import MemoryStatsTable from '@/components/MemoryStatsTable.vue'
 import MetricsBenchmarkTable from '@/components/MetricsBenchmarkTable.vue'
-import type { ActionEvent, Dataset, MemoryStat, MetricsSummary } from '@/types/api'
+import type { ActionEvent, BenchmarkRecord, Dataset, MemoryStat, MetricsSummary } from '@/types/api'
 
 const datasets = ref<Dataset[]>([])
 const selectedDatasetId = ref('')
 const metrics = ref<MetricsSummary | null>(null)
+const benchmarks = ref<BenchmarkRecord[]>([])
 const memoryStats = ref<MemoryStat[]>([])
 const actionEvents = ref<ActionEvent[]>([])
 const loading = ref(false)
 const errorMessage = ref<string | null>(null)
 
 async function loadObservability(datasetId: string): Promise<void> {
-  if (!datasetId) return
   loading.value = true
   errorMessage.value = null
   try {
-    const [m, mem, trace] = await Promise.all([
+    if (!datasetId) {
+      const [mem, bench] = await Promise.all([
+        apiClient.getMemoryStats(),
+        apiClient.listBenchmarks(),
+      ])
+      memoryStats.value = mem
+      benchmarks.value = bench
+      return
+    }
+    const [m, mem, trace, bench] = await Promise.all([
       apiClient.getDatasetMetrics(datasetId),
       apiClient.getMemoryStats(),
       apiClient.listActionEvents(datasetId),
+      apiClient.listBenchmarks(datasetId),
     ])
     metrics.value = m
     memoryStats.value = mem
     actionEvents.value = trace
+    benchmarks.value = bench
   } catch (err) {
     errorMessage.value =
       err instanceof Error ? err.message : 'Không thể tải dữ liệu Benchmark, Trace và MemoryStat.'
@@ -40,12 +52,14 @@ async function init(): Promise<void> {
   loading.value = true
   errorMessage.value = null
   try {
-    const [list, mem] = await Promise.all([
+    const [list, mem, allBench] = await Promise.all([
       apiClient.listDatasets(),
       apiClient.getMemoryStats(),
+      apiClient.listBenchmarks(),
     ])
     datasets.value = list
     memoryStats.value = mem
+    benchmarks.value = allBench
     if (list.length > 0) {
       selectedDatasetId.value = list[0].id
       await loadObservability(list[0].id)
@@ -80,6 +94,7 @@ onMounted(() => {
         <div class="field" style="min-width: 220px">
           <label for="obs-dataset-select">Batch ảnh</label>
           <select id="obs-dataset-select" v-model="selectedDatasetId" :disabled="loading">
+            <option v-if="datasets.length === 0" value="">Chưa có batch ảnh</option>
             <option v-for="ds in datasets" :key="ds.id" :value="ds.id">
               {{ ds.name }} ({{ ds.valid_image_count }} ảnh)
             </option>
@@ -89,7 +104,7 @@ onMounted(() => {
           type="button"
           class="btn"
           data-testid="refresh-observability-btn"
-          :disabled="loading || !selectedDatasetId"
+          :disabled="loading"
           @click="loadObservability(selectedDatasetId)"
         >
           {{ loading ? 'Đang tải...' : 'Làm mới' }}
@@ -105,6 +120,13 @@ onMounted(() => {
     </div>
 
     <MetricsBenchmarkTable v-if="metrics" :metrics="metrics" />
+
+    <BenchmarkHistoryPanel
+      :dataset-id="selectedDatasetId"
+      :benchmarks="benchmarks"
+      :loading="loading"
+      @created="loadObservability(selectedDatasetId)"
+    />
 
     <MemoryStatsTable
       :stats="memoryStats"

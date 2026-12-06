@@ -120,5 +120,31 @@ describe('A2-05: M24 Benchmark, Agent Trace & MemoryStat Dashboard', () => {
     expect(memRow.text()).toContain('observed (VERIFIED)')
     expect(memRow.text()).toContain('5')
   })
+
+  it('submits a Ground Truth benchmark via BenchmarkHistoryPanel and updates ObservabilityView', async () => {
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push('/observability')
+    await router.isReady()
+
+    const wrapper = mount(ObservabilityView, {
+      global: { plugins: [router] },
+    })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="no-gt-badge"]').exists()).toBe(true)
+
+    await wrapper.find('[data-testid="toggle-benchmark-form-btn"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="benchmark-create-form"]').exists()).toBe(true)
+
+    await wrapper.find('[data-testid="benchmark-create-form"]').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="benchmark-history-panel"]').text()).toContain(
+      'BDD100K Val Benchmark',
+    )
+    expect(wrapper.find('[data-testid="no-gt-badge"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="kpi-prf1"]').text()).toContain('86.0% / 81.0%')
+  })
 })
 
