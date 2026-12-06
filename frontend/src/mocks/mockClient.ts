@@ -199,6 +199,10 @@ export class MockApiClient {
     }
   }
 
+  async getDefaultClassMap(): Promise<Record<string, string>> {
+    return clone(BDD100K_CLASS_MAP)
+  }
+
   async listDatasets(): Promise<Dataset[]> {
     return clone(this.datasets)
   }

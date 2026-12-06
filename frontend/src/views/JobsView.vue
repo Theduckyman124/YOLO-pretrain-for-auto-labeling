@@ -12,10 +12,10 @@ const jobs = ref<Job[]>([])
 const activeJob = ref<Job | null>(null)
 
 const selectedDatasetId = ref('')
-const maxActions = ref(2)
-const budgetMs = ref(60000)
+const maxActions = ref(1)
+const budgetMs = ref(5000)
 const auditSeed = ref(42)
-const auditRatio = ref(0.1)
+const auditRatio = ref(0.05)
 
 const loading = ref(false)
 const creating = ref(false)
@@ -205,7 +205,7 @@ onMounted(() => {
                       ? 'badge-verified'
                       : j.status === 'FAILED'
                         ? 'badge-danger'
-                        : j.status === 'PARTIAL_FAILED' || j.status === 'CANCELLED'
+                        : ['COMPLETED_WITH_ERRORS', 'PARTIAL_FAILED', 'CANCELLED'].includes(j.status)
                           ? 'badge-provisional'
                           : 'badge-info'
                   "

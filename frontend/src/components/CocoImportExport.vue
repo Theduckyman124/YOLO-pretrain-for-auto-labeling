@@ -171,6 +171,9 @@ async function handleImport(): Promise<void> {
           <span v-if="importResult.memory_updated" class="badge badge-verified">
             MemoryStat đã cập nhật
           </span>
+          <span v-else-if="importResult.idempotent_replay" class="badge badge-provisional">
+            Idempotent replay
+          </span>
           <span v-if="importResult.errors.length > 0" class="badge badge-danger">
             {{ importResult.errors.length }} cảnh báo lệch ID
           </span>

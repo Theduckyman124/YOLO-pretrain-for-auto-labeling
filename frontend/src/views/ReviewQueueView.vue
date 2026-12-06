@@ -21,7 +21,11 @@ function createUuid(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID()
   }
-  return `rev-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0
+    const v = c === 'x' ? r : (r & 0x3) | 0x8
+    return v.toString(16)
+  })
 }
 
 const route = useRoute()
@@ -37,7 +41,7 @@ const draftBoxes = ref<BoxXYXY[]>([])
 const originalBoxesSnapshot = ref<string>('[]')
 
 const editorMode = ref<EditorMode>('select')
-const activeClassId = ref<number>(0)
+const activeClassId = ref<number>(2)
 const selectedBoxId = ref<string | null>(null)
 const reviewId = ref<string>(createUuid())
 

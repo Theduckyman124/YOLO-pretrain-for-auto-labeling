@@ -99,7 +99,7 @@ function handleAction(complete: boolean): void {
         Idempotent replay — chống cập nhật trùng MemoryStat
       </span>
       <span v-else class="badge badge-neutral">
-        Chưa cập nhật MemoryStat (bản nháp / split test)
+        Chưa cập nhật MemoryStat ({{ lastResponse.memory_skip_reason ?? 'bản nháp / split test' }})
       </span>
     </div>
   </div>

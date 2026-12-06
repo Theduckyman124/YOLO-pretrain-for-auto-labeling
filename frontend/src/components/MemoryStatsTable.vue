@@ -73,9 +73,21 @@ function formatSuccessRate(stat: MemoryStat): string {
             <td>
               <span
                 class="badge"
-                :class="row.source === 'observed' ? 'badge-verified' : 'badge-neutral'"
+                :class="
+                  row.source === 'observed'
+                    ? 'badge-verified'
+                    : row.source === 'val_calibration'
+                      ? 'badge-info'
+                      : 'badge-neutral'
+                "
               >
-                {{ row.source === 'observed' ? 'observed (VERIFIED)' : 'cold_prior' }}
+                {{
+                  row.source === 'observed'
+                    ? 'observed (VERIFIED)'
+                    : row.source === 'val_calibration'
+                      ? 'val_calibration'
+                      : 'cold_prior'
+                }}
               </span>
             </td>
           </tr>

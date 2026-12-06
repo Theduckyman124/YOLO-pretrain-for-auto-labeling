@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { apiClient } from '@/api/client'
 import { BDD100K_CLASS_MAP } from '@/mocks/fixtures'
 import type { ClassMap, Dataset, DatasetSplit, Job } from '@/types/api'
@@ -34,11 +34,11 @@ function buildDefaultBatchName(): string {
 }
 
 const name = ref(buildDefaultBatchName())
-const split = ref<DatasetSplit>('demo')
-const maxActions = ref(2)
-const budgetMs = ref(60000)
+const split = ref<DatasetSplit>('train')
+const maxActions = ref(1)
+const budgetMs = ref(5000)
 const auditSeed = ref(42)
-const auditRatio = ref(0.1)
+const auditRatio = ref(0.05)
 
 const queuedFiles = ref<QueuedFile[]>([])
 const classMapText = ref(JSON.stringify(BDD100K_CLASS_MAP, null, 2))
@@ -201,6 +201,19 @@ async function runUpload(startJobAfterUpload: boolean): Promise<void> {
 async function handleSubmit(): Promise<void> {
   await runUpload(props.autoStartJob)
 }
+
+onMounted(() => {
+  void apiClient
+    .getDefaultClassMap()
+    .then((map) => {
+      if (map && Object.keys(map).length > 0) {
+        classMapText.value = JSON.stringify(map, null, 2)
+      }
+    })
+    .catch(() => {
+      // Keep local contracts/class_map.json fallback when offline
+    })
+})
 
 onUnmounted(() => {
   clearAllFiles()
@@ -391,12 +404,14 @@ onUnmounted(() => {
 
       <div v-if="showAdvanced" class="advanced-box">
         <div class="form-row">
-          <div class="field" style="width: 220px">
-            <label for="dataset-split">Split (mặc định demo)</label>
+          <div class="field" style="width: 240px">
+            <label for="dataset-split">Split (theo chuẩn Backend)</label>
             <select id="dataset-split" v-model="split" :disabled="submitting">
-              <option value="demo">demo (auto-label thường)</option>
+              <option value="train">train (mặc định)</option>
               <option value="val">val</option>
+              <option value="calibration">calibration</option>
               <option value="test">test (chặn cập nhật MemoryStat)</option>
+              <option value="unassigned">unassigned</option>
             </select>
           </div>
           <div class="field" style="width: 120px">

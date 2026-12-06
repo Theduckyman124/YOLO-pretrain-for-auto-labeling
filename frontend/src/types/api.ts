@@ -1,12 +1,10 @@
 /**
  * Shared TypeScript API Contract Types for M24 Auto-Labeling MVP.
  *
- * Synced against:
- *  - docs/M24 - MVP.docx (6-step state machine, 7 DB entities, 4 Critic risk buckets, CVAT COCO loop)
- *  - plan.md (A3-00 contracts specification)
- *
- * NOTE: Once agent-3 freezes contracts/api_contract.md & contracts/json_schemas/ at M0,
- * verify field names 1-to-1 and sync any approved Change Requests here only.
+ * Synced 1-to-1 against:
+ *  - contracts/api_contract.md (agent-3 FastAPI Backend — 22 endpoints)
+ *  - contracts/class_map.json (10 BDD100K classes matching best-mvp.pt)
+ *  - backend/app/schemas/common.py (Pydantic v2 DTOs & Enums)
  */
 
 export type RiskBucket =
@@ -34,6 +32,7 @@ export type JobStatus =
   | 'QUEUED'
   | 'RUNNING'
   | 'COMPLETED'
+  | 'COMPLETED_WITH_ERRORS'
   | 'PARTIAL_FAILED'
   | 'CANCELLED'
   | 'FAILED'
@@ -51,13 +50,34 @@ export type BoxProvenance =
 
 export type DiffStatus = 'kept' | 'added' | 'modified' | 'removed'
 
-export type OrchestratorAction = 'SAHI' | 'DINO' | 'REVIEW' | 'STOP'
+export type OrchestratorAction =
+  | 'VALIDATE'
+  | 'DETECT'
+  | 'CRITIC'
+  | 'SAHI'
+  | 'DINO'
+  | 'REVIEW'
+  | 'STOP'
+  | 'AUDIT'
+  | 'EXPORT'
+  | 'IMPORT_REVIEW'
 
-export type DatasetSplit = 'train' | 'val' | 'test' | 'demo'
+export type ToolStatus =
+  | 'ok'
+  | 'unavailable'
+  | 'timeout'
+  | 'oom'
+  | 'error'
+  | 'skipped'
+  | 'budget_exceeded'
+  | 'fallback_review'
+
+export type DatasetSplit = 'train' | 'val' | 'calibration' | 'test' | 'unassigned'
 
 export type ClassMap = Record<string, string>
 
 export interface ApiErrorEnvelope {
+  error_code?: string
   code: string
   message: string
   details?: Record<string, unknown> | string[]
@@ -66,8 +86,11 @@ export interface ApiErrorEnvelope {
 export interface HealthResponse {
   status: 'ok' | 'degraded'
   db: string
+  database?: string
+  database_detail?: string | null
   mode?: string
   version?: string
+  timestamp?: string
 }
 
 export interface InvalidFileItem {
@@ -95,6 +118,7 @@ export interface DatasetUploadPayload {
   split: DatasetSplit
   files: File[]
   class_map?: ClassMap
+  source_group?: string
 }
 
 export interface CreateJobPayload {
@@ -103,6 +127,7 @@ export interface CreateJobPayload {
   budget_ms: number
   audit_seed: number
   audit_ratio: number
+  model_version?: string
 }
 
 export interface JobItemError {
@@ -121,11 +146,13 @@ export interface Job {
   budget_ms: number
   audit_seed: number
   audit_ratio: number
+  model_version?: string | null
   total_count: number
   processed_count: number
   failed_count: number
   progress_pct: number
   elapsed_ms: number
+  error_message?: string | null
   item_errors: JobItemError[]
   created_at: string
   updated_at: string
@@ -207,7 +234,7 @@ export interface ActionEvent {
   chosen_action: OrchestratorAction
   utility: number | null
   reason: string
-  status: 'ok' | 'unavailable' | 'fallback_review' | 'budget_exceeded' | 'error'
+  status: ToolStatus
   budget_used_ms: number
   latency_ms: number
   input_version: string
@@ -233,6 +260,7 @@ export interface ReviewEventResponse {
   version_tag: string
   label_status: LabelStatus
   memory_updated: boolean
+  memory_skip_reason?: string | null
   idempotent_replay: boolean
 }
 
@@ -244,7 +272,7 @@ export interface MemoryStat {
   delta_f1: number
   fp_rate: number
   avg_cost_ms: number
-  source: 'cold_prior' | 'observed'
+  source: 'cold_prior' | 'val_calibration' | 'observed'
 }
 
 export interface MetricsSummary {
@@ -283,6 +311,7 @@ export interface CocoImage {
   width: number
   height: number
   m24_image_id?: string
+  m24_image_uuid?: string
 }
 
 export interface CocoCategory {
@@ -298,11 +327,12 @@ export interface CocoAnnotation {
   bbox: [number, number, number, number]
   area: number
   iscrowd: 0 | 1
-  score?: number
+  score?: number | null
   attributes?: {
     provenance?: BoxProvenance
     version_tag?: string
     label_status?: LabelStatus
+    status?: LabelStatus
   }
 }
 

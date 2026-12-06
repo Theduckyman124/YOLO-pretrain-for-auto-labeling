@@ -5,6 +5,7 @@ import type { Job, JobStatus } from '@/types/api'
 
 const TERMINAL_STATUSES = new Set<JobStatus>([
   'COMPLETED',
+  'COMPLETED_WITH_ERRORS',
   'PARTIAL_FAILED',
   'CANCELLED',
   'FAILED',
@@ -46,7 +47,7 @@ const pipelineStageIndex = computed(() => {
     if (currentJob.value.progress_pct < 75) return 4
     return 5
   }
-  if (s === 'COMPLETED' || s === 'PARTIAL_FAILED') return 6
+  if (s === 'COMPLETED' || s === 'COMPLETED_WITH_ERRORS' || s === 'PARTIAL_FAILED') return 6
   return 2
 })
 
@@ -63,6 +64,7 @@ const statusBadgeClass = computed(() => {
   switch (currentJob.value.status) {
     case 'COMPLETED':
       return 'badge-verified'
+    case 'COMPLETED_WITH_ERRORS':
     case 'PARTIAL_FAILED':
     case 'CANCELLED':
       return 'badge-provisional'

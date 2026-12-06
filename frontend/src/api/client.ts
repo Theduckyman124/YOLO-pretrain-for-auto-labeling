@@ -1,26 +1,557 @@
 import { ref } from 'vue'
 import type {
   ActionEvent,
+  AnnotationVersion,
+  BoxProvenance,
+  BoxXYXY,
+  ClassMap,
   CocoDatasetJson,
   CocoExportScope,
   CreateJobPayload,
+  CvatImportError,
   CvatImportResult,
   Dataset,
+  DatasetSplit,
   DatasetUploadPayload,
+  DiffStatus,
   HealthResponse,
   ImageAnnotationsResponse,
   ImageItem,
+  InvalidFileItem,
   Job,
+  JobItemError,
+  JobStatus,
+  LabelStatus,
   MemoryStat,
   MetricsSummary,
+  OrchestratorAction,
+  PipelineState,
   ReviewEventResponse,
   ReviewSubmitPayload,
+  RiskBucket,
+  ToolStatus,
+  VersionType,
 } from '@/types/api'
 import { getApiBaseUrl, requestJson } from '@/api/http'
 import { mockApiClient } from '@/mocks/mockClient'
 
+// ---------------------------------------------------------------------------
+// Raw FastAPI DTO shapes from contracts/api_contract.md & backend/app/schemas
+// ---------------------------------------------------------------------------
+interface RawHealthResponse {
+  status: 'ok' | 'degraded'
+  database?: string
+  db?: string
+  database_detail?: string | null
+  timestamp?: string
+}
+
+interface RawValidationEntry {
+  filename?: string
+  file_name?: string
+  reason?: string
+  sha256?: string
+}
+
+interface RawDatasetRead {
+  id: string
+  name: string
+  description?: string | null
+  split: DatasetSplit
+  class_map: ClassMap
+  storage_path?: string | null
+  total_files: number
+  valid_images: number
+  corrupt_files: number
+  duplicate_files: number
+  validation_report?: {
+    corrupt_files?: RawValidationEntry[]
+    duplicate_files?: RawValidationEntry[]
+  }
+  created_at: string
+  updated_at?: string
+}
+
+interface RawDatasetUploadResponse {
+  dataset_id: string
+  uploaded_files: number
+  valid_images_added: number
+  corrupt_files_added: number
+  duplicate_files_skipped: number
+  dataset_totals: {
+    total_files: number
+    valid_images: number
+    corrupt_files: number
+    duplicate_files: number
+  }
+  corrupt_details: RawValidationEntry[]
+  duplicate_details: RawValidationEntry[]
+}
+
+interface RawJobRead {
+  id: string
+  dataset_id: string
+  status: JobStatus
+  max_actions: number
+  budget_ms: number
+  audit_seed: number
+  audit_ratio: number
+  model_version?: string | null
+  total_count: number
+  processed_count: number
+  failed_count: number
+  elapsed_ms: number
+  progress_pct: number
+  error_message?: string | null
+  created_at: string
+  updated_at: string
+}
+
+interface RawJobItemRead {
+  id: string
+  job_id: string
+  image_id: string
+  state: PipelineState
+  actions_used: number
+  budget_used_ms: number
+  retry_count: number
+  error_message: string | null
+}
+
+interface RawImageRead {
+  id: string
+  dataset_id: string
+  external_image_id: number
+  filename: string
+  width: number | null
+  height: number | null
+  sha256: string
+  source_group?: string | null
+  split: DatasetSplit
+  is_valid: boolean
+  invalid_reason?: string | null
+  status: PipelineState
+  risk_bucket: RiskBucket | null
+  risk_reasons: Array<string | Record<string, unknown>>
+  audit_selected: boolean
+  created_at: string
+  updated_at: string
+}
+
+interface RawBoxRead {
+  id: string
+  version_id: string
+  class_id: number
+  class_name: string
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+  confidence: number | null
+  provenance: string
+  diff_status: string | null
+  attributes?: Record<string, unknown>
+}
+
+interface RawAnnotationVersionRead {
+  id: string
+  image_id: string
+  job_id: string | null
+  parent_version_id: string | null
+  version_number: number
+  version_tag: string
+  status: LabelStatus
+  source: string
+  model_version: string | null
+  is_baseline: boolean
+  diff_summary: Record<string, unknown> | null
+  created_at: string
+  boxes: RawBoxRead[]
+}
+
+interface RawActionEventRead {
+  id: string
+  job_id: string | null
+  image_id: string
+  step_index: number
+  state: PipelineState
+  risk_bucket: RiskBucket | null
+  action: OrchestratorAction
+  tool_status: ToolStatus
+  utility_score: number | null
+  reason: string
+  latency_ms: number
+  input_version_id: string | null
+  output_version_id: string | null
+  payload?: Record<string, unknown>
+  created_at: string
+}
+
+interface RawReviewRead {
+  id: string
+  review_id: string
+  dataset_id: string
+  image_id: string
+  base_version_id: string | null
+  result_version_id: string | null
+  source: string
+  reviewer: string
+  complete: boolean
+  added_boxes: number
+  modified_boxes: number
+  removed_boxes: number
+  edit_rate: number | null
+  delta_f1: number | null
+  new_fp_rate: number | null
+  memory_updated: boolean
+  memory_skip_reason: string | null
+  idempotent_replay: boolean
+  created_at: string
+}
+
+interface RawCvatImportResponse {
+  dataset_id: string
+  import_batch_key: string
+  matched_images: number
+  verified_created: number
+  idempotent_replays: number
+  memory_updates: number
+  error_count: number
+  errors: Array<Record<string, unknown>>
+  reviews: Array<{
+    image_id: string
+    edit_rate: number | null
+    memory_updated: boolean
+    idempotent_replay: boolean
+  }>
+}
+
+interface RawMemoryStatRead {
+  id: string
+  risk_bucket: RiskBucket
+  action: OrchestratorAction
+  n: number
+  k: number
+  delta_f1: number
+  fp_rate: number
+  avg_cost_ms: number
+  stat_source: 'cold_prior' | 'val_calibration' | 'observed'
+}
+
+interface RawBenchmarkRead {
+  id: string
+  name: string
+  method: string
+  model_version: string
+  checkpoint_path: string | null
+  image_count: number
+  precision: number | null
+  recall: number | null
+  f1: number | null
+  delta_f1: number | null
+  new_fp_rate: number | null
+  edit_rate: number | null
+  avg_latency_ms: number | null
+  unavailable_tools: string[]
+  details: Record<string, unknown>
+}
+
+interface RawDatasetMetricsResponse {
+  dataset_id: string
+  split: DatasetSplit
+  valid_images: number
+  corrupt_files: number
+  duplicate_files: number
+  audit_selected_count: number
+  status_counts: Record<string, number>
+  risk_bucket_counts: Record<string, number>
+  verified_reviews_count: number
+  avg_edit_rate: number | null
+  box_edits_summary: {
+    added: number
+    modified: number
+    removed: number
+  }
+  avg_latency_ms: number | null
+  ground_truth_status: 'available' | 'no_ground_truth'
+  benchmarks: RawBenchmarkRead[]
+}
+
+// ---------------------------------------------------------------------------
+// Normalization mappers (Backend FastAPI DTOs -> Frontend view models)
+// ---------------------------------------------------------------------------
+function mapInvalidFiles(
+  corruptList: RawValidationEntry[] = [],
+  duplicateList: RawValidationEntry[] = [],
+): InvalidFileItem[] {
+  const corrupt: InvalidFileItem[] = corruptList.map((item) => {
+    const reason = item.reason ?? 'Ảnh lỗi định dạng hoặc hỏng'
+    const isUnsupported = reason.toLowerCase().includes('unsupported_extension')
+    return {
+      file_name: item.filename ?? item.file_name ?? 'unknown',
+      reason,
+      category: isUnsupported ? 'unsupported_format' : 'corrupt',
+      sha256: item.sha256,
+    }
+  })
+  const duplicates: InvalidFileItem[] = duplicateList.map((item) => ({
+    file_name: item.filename ?? item.file_name ?? 'unknown',
+    reason: item.reason ?? 'Trùng SHA-256 với ảnh đã tải lên trong dataset',
+    category: 'duplicate_sha256',
+    sha256: item.sha256,
+  }))
+  return [...corrupt, ...duplicates]
+}
+
+function mapDataset(raw: RawDatasetRead, upload?: RawDatasetUploadResponse): Dataset {
+  const totals = upload?.dataset_totals
+  const corruptDetails = upload?.corrupt_details ?? raw.validation_report?.corrupt_files ?? []
+  const dupDetails = upload?.duplicate_details ?? raw.validation_report?.duplicate_files ?? []
+  return {
+    id: raw.id,
+    name: raw.name,
+    split: raw.split,
+    class_map: raw.class_map,
+    total_files_received: totals?.total_files ?? raw.total_files,
+    valid_image_count: totals?.valid_images ?? raw.valid_images,
+    corrupt_count: totals?.corrupt_files ?? raw.corrupt_files,
+    duplicate_count: totals?.duplicate_files ?? raw.duplicate_files,
+    invalid_files: mapInvalidFiles(corruptDetails, dupDetails),
+    created_at: raw.created_at,
+  }
+}
+
+function mapJob(raw: RawJobRead, itemErrors: JobItemError[] = []): Job {
+  return {
+    id: raw.id,
+    dataset_id: raw.dataset_id,
+    status: raw.status,
+    max_actions: raw.max_actions,
+    budget_ms: raw.budget_ms,
+    audit_seed: raw.audit_seed,
+    audit_ratio: raw.audit_ratio,
+    model_version: raw.model_version ?? null,
+    total_count: raw.total_count,
+    processed_count: raw.processed_count,
+    failed_count: raw.failed_count,
+    progress_pct: Math.round(raw.progress_pct),
+    elapsed_ms: raw.elapsed_ms,
+    error_message: raw.error_message ?? null,
+    item_errors: itemErrors,
+    created_at: raw.created_at,
+    updated_at: raw.updated_at,
+  }
+}
+
+function normalizeProvenance(raw: string): BoxProvenance {
+  const s = raw.toLowerCase()
+  if (s.includes('sahi')) return 'sahi'
+  if (s.includes('dino')) return 'dino'
+  if (s.includes('cvat')) return 'cvat_import'
+  if (s.includes('human') || s.includes('web_review') || s.includes('web_draft')) return 'human'
+  return 'yolo_baseline'
+}
+
+function normalizeVersionType(raw: RawAnnotationVersionRead): VersionType {
+  if (raw.is_baseline || raw.version_number === 0) return 'baseline'
+  if (raw.status === 'VERIFIED') return 'verified'
+  if (raw.source.includes('repair')) return 'candidate'
+  return 'provisional'
+}
+
+function normalizeDiffStatus(raw: string | null | undefined): DiffStatus | undefined {
+  if (raw === 'added' || raw === 'modified' || raw === 'kept' || raw === 'removed') {
+    return raw
+  }
+  return undefined
+}
+
+function mapAnnotationVersion(raw: RawAnnotationVersionRead): AnnotationVersion {
+  const ds = raw.diff_summary
+  const hasDiff =
+    ds &&
+    typeof ds === 'object' &&
+    ('added' in ds || 'modified' in ds || 'kept' in ds || 'removed' in ds)
+
+  return {
+    id: raw.id,
+    image_id: raw.image_id,
+    version_tag: raw.version_tag,
+    version_type: normalizeVersionType(raw),
+    label_status: raw.status,
+    is_immutable: raw.is_baseline || raw.status === 'VERIFIED',
+    parent_version_id: raw.parent_version_id,
+    model_version: raw.model_version,
+    provenance: normalizeProvenance(raw.source),
+    boxes: raw.boxes.map((b) => ({
+      id: b.id,
+      x1: b.x1,
+      y1: b.y1,
+      x2: b.x2,
+      y2: b.y2,
+      class_id: b.class_id,
+      class_name: b.class_name,
+      confidence: b.confidence,
+      provenance: normalizeProvenance(b.provenance),
+      diff_status: normalizeDiffStatus(b.diff_status),
+    })),
+    diff_summary: hasDiff
+      ? {
+          base_version_tag:
+            typeof ds.base_version_tag === 'string' ? ds.base_version_tag : 'v0',
+          added: Number(ds.added ?? 0),
+          modified: Number(ds.modified ?? 0),
+          kept: Number(ds.kept ?? 0),
+          removed: Number(ds.removed ?? 0),
+        }
+      : null,
+    created_at: raw.created_at,
+  }
+}
+
+function formatRiskReasons(rawReasons: Array<string | Record<string, unknown>>): string[] {
+  return rawReasons.map((r) => {
+    if (typeof r === 'string') return r
+    if (typeof r.reason === 'string') return r.reason
+    if (typeof r.message === 'string') return r.message
+    return JSON.stringify(r)
+  })
+}
+
+function mapImage(raw: RawImageRead, versions?: AnnotationVersion[]): ImageItem {
+  const risk: RiskBucket = raw.risk_bucket ?? 'LOW_RISK'
+  const latestVer = versions && versions.length > 0 ? versions[versions.length - 1] : null
+  const labelStatus: LabelStatus =
+    latestVer?.label_status ?? (raw.status === 'VERIFIED' ? 'VERIFIED' : 'PROVISIONAL')
+  const latestTag = latestVer?.version_tag ?? (raw.status === 'VERIFIED' ? 'verified' : 'v0')
+  const reasons = formatRiskReasons(raw.risk_reasons ?? [])
+
+  return {
+    id: raw.id,
+    dataset_id: raw.dataset_id,
+    file_name: raw.filename,
+    width: raw.width ?? 1280,
+    height: raw.height ?? 720,
+    sha256: raw.sha256,
+    state: raw.status,
+    risk_bucket: risk,
+    audit_selected: raw.audit_selected,
+    latest_version_tag: latestTag,
+    label_status: labelStatus,
+    image_url: `${getApiBaseUrl()}/images/${encodeURIComponent(raw.id)}/file`,
+    critic: {
+      risk_bucket: risk,
+      flags: raw.audit_selected ? ['audit_selected'] : [],
+      reasons:
+        reasons.length > 0
+          ? reasons
+          : [`Trạng thái ${raw.status} • Risk bucket ${risk}`],
+      box_count: latestVer?.boxes.length ?? 0,
+      min_confidence: null,
+    },
+  }
+}
+
+function mapActionEvent(raw: RawActionEventRead): ActionEvent {
+  return {
+    id: raw.id,
+    job_id: raw.job_id ?? '',
+    image_id: raw.image_id,
+    step: raw.step_index,
+    state: raw.state,
+    risk_bucket: raw.risk_bucket ?? 'LOW_RISK',
+    chosen_action: raw.action,
+    utility: raw.utility_score,
+    reason: raw.reason,
+    status: raw.tool_status,
+    budget_used_ms: raw.latency_ms,
+    latency_ms: raw.latency_ms,
+    input_version: raw.input_version_id ? raw.input_version_id.slice(0, 8) : '—',
+    output_version: raw.output_version_id ? raw.output_version_id.slice(0, 8) : null,
+    created_at: raw.created_at,
+  }
+}
+
+function sanitizeBoxesForBackend(boxes: BoxXYXY[]) {
+  return boxes
+    .map((b) => {
+      const x1 = Math.max(0, Number(b.x1))
+      const y1 = Math.max(0, Number(b.y1))
+      const x2 = Math.max(x1 + 1, Number(b.x2))
+      const y2 = Math.max(y1 + 1, Number(b.y2))
+      return {
+        class_id: Math.max(0, Math.round(Number(b.class_id))),
+        class_name: b.class_name || `class_${b.class_id}`,
+        x1,
+        y1,
+        x2,
+        y2,
+        confidence: b.confidence,
+        provenance: b.provenance || 'human',
+        attributes: {},
+      }
+    })
+    .filter((b) => !Number.isNaN(b.x1) && !Number.isNaN(b.y1))
+}
+
+function mapDatasetMetrics(raw: RawDatasetMetricsResponse): MetricsSummary {
+  const latestBench = raw.benchmarks.length > 0 ? raw.benchmarks[0] : null
+  const baselineBench =
+    raw.benchmarks.find((b) => b.method.toLowerCase().includes('baseline')) ?? null
+  const hasGt = raw.ground_truth_status === 'available' && latestBench !== null
+
+  const processed =
+    (raw.status_counts.PROVISIONAL ?? 0) +
+    (raw.status_counts.REVIEW_REQUIRED ?? 0) +
+    (raw.status_counts.VERIFIED ?? 0)
+  const failed = raw.status_counts.FAILED ?? 0
+
+  const manualSec = 42.0
+  const editRate = raw.avg_edit_rate
+  const pilotSec =
+    editRate !== null ? Number(Math.max(5, 8 + editRate * 24).toFixed(1)) : 0
+  const timeSavedPct =
+    editRate !== null
+      ? Number(Math.max(0, ((manualSec - pilotSec) / manualSec) * 100).toFixed(1))
+      : null
+
+  return {
+    dataset_id: raw.dataset_id,
+    has_ground_truth: hasGt,
+    status_label: hasGt
+      ? `Có Ground Truth (${latestBench.name} • ${latestBench.method})`
+      : 'Chưa có Ground Truth độc lập (chỉ đo thực tế từ vận hành & CVAT/Review)',
+    processed_images: processed || raw.valid_images,
+    failed_images: failed,
+    verified_images: raw.verified_reviews_count,
+    precision: hasGt ? latestBench.precision : null,
+    recall: hasGt ? latestBench.recall : null,
+    f1: hasGt ? latestBench.f1 : null,
+    baseline_precision: baselineBench?.precision ?? null,
+    baseline_recall: baselineBench?.recall ?? null,
+    baseline_f1: baselineBench?.f1 ?? null,
+    delta_f1: hasGt ? latestBench.delta_f1 : null,
+    new_fp_rate: hasGt ? latestBench.new_fp_rate : null,
+    correction_rate: editRate,
+    edit_rate: editRate,
+    time_saved_pct: timeSavedPct,
+    manual_sec_per_image: manualSec,
+    pilot_sec_per_image: pilotSec,
+    boxes_added: raw.box_edits_summary?.added ?? 0,
+    boxes_modified: raw.box_edits_summary?.modified ?? 0,
+    boxes_removed: raw.box_edits_summary?.removed ?? 0,
+    avg_latency_ms: Math.round(raw.avg_latency_ms ?? latestBench?.avg_latency_ms ?? 0),
+    checkpoint: latestBench?.model_version ?? 'best-mvp.pt',
+    unavailable_tools: latestBench?.unavailable_tools ?? [],
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Public API Client Interface & Mode Toggle
+// ---------------------------------------------------------------------------
 export interface M24ApiClient {
   getHealth(): Promise<HealthResponse>
+  getDefaultClassMap(): Promise<ClassMap>
   listDatasets(): Promise<Dataset[]>
   uploadDataset(payload: DatasetUploadPayload): Promise<Dataset>
   listJobs(): Promise<Job[]>
@@ -39,19 +570,20 @@ export interface M24ApiClient {
     datasetId: string,
     file: File,
     reviewBatchId: string,
+    reviewer?: string,
   ): Promise<CvatImportResult>
   getMemoryStats(): Promise<MemoryStat[]>
   getDatasetMetrics(datasetId: string): Promise<MetricsSummary>
 }
 
 function parseInitialMockFlag(): boolean {
-  const raw = (import.meta.env.VITE_USE_MOCK as string | undefined) ?? 'true'
-  return raw.trim().toLowerCase() !== 'false'
+  const raw = (import.meta.env.VITE_USE_MOCK as string | undefined) ?? 'false'
+  return raw.trim().toLowerCase() === 'true'
 }
 
 /**
- * Reactive toggle allowing D1 local dev in MOCK MODE and quick switch to REAL FastAPI at IC1/IC2.
- * At IC2 (A2-05), .env.example default switches to VITE_USE_MOCK=false.
+ * Defaults to REAL FastAPI Backend (VITE_USE_MOCK=false per contracts/api_contract.md).
+ * Can still be toggled to Mock D1 offline via sidebar button or VITE_USE_MOCK=true.
  */
 export const isMockMode = ref<boolean>(parseInitialMockFlag())
 
@@ -59,93 +591,269 @@ export function setMockMode(enabled: boolean): void {
   isMockMode.value = enabled
 }
 
+// ---------------------------------------------------------------------------
+// Real FastAPI Backend Client (22 endpoints in contracts/api_contract.md)
+// ---------------------------------------------------------------------------
 const realApiClient: M24ApiClient = {
-  getHealth: () => requestJson<HealthResponse>('/health'),
-
-  listDatasets: () => requestJson<Dataset[]>('/datasets'),
-
-  uploadDataset: (payload: DatasetUploadPayload) => {
-    const form = new FormData()
-    form.append('name', payload.name)
-    form.append('split', payload.split)
-    if (payload.class_map) {
-      form.append('class_map', JSON.stringify(payload.class_map))
+  getHealth: async () => {
+    const raw = await requestJson<RawHealthResponse>('/health')
+    return {
+      status: raw.status,
+      db: raw.database ?? raw.db ?? 'unknown',
+      database: raw.database,
+      database_detail: raw.database_detail,
+      timestamp: raw.timestamp,
     }
+  },
+
+  getDefaultClassMap: () => requestJson<ClassMap>('/class-map/default'),
+
+  listDatasets: async () => {
+    const list = await requestJson<RawDatasetRead[]>('/datasets?limit=100&offset=0')
+    return list.map((d) => mapDataset(d))
+  },
+
+  uploadDataset: async (payload: DatasetUploadPayload) => {
+    // Step 1: Create Dataset metadata (POST /datasets -> 201)
+    const created = await requestJson<RawDatasetRead>('/datasets', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: payload.name.trim(),
+        description: null,
+        split: payload.split,
+        class_map: payload.class_map,
+        storage_path: null,
+      }),
+    })
+
+    // Step 2: Multipart upload images / ZIP (POST /datasets/{id}/upload -> 201)
+    const form = new FormData()
     for (const file of payload.files) {
       form.append('files', file, file.name)
     }
-    return requestJson<Dataset>('/datasets', { method: 'POST', body: form }, 60000)
+    if (payload.source_group) {
+      form.append('source_group', payload.source_group)
+    }
+    const uploadRes = await requestJson<RawDatasetUploadResponse>(
+      `/datasets/${encodeURIComponent(created.id)}/upload`,
+      { method: 'POST', body: form },
+      120000,
+    )
+    return mapDataset(created, uploadRes)
   },
 
-  listJobs: () => requestJson<Job[]>('/jobs'),
+  listJobs: async () => {
+    const list = await requestJson<RawJobRead[]>('/jobs?limit=100&offset=0')
+    return list.map((j) => mapJob(j))
+  },
 
-  createJob: (payload: CreateJobPayload) =>
-    requestJson<Job>('/jobs', {
+  createJob: async (payload: CreateJobPayload) => {
+    const raw = await requestJson<RawJobRead>('/jobs', {
       method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+      body: JSON.stringify({
+        dataset_id: payload.dataset_id,
+        max_actions: payload.max_actions,
+        budget_ms: payload.budget_ms,
+        audit_seed: payload.audit_seed,
+        audit_ratio: payload.audit_ratio,
+        model_version: payload.model_version ?? 'best-mvp.pt',
+      }),
+    })
+    return mapJob(raw)
+  },
 
-  getJob: (jobId: string) => requestJson<Job>(`/jobs/${encodeURIComponent(jobId)}`),
+  getJob: async (jobId: string) => {
+    const raw = await requestJson<RawJobRead>(`/jobs/${encodeURIComponent(jobId)}`)
+    let itemErrors: JobItemError[] = []
+    if (raw.failed_count > 0) {
+      try {
+        const failedItems = await requestJson<RawJobItemRead[]>(
+          `/jobs/${encodeURIComponent(jobId)}/items?state=FAILED`,
+        )
+        itemErrors = failedItems.map((it) => ({
+          image_id: it.image_id,
+          file_name: it.image_id.slice(0, 8),
+          state: it.state,
+          error_code: 'ITEM_FAILED',
+          message: it.error_message ?? 'Xử lý ảnh thất bại (đã cô lập).',
+        }))
+      } catch {
+        // Keep job status even if item error lookup fails
+      }
+    }
+    return mapJob(raw, itemErrors)
+  },
 
-  cancelJob: (jobId: string) =>
-    requestJson<Job>(`/jobs/${encodeURIComponent(jobId)}/cancel`, { method: 'POST' }),
-
-  retryJob: (jobId: string) =>
-    requestJson<Job>(`/jobs/${encodeURIComponent(jobId)}/retry`, { method: 'POST' }),
-
-  listDatasetImages: (datasetId: string) =>
-    requestJson<ImageItem[]>(`/datasets/${encodeURIComponent(datasetId)}/images`).then((items) =>
-      items.map((item) => ({
-        ...item,
-        image_url:
-          item.image_url.startsWith('http') || item.image_url.startsWith('data:')
-            ? item.image_url
-            : `${getApiBaseUrl()}${item.image_url.startsWith('/') ? '' : '/'}${item.image_url}`,
-      })),
-    ),
-
-  getImageAnnotations: (imageId: string) =>
-    requestJson<ImageAnnotationsResponse>(`/images/${encodeURIComponent(imageId)}/annotations`),
-
-  getImageTrace: (imageId: string) =>
-    requestJson<ActionEvent[]>(`/images/${encodeURIComponent(imageId)}/trace`),
-
-  listActionEvents: (datasetId: string) =>
-    requestJson<ActionEvent[]>(`/datasets/${encodeURIComponent(datasetId)}/trace`),
-
-  listReviewQueue: (datasetId: string) =>
-    requestJson<ImageItem[]>(`/datasets/${encodeURIComponent(datasetId)}/review-queue`),
-
-  submitReview: (imageId: string, payload: ReviewSubmitPayload) =>
-    requestJson<ReviewEventResponse>(`/images/${encodeURIComponent(imageId)}/reviews`, {
+  cancelJob: async (jobId: string) => {
+    const raw = await requestJson<RawJobRead>(`/jobs/${encodeURIComponent(jobId)}/cancel`, {
       method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+    })
+    return mapJob(raw)
+  },
+
+  retryJob: async (jobId: string) => {
+    const raw = await requestJson<RawJobRead>(`/jobs/${encodeURIComponent(jobId)}/retry`, {
+      method: 'POST',
+    })
+    return mapJob(raw)
+  },
+
+  listDatasetImages: async (datasetId: string) => {
+    const list = await requestJson<RawImageRead[]>(
+      `/datasets/${encodeURIComponent(datasetId)}/images?valid_only=true&limit=200&offset=0`,
+    )
+    return list.map((img) => mapImage(img))
+  },
+
+  getImageAnnotations: async (imageId: string) => {
+    const [rawImg, rawVersions] = await Promise.all([
+      requestJson<RawImageRead>(`/images/${encodeURIComponent(imageId)}`),
+      requestJson<RawAnnotationVersionRead[]>(
+        `/images/${encodeURIComponent(imageId)}/annotations`,
+      ),
+    ])
+    const versions = rawVersions.map(mapAnnotationVersion)
+    const image = mapImage(rawImg, versions)
+    return { image, versions }
+  },
+
+  getImageTrace: async (imageId: string) => {
+    const raw = await requestJson<RawActionEventRead[]>(
+      `/images/${encodeURIComponent(imageId)}/trace`,
+    )
+    return raw.map(mapActionEvent)
+  },
+
+  listActionEvents: async (datasetId: string) => {
+    const images = await requestJson<RawImageRead[]>(
+      `/datasets/${encodeURIComponent(datasetId)}/images?valid_only=true&limit=30&offset=0`,
+    )
+    const perImage = await Promise.all(
+      images.map((img) =>
+        requestJson<RawActionEventRead[]>(
+          `/images/${encodeURIComponent(img.id)}/trace`,
+        ).catch(() => [] as RawActionEventRead[]),
+      ),
+    )
+    return perImage
+      .flat()
+      .map(mapActionEvent)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+  },
+
+  listReviewQueue: async (datasetId: string) => {
+    const list = await requestJson<RawImageRead[]>(
+      `/datasets/${encodeURIComponent(datasetId)}/review-queue?limit=200&offset=0`,
+    )
+    return list.map((img) => mapImage(img))
+  },
+
+  submitReview: async (imageId: string, payload: ReviewSubmitPayload) => {
+    const raw = await requestJson<RawReviewRead>(
+      `/images/${encodeURIComponent(imageId)}/reviews`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          review_id: payload.review_id,
+          base_version_id: payload.base_version_id || null,
+          source: payload.source,
+          reviewer: payload.reviewer,
+          complete: payload.complete,
+          boxes: sanitizeBoxesForBackend(payload.boxes),
+          notes: payload.notes ?? null,
+        }),
+      },
+    )
+    return {
+      review_id: raw.review_id,
+      image_id: raw.image_id,
+      complete: raw.complete,
+      created_version_id: raw.result_version_id ?? '',
+      version_tag: raw.complete ? 'VERIFIED' : 'PROVISIONAL',
+      label_status: raw.complete ? 'VERIFIED' : 'PROVISIONAL',
+      memory_updated: raw.memory_updated,
+      memory_skip_reason: raw.memory_skip_reason,
+      idempotent_replay: raw.idempotent_replay,
+    }
+  },
 
   exportCoco: (datasetId: string, scope: CocoExportScope) =>
     requestJson<CocoDatasetJson>(
       `/datasets/${encodeURIComponent(datasetId)}/export/coco?scope=${encodeURIComponent(scope)}`,
     ),
 
-  importCvatReview: (datasetId: string, file: File, reviewBatchId: string) => {
+  importCvatReview: async (
+    datasetId: string,
+    file: File,
+    reviewBatchId: string,
+    reviewer = 'cvat_reviewer',
+  ) => {
     const form = new FormData()
     form.append('file', file, file.name)
-    form.append('review_batch_id', reviewBatchId)
-    return requestJson<CvatImportResult>(
+    form.append('reviewer', reviewer)
+    if (reviewBatchId) {
+      form.append('import_batch_id', reviewBatchId)
+    }
+    const raw = await requestJson<RawCvatImportResponse>(
       `/datasets/${encodeURIComponent(datasetId)}/import-review`,
       { method: 'POST', body: form },
       60000,
     )
+    const editRates = raw.reviews
+      .map((r) => r.edit_rate)
+      .filter((v): v is number => typeof v === 'number')
+    const avgCorrection =
+      editRates.length > 0
+        ? Number((editRates.reduce((a, b) => a + b, 0) / editRates.length).toFixed(2))
+        : 0
+
+    const mappedErrors: CvatImportError[] = (raw.errors ?? []).map((e, idx) => ({
+      item: String(e.type ?? `item#${idx + 1}`),
+      reason: JSON.stringify(e),
+    }))
+
+    return {
+      review_batch_id: raw.import_batch_key,
+      dataset_id: raw.dataset_id,
+      imported_images: raw.matched_images,
+      verified_versions_created: raw.verified_created,
+      total_boxes_imported: raw.reviews.length,
+      boxes_added: 0,
+      boxes_modified: 0,
+      boxes_removed: 0,
+      correction_rate: avgCorrection,
+      memory_updated: raw.memory_updates > 0,
+      idempotent_replay: raw.idempotent_replays > 0 && raw.verified_created === 0,
+      errors: mappedErrors,
+    }
   },
 
-  getMemoryStats: () => requestJson<MemoryStat[]>('/memory'),
+  getMemoryStats: async () => {
+    const list = await requestJson<RawMemoryStatRead[]>('/memory')
+    return list.map((m) => ({
+      risk_bucket: m.risk_bucket,
+      action: m.action,
+      n: m.n,
+      k: m.k,
+      delta_f1: m.delta_f1,
+      fp_rate: m.fp_rate,
+      avg_cost_ms: Math.round(m.avg_cost_ms),
+      source: m.stat_source,
+    }))
+  },
 
-  getDatasetMetrics: (datasetId: string) =>
-    requestJson<MetricsSummary>(`/datasets/${encodeURIComponent(datasetId)}/metrics`),
+  getDatasetMetrics: async (datasetId: string) => {
+    const raw = await requestJson<RawDatasetMetricsResponse>(
+      `/datasets/${encodeURIComponent(datasetId)}/metrics`,
+    )
+    return mapDatasetMetrics(raw)
+  },
 }
 
 export const apiClient: M24ApiClient = {
   getHealth: () => (isMockMode.value ? mockApiClient.getHealth() : realApiClient.getHealth()),
+  getDefaultClassMap: () =>
+    isMockMode.value ? mockApiClient.getDefaultClassMap() : realApiClient.getDefaultClassMap(),
   listDatasets: () =>
     isMockMode.value ? mockApiClient.listDatasets() : realApiClient.listDatasets(),
   uploadDataset: (payload) =>
@@ -188,10 +896,10 @@ export const apiClient: M24ApiClient = {
     isMockMode.value
       ? mockApiClient.exportCoco(datasetId, scope)
       : realApiClient.exportCoco(datasetId, scope),
-  importCvatReview: (datasetId, file, reviewBatchId) =>
+  importCvatReview: (datasetId, file, reviewBatchId, reviewer) =>
     isMockMode.value
       ? mockApiClient.importCvatReview(datasetId, file, reviewBatchId)
-      : realApiClient.importCvatReview(datasetId, file, reviewBatchId),
+      : realApiClient.importCvatReview(datasetId, file, reviewBatchId, reviewer),
   getMemoryStats: () =>
     isMockMode.value ? mockApiClient.getMemoryStats() : realApiClient.getMemoryStats(),
   getDatasetMetrics: (datasetId) =>

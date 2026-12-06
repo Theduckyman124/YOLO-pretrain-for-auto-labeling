@@ -27,10 +27,22 @@ export function getApiBaseUrl(): string {
   )
 }
 
+function formatDetailsHint(details: Record<string, unknown> | string[] | undefined): string {
+  if (!details || Array.isArray(details)) return ''
+  const rawErrors = details.errors
+  if (!Array.isArray(rawErrors) || rawErrors.length === 0) return ''
+  const first = rawErrors[0] as { loc?: unknown[]; msg?: string }
+  if (first && typeof first.msg === 'string') {
+    const loc = Array.isArray(first.loc) ? first.loc.join('.') : ''
+    return loc ? ` (${loc}: ${first.msg})` : ` (${first.msg})`
+  }
+  return ''
+}
+
 export async function requestJson<T>(
   path: string,
   init: RequestInit = {},
-  timeoutMs = 15000,
+  timeoutMs = 30000,
 ): Promise<T> {
   const controller = new AbortController()
   const timer = window.setTimeout(() => controller.abort(), timeoutMs)
@@ -58,10 +70,23 @@ export async function requestJson<T>(
       }
       if (isJson) {
         try {
-          const parsed = (await res.json()) as Partial<ApiErrorEnvelope> & { detail?: string }
+          const parsed = (await res.json()) as Partial<ApiErrorEnvelope> & {
+            error_code?: string
+            detail?: string | { msg?: string }[]
+          }
+          const code = parsed.error_code ?? parsed.code ?? `HTTP_${res.status}`
+          const detailText =
+            typeof parsed.detail === 'string'
+              ? parsed.detail
+              : Array.isArray(parsed.detail) && parsed.detail[0]?.msg
+                ? parsed.detail[0].msg
+                : undefined
+          const baseMsg = parsed.message ?? detailText ?? envelope.message
+          const hint = formatDetailsHint(parsed.details)
           envelope = {
-            code: parsed.code ?? `HTTP_${res.status}`,
-            message: parsed.message ?? parsed.detail ?? envelope.message,
+            code,
+            error_code: code,
+            message: `${baseMsg}${hint}`,
             details: parsed.details,
           }
         } catch {

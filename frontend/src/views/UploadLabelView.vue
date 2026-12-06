@@ -14,7 +14,9 @@ const resultsError = ref<string | null>(null)
 
 const isJobDone = computed(
   () =>
-    activeJob.value?.status === 'COMPLETED' || activeJob.value?.status === 'PARTIAL_FAILED',
+    activeJob.value?.status === 'COMPLETED' ||
+    activeJob.value?.status === 'COMPLETED_WITH_ERRORS' ||
+    activeJob.value?.status === 'PARTIAL_FAILED',
 )
 
 async function loadLabeledResults(datasetId: string): Promise<void> {
@@ -42,7 +44,9 @@ function handleJobStarted(payload: { dataset: Dataset; job: Job }): void {
 function handleJobUpdated(updated: Job): void {
   activeJob.value = updated
   if (
-    (updated.status === 'COMPLETED' || updated.status === 'PARTIAL_FAILED') &&
+    (updated.status === 'COMPLETED' ||
+      updated.status === 'COMPLETED_WITH_ERRORS' ||
+      updated.status === 'PARTIAL_FAILED') &&
     labeledImages.value.length === 0
   ) {
     void loadLabeledResults(updated.dataset_id)

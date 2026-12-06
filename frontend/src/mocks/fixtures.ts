@@ -10,19 +10,19 @@ import type {
 } from '@/types/api'
 
 /**
- * 10 standard BDD100K detection classes (provisional until contracts/class_map.json is frozen at M0).
+ * 10 standard BDD100K detection classes synced 1-to-1 with contracts/class_map.json & best-mvp.pt.
  */
 export const BDD100K_CLASS_MAP: ClassMap = {
-  '0': 'pedestrian',
-  '1': 'rider',
+  '0': 'bike',
+  '1': 'bus',
   '2': 'car',
-  '3': 'truck',
-  '4': 'bus',
-  '5': 'train',
-  '6': 'motorcycle',
-  '7': 'bicycle',
-  '8': 'traffic light',
-  '9': 'traffic sign',
+  '3': 'motor',
+  '4': 'person',
+  '5': 'rider',
+  '6': 'traffic light',
+  '7': 'traffic sign',
+  '8': 'train',
+  '9': 'truck',
 }
 
 /**
@@ -215,7 +215,7 @@ export const MOCK_DATASETS: Dataset[] = [
   {
     id: 'ds-bdd100k-demo-30',
     name: 'BDD100K Demo Batch (30 ảnh mẫu)',
-    split: 'demo',
+    split: 'train',
     class_map: BDD100K_CLASS_MAP,
     total_files_received: 33,
     valid_image_count: 30,

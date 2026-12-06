@@ -22,8 +22,11 @@ function statusBadgeClass(status: ActionEvent['status']): string {
     case 'ok':
       return 'badge-verified'
     case 'fallback_review':
+    case 'skipped':
       return 'badge-provisional'
     case 'unavailable':
+    case 'timeout':
+    case 'oom':
     case 'budget_exceeded':
     case 'error':
       return 'badge-danger'
@@ -46,10 +49,13 @@ function statusBadgeClass(status: ActionEvent['status']): string {
       <div class="trace-filters">
         <select v-model="actionFilter" aria-label="Lọc theo hành động">
           <option value="ALL">Mọi Action</option>
+          <option value="DETECT">DETECT</option>
+          <option value="CRITIC">CRITIC</option>
           <option value="SAHI">SAHI</option>
           <option value="DINO">DINO</option>
           <option value="REVIEW">REVIEW</option>
           <option value="STOP">STOP</option>
+          <option value="AUDIT">AUDIT</option>
         </select>
         <select v-model="riskFilter" aria-label="Lọc theo Risk Bucket">
           <option value="ALL">Mọi Risk Bucket</option>
