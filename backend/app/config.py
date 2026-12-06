@@ -5,6 +5,7 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = BACKEND_ROOT.parent
 
 
 class Settings(BaseSettings):
@@ -33,6 +34,15 @@ class Settings(BaseSettings):
         "http://localhost:3000,http://127.0.0.1:3000"
     )
     storage_dir: Path = BACKEND_ROOT / "storage"
+
+    # AI Engine settings (agent-1 weights & runtime limits)
+    yolo_weights_path: Path = REPO_ROOT / "best-mvp.pt"
+    yolo_device: str = "auto"
+    yolo_conf: float = 0.25
+    yolo_iou: float = 0.7
+    yolo_imgsz: int = 640
+    dino_model_path: str = ""
+    tool_timeout_sec: float = 30.0
 
     default_max_actions: int = 1
     default_budget_ms: int = 5000

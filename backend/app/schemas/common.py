@@ -95,27 +95,59 @@ class HealthResponse(BaseModel):
 # Dataset & Image
 # ---------------------------------------------------------------------------
 class DatasetCreate(BaseModel):
-    name: str = Field(..., min_length=1, max_length=255, examples=["bdd100k_mvp_1000"])
-    description: str | None = Field(
-        default=None, examples=["BDD100K traffic dataset for M24 MVP"]
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "name": "bdd100k_demo",
+                "description": "BDD100K traffic dataset for M24 MVP",
+                "split": "train",
+                "class_map": {
+                    "0": "bike",
+                    "1": "bus",
+                    "2": "car",
+                    "3": "motor",
+                    "4": "person",
+                    "5": "rider",
+                    "6": "traffic light",
+                    "7": "traffic sign",
+                    "8": "train",
+                    "9": "truck",
+                },
+                "storage_path": None,
+            }
+        }
     )
+
+    name: str = Field(..., min_length=1, max_length=255)
+    description: str | None = Field(default=None)
     split: SplitType = SplitType.TRAIN
     class_map: dict[str, str] = Field(
         default_factory=lambda: {
-            "0": "pedestrian",
-            "1": "rider",
+            "0": "bike",
+            "1": "bus",
             "2": "car",
-            "3": "truck",
-            "4": "bus",
-            "5": "train",
-            "6": "motorcycle",
-            "7": "bicycle",
-            "8": "traffic light",
-            "9": "traffic sign",
+            "3": "motor",
+            "4": "person",
+            "5": "rider",
+            "6": "traffic light",
+            "7": "traffic sign",
+            "8": "train",
+            "9": "truck",
         },
-        description="BDD100K class_id -> class_name mapping",
+        description="BDD100K class_id (numeric string '0'..'9') -> class_name mapping",
     )
     storage_path: str | None = None
+
+    @model_validator(mode="after")
+    def validate_class_map_keys(self) -> DatasetCreate:
+        for key, value in self.class_map.items():
+            if not str(key).isdigit():
+                raise ValueError(
+                    f"class_map key '{key}' must be a non-negative integer string (e.g. '0', '1')."
+                )
+            if not str(value).strip():
+                raise ValueError(f"class_map value for key '{key}' cannot be empty.")
+        return self
 
 
 class DatasetRead(BaseModel):
@@ -162,12 +194,25 @@ class ImageRead(BaseModel):
 # Job
 # ---------------------------------------------------------------------------
 class JobCreate(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "dataset_id": "00000000-0000-0000-0000-000000000000",
+                "max_actions": 1,
+                "budget_ms": 5000,
+                "audit_seed": 42,
+                "audit_ratio": 0.05,
+                "model_version": "best-mvp.pt",
+            }
+        }
+    )
+
     dataset_id: uuid.UUID
     max_actions: int = Field(default=1, ge=0, le=10)
     budget_ms: int = Field(default=5000, ge=0)
     audit_seed: int = Field(default=42)
     audit_ratio: float = Field(default=0.05, ge=0.0, le=1.0)
-    model_version: str | None = None
+    model_version: str | None = Field(default="best-mvp.pt")
 
 
 class JobRead(BaseModel):

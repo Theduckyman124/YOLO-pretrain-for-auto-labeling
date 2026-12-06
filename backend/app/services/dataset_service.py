@@ -20,16 +20,16 @@ from app.db.models import Dataset, Image
 ALLOWED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 
 DEFAULT_BDD100K_CLASS_MAP: dict[str, str] = {
-    "0": "pedestrian",
-    "1": "rider",
+    "0": "bike",
+    "1": "bus",
     "2": "car",
-    "3": "truck",
-    "4": "bus",
-    "5": "train",
-    "6": "motorcycle",
-    "7": "bicycle",
-    "8": "traffic light",
-    "9": "traffic sign",
+    "3": "motor",
+    "4": "person",
+    "5": "rider",
+    "6": "traffic light",
+    "7": "traffic sign",
+    "8": "train",
+    "9": "truck",
 }
 
 

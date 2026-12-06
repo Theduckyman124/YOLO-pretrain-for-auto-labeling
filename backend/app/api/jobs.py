@@ -12,6 +12,7 @@ from app.db.session import get_db
 from app.repositories.dataset_repo import DatasetRepository
 from app.repositories.job_repo import JobRepository
 from app.schemas.common import ImageState, JobCreate, JobItemRead, JobRead
+from app.services.job_worker import submit_job
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
@@ -55,6 +56,7 @@ def create_job(
 
     db.commit()
     db.refresh(job)
+    submit_job(job.id)
     return JobRead.model_validate(job)
 
 
@@ -136,4 +138,5 @@ def retry_job(job_id: uuid.UUID, db: Session = Depends(get_db)) -> JobRead:
     job.error_message = None
     db.commit()
     db.refresh(job)
+    submit_job(job.id)
     return JobRead.model_validate(job)

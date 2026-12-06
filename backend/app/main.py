@@ -6,7 +6,7 @@ import logging
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 from app.api import annotations, coco, datasets, health, jobs, memory, metrics, reviews
 from app.config import settings
@@ -127,6 +127,10 @@ def create_app() -> FastAPI:
         return JSONResponse(
             status_code=422, content=envelope.model_dump(mode="json")
         )
+
+    @app.get("/", include_in_schema=False)
+    def root_redirect() -> RedirectResponse:
+        return RedirectResponse(url="/docs")
 
     app.include_router(health.router)
     app.include_router(datasets.router)
