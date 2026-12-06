@@ -109,8 +109,9 @@ function diffBadgeClass(box: BoxXYXY): string {
               </td>
               <td class="mono">{{ formatConfidence(box.confidence) }}</td>
               <td class="mono" style="font-size: 11.5px">{{ box.provenance }}</td>
-              <td class="mono" style="font-size: 11px">
-                [{{ box.x1 }}, {{ box.y1 }}, {{ box.x2 }}, {{ box.y2 }}]
+              <td class="mono" style="font-size: 11px; white-space: nowrap">
+                [{{ Number(box.x1.toFixed(1)) }}, {{ Number(box.y1.toFixed(1)) }},
+                {{ Number(box.x2.toFixed(1)) }}, {{ Number(box.y2.toFixed(1)) }}]
               </td>
               <td>
                 <span class="badge" :class="diffBadgeClass(box)">

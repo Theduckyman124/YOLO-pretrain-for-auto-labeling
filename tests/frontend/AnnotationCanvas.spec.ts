@@ -154,4 +154,42 @@ describe('A2-03: Annotation Inspector Coordinate Scaling & Before/After Diff', (
     expect(wrapper.find('[data-testid="critic-risk-badge"]').text()).toBe('AMBIGUOUS')
     expect(wrapper.find('[data-testid="active-version-status"]').text()).toBe('VERIFIED')
   })
+
+  it('supports zoom in, zoom out, reset (Fit), and fullscreen toggle in AnnotationCanvas', async () => {
+    const wrapper = mount(AnnotationCanvas, {
+      props: {
+        imageUrl: 'data:image/svg+xml;utf8,<svg/>',
+        imageName: 'bdd_zoom.jpg',
+        naturalWidth: 1280,
+        naturalHeight: 720,
+        displayWidthOverride: 640,
+        displayHeightOverride: 360,
+        boxes: [],
+        title: 'bdd_zoom.jpg • v0',
+      },
+    })
+
+    expect(wrapper.find('[data-testid="zoom-level"]').text()).toBe('100%')
+
+    await wrapper.find('[data-testid="zoom-in-btn"]').trigger('click')
+    expect(wrapper.find('[data-testid="zoom-level"]').text()).toBe('125%')
+
+    await wrapper.find('[data-testid="zoom-in-btn"]').trigger('click')
+    expect(wrapper.find('[data-testid="zoom-level"]').text()).toBe('156%')
+
+    await wrapper.find('[data-testid="zoom-out-btn"]').trigger('click')
+    expect(wrapper.find('[data-testid="zoom-level"]').text()).toBe('125%')
+
+    await wrapper.find('[data-testid="zoom-reset-btn"]').trigger('click')
+    expect(wrapper.find('[data-testid="zoom-level"]').text()).toBe('100%')
+
+    await wrapper.find('[data-testid="fullscreen-btn"]').trigger('click')
+    expect(wrapper.find('[data-testid="annotation-canvas"]').classes()).toContain('fullscreen')
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(wrapper.find('[data-testid="annotation-canvas"]').classes()).not.toContain('fullscreen')
+
+    wrapper.unmount()
+  })
 })

@@ -49,10 +49,60 @@ const submitting = ref(false)
 const lastReviewResponse = ref<ReviewEventResponse | null>(null)
 const errorMessage = ref<string | null>(null)
 
-// Interactive mouse drag state for drawing a new box on SVG
+// Interactive mouse drag state for drawing a new box on SVG + Zoom/Pan
+const stageRef = ref<HTMLDivElement | null>(null)
 const svgRef = ref<SVGSVGElement | null>(null)
 const drawingOrigin = ref<{ x: number; y: number } | null>(null)
 const drawingCurrent = ref<{ x: number; y: number } | null>(null)
+
+const editorZoom = ref<number>(1)
+const editorPanX = ref<number>(0)
+const editorPanY = ref<number>(0)
+const isPanning = ref(false)
+const panStart = ref<{ x: number; y: number; originX: number; originY: number } | null>(null)
+const showEditorLabels = ref(true)
+
+const editorInvZoom = computed(() => 1 / Math.max(1, editorZoom.value))
+const editorTransformStyle = computed(() => ({
+  transform: `translate(${editorPanX.value}px, ${editorPanY.value}px) scale(${editorZoom.value})`,
+  transformOrigin: '0 0',
+}))
+
+function applyEditorZoom(nextRaw: number, focalX: number, focalY: number): void {
+  const next = Math.max(0.5, Math.min(6, Number(nextRaw.toFixed(2))))
+  if (next === editorZoom.value) return
+  if (next <= 1) {
+    editorZoom.value = next
+    editorPanX.value = 0
+    editorPanY.value = 0
+    return
+  }
+  const ratio = next / editorZoom.value
+  editorPanX.value = Math.round(focalX - (focalX - editorPanX.value) * ratio)
+  editorPanY.value = Math.round(focalY - (focalY - editorPanY.value) * ratio)
+  editorZoom.value = next
+}
+
+function editorZoomCenter(factor: number): void {
+  const el = stageRef.value
+  const cx = el ? el.clientWidth / 2 : 400
+  const cy = el ? el.clientHeight / 2 : 250
+  applyEditorZoom(editorZoom.value * factor, cx, cy)
+}
+
+function resetEditorZoom(): void {
+  editorZoom.value = 1
+  editorPanX.value = 0
+  editorPanY.value = 0
+}
+
+function onEditorWheel(event: WheelEvent): void {
+  const el = stageRef.value
+  if (!el) return
+  const rect = el.getBoundingClientRect()
+  const factor = event.deltaY < 0 ? 1.18 : 1 / 1.18
+  applyEditorZoom(editorZoom.value * factor, event.clientX - rect.left, event.clientY - rect.top)
+}
 
 const activeClassMap = computed<ClassMap>(() => {
   const ds = datasets.value.find((d) => d.id === selectedDatasetId.value)
@@ -107,14 +157,30 @@ function pointerToImageCoords(event: MouseEvent): { x: number; y: number } | nul
 }
 
 function onSvgMouseDown(event: MouseEvent): void {
-  if (editorMode.value !== 'draw') return
-  const pt = pointerToImageCoords(event)
-  if (!pt) return
-  drawingOrigin.value = pt
-  drawingCurrent.value = pt
+  if (editorMode.value === 'draw') {
+    const pt = pointerToImageCoords(event)
+    if (!pt) return
+    drawingOrigin.value = pt
+    drawingCurrent.value = pt
+    return
+  }
+  if (event.button === 0 && editorZoom.value > 1) {
+    isPanning.value = true
+    panStart.value = {
+      x: event.clientX,
+      y: event.clientY,
+      originX: editorPanX.value,
+      originY: editorPanY.value,
+    }
+  }
 }
 
 function onSvgMouseMove(event: MouseEvent): void {
+  if (isPanning.value && panStart.value) {
+    editorPanX.value = panStart.value.originX + (event.clientX - panStart.value.x)
+    editorPanY.value = panStart.value.originY + (event.clientY - panStart.value.y)
+    return
+  }
   if (!drawingOrigin.value) return
   const pt = pointerToImageCoords(event)
   if (pt) {
@@ -123,6 +189,11 @@ function onSvgMouseMove(event: MouseEvent): void {
 }
 
 function onSvgMouseUp(): void {
+  if (isPanning.value) {
+    isPanning.value = false
+    panStart.value = null
+    return
+  }
   if (!drawingOrigin.value || !drawingCurrent.value) return
   const x1 = Math.min(drawingOrigin.value.x, drawingCurrent.value.x)
   const y1 = Math.min(drawingOrigin.value.y, drawingCurrent.value.y)
@@ -170,6 +241,7 @@ async function selectImage(imageId: string): Promise<void> {
   lastReviewResponse.value = null
   selectedBoxId.value = null
   reviewId.value = createUuid()
+  resetEditorZoom()
   try {
     const res = await apiClient.getImageAnnotations(imageId)
     activeImage.value = res.image
@@ -360,84 +432,145 @@ onMounted(() => {
 
         <div class="canvas-shell">
           <div class="canvas-top">
-            <span class="mono">{{ activeImage.file_name }}</span>
-            <span class="muted" style="font-size: 12px">
-              {{
-                editorMode === 'draw'
-                  ? 'Kéo chuột trực tiếp trên ảnh để vẽ bounding box mới'
-                  : 'Nhấn vào box trên ảnh để chọn, đổi lớp hoặc xóa'
-              }}
-            </span>
-            <span
-              class="badge"
-              :class="activeImage.label_status === 'VERIFIED' ? 'badge-verified' : 'badge-provisional'"
-              data-testid="review-image-status"
-            >
-              {{ activeImage.label_status }}
-            </span>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+              <span class="mono">{{ activeImage.file_name }}</span>
+              <span
+                class="badge"
+                :class="activeImage.label_status === 'VERIFIED' ? 'badge-verified' : 'badge-provisional'"
+                data-testid="review-image-status"
+              >
+                {{ activeImage.label_status }}
+              </span>
+            </div>
+
+            <div class="editor-hud-controls">
+              <div class="zoom-group" role="group" aria-label="Phóng to thu nhỏ trình chỉnh sửa">
+                <button
+                  type="button"
+                  class="hud-btn"
+                  title="Thu nhỏ"
+                  :disabled="editorZoom <= 0.5"
+                  @click="editorZoomCenter(0.8)"
+                >
+                  −
+                </button>
+                <button
+                  type="button"
+                  class="hud-btn mono"
+                  title="Đặt lại 100%"
+                  @click="resetEditorZoom"
+                >
+                  {{ Math.round(editorZoom * 100) }}%
+                </button>
+                <button
+                  type="button"
+                  class="hud-btn"
+                  title="Phóng to"
+                  :disabled="editorZoom >= 6"
+                  @click="editorZoomCenter(1.25)"
+                >
+                  +
+                </button>
+                <button
+                  type="button"
+                  class="hud-btn"
+                  :disabled="editorZoom === 1 && editorPanX === 0 && editorPanY === 0"
+                  @click="resetEditorZoom"
+                >
+                  Fit
+                </button>
+              </div>
+              <button
+                type="button"
+                class="hud-btn"
+                :class="{ active: showEditorLabels }"
+                @click="showEditorLabels = !showEditorLabels"
+              >
+                {{ showEditorLabels ? 'Ẩn nhãn' : 'Hiện nhãn' }}
+              </button>
+            </div>
           </div>
 
-          <div class="editor-stage" :class="{ 'cursor-crosshair': editorMode === 'draw' }">
-            <img :src="activeImage.image_url" :alt="activeImage.file_name" class="stage-img" />
-            <svg
-              ref="svgRef"
-              class="stage-svg"
-              :viewBox="`0 0 ${activeImage.width} ${activeImage.height}`"
-              @mousedown="onSvgMouseDown"
-              @mousemove="onSvgMouseMove"
-              @mouseup="onSvgMouseUp"
-            >
-              <g
-                v-for="box in draftBoxes"
-                :key="box.id"
-                :data-testid="`editor-box-${box.id}`"
-                style="cursor: pointer"
-                @click.stop="selectedBoxId = box.id"
-              >
-                <rect
-                  :x="scaleBoxToDisplay(box, activeImage.width, activeImage.height, activeImage.width, activeImage.height).x"
-                  :y="scaleBoxToDisplay(box, activeImage.width, activeImage.height, activeImage.width, activeImage.height).y"
-                  :width="scaleBoxToDisplay(box, activeImage.width, activeImage.height, activeImage.width, activeImage.height).width"
-                  :height="scaleBoxToDisplay(box, activeImage.width, activeImage.height, activeImage.width, activeImage.height).height"
-                  :stroke="selectedBoxId === box.id ? '#facc15' : box.provenance === 'human' ? '#22c55e' : '#38bdf8'"
-                  :stroke-width="selectedBoxId === box.id ? 4 : 2.5"
-                  :fill="selectedBoxId === box.id ? '#facc15' : '#38bdf8'"
-                  :fill-opacity="selectedBoxId === box.id ? 0.22 : 0.08"
-                  rx="3"
-                />
-                <rect
-                  :x="box.x1"
-                  :y="Math.max(0, box.y1 - 24)"
-                  :width="Math.max(105, (box.class_name.length + 12) * 8)"
-                  height="22"
-                  :fill="selectedBoxId === box.id ? '#facc15' : box.provenance === 'human' ? '#22c55e' : '#38bdf8'"
-                  rx="4"
-                />
-                <text
-                  :x="box.x1 + 6"
-                  :y="Math.max(15, box.y1 - 8)"
-                  fill="#020617"
-                  font-size="13"
-                  font-family="'JetBrains Mono', monospace"
-                  font-weight="700"
-                >
-                  {{ box.class_name }} {{ formatConfidence(box.confidence) }}
-                </text>
-              </g>
-
-              <rect
-                v-if="previewDraftRect"
-                :x="previewDraftRect.x"
-                :y="previewDraftRect.y"
-                :width="previewDraftRect.width"
-                :height="previewDraftRect.height"
-                stroke="#22c55e"
-                stroke-width="3"
-                stroke-dasharray="8 4"
-                fill="#22c55e"
-                fill-opacity="0.18"
+          <div
+            ref="stageRef"
+            class="editor-stage"
+            :class="{
+              'cursor-crosshair': editorMode === 'draw',
+              'cursor-grab': editorMode !== 'draw' && editorZoom > 1 && !isPanning,
+              'cursor-grabbing': isPanning,
+            }"
+            @wheel.prevent="onEditorWheel"
+          >
+            <div class="editor-transform" :style="editorTransformStyle">
+              <img
+                :src="activeImage.image_url"
+                :alt="activeImage.file_name"
+                class="stage-img"
+                draggable="false"
               />
-            </svg>
+              <svg
+                ref="svgRef"
+                class="stage-svg"
+                :viewBox="`0 0 ${activeImage.width} ${activeImage.height}`"
+                @mousedown="onSvgMouseDown"
+                @mousemove="onSvgMouseMove"
+                @mouseup="onSvgMouseUp"
+                @mouseleave="onSvgMouseUp"
+              >
+                <g
+                  v-for="box in draftBoxes"
+                  :key="box.id"
+                  :data-testid="`editor-box-${box.id}`"
+                  style="cursor: pointer"
+                  @click.stop="selectedBoxId = box.id"
+                >
+                  <rect
+                    :x="scaleBoxToDisplay(box, activeImage.width, activeImage.height, activeImage.width, activeImage.height).x"
+                    :y="scaleBoxToDisplay(box, activeImage.width, activeImage.height, activeImage.width, activeImage.height).y"
+                    :width="scaleBoxToDisplay(box, activeImage.width, activeImage.height, activeImage.width, activeImage.height).width"
+                    :height="scaleBoxToDisplay(box, activeImage.width, activeImage.height, activeImage.width, activeImage.height).height"
+                    :stroke="selectedBoxId === box.id ? '#facc15' : box.provenance === 'human' ? '#22c55e' : '#38bdf8'"
+                    :stroke-width="(selectedBoxId === box.id ? 4 : 2.5) * editorInvZoom"
+                    :fill="selectedBoxId === box.id ? '#facc15' : '#38bdf8'"
+                    :fill-opacity="selectedBoxId === box.id ? 0.22 : 0.08"
+                    :rx="3 * editorInvZoom"
+                  />
+                  <template v-if="showEditorLabels">
+                    <rect
+                      :x="box.x1"
+                      :y="Math.max(0, box.y1 - 24 * editorInvZoom)"
+                      :width="Math.max(105, (box.class_name.length + 12) * 8) * editorInvZoom"
+                      :height="22 * editorInvZoom"
+                      :fill="selectedBoxId === box.id ? '#facc15' : box.provenance === 'human' ? '#22c55e' : '#38bdf8'"
+                      :rx="4 * editorInvZoom"
+                    />
+                    <text
+                      :x="box.x1 + 6 * editorInvZoom"
+                      :y="Math.max(15 * editorInvZoom, box.y1 - 8 * editorInvZoom)"
+                      fill="#09090b"
+                      :font-size="13 * editorInvZoom"
+                      font-family="'JetBrains Mono', monospace"
+                      font-weight="700"
+                    >
+                      {{ box.class_name }} {{ formatConfidence(box.confidence) }}
+                    </text>
+                  </template>
+                </g>
+
+                <rect
+                  v-if="previewDraftRect"
+                  :x="previewDraftRect.x"
+                  :y="previewDraftRect.y"
+                  :width="previewDraftRect.width"
+                  :height="previewDraftRect.height"
+                  stroke="#22c55e"
+                  :stroke-width="3 * editorInvZoom"
+                  :stroke-dasharray="`${8 * editorInvZoom} ${4 * editorInvZoom}`"
+                  fill="#22c55e"
+                  fill-opacity="0.18"
+                />
+              </svg>
+            </div>
           </div>
         </div>
 
@@ -581,14 +714,68 @@ onMounted(() => {
   font-size: 12px;
 }
 
+.editor-hud-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.zoom-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px;
+  border-radius: 6px;
+  background: #121215;
+  border: 1px solid #27272a;
+}
+
+.hud-btn {
+  padding: 3px 8px;
+  border-radius: 5px;
+  border: 1px solid #3f3f46;
+  background: #27272a;
+  color: #e4e4e7;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.hud-btn:hover:not(:disabled) {
+  background: #3f3f46;
+  border-color: #52525b;
+  color: #ffffff;
+}
+
+.hud-btn.active {
+  background: #fafafa;
+  border-color: #fafafa;
+  color: #09090b;
+}
+
 .editor-stage {
   position: relative;
   width: 100%;
+  overflow: hidden;
   line-height: 0;
+}
+
+.editor-transform {
+  position: relative;
+  width: 100%;
+  will-change: transform;
 }
 
 .editor-stage.cursor-crosshair {
   cursor: crosshair;
+}
+
+.editor-stage.cursor-grab {
+  cursor: grab;
+}
+
+.editor-stage.cursor-grabbing {
+  cursor: grabbing;
 }
 
 .stage-img {

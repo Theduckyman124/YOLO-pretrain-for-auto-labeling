@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { BoxProvenance, BoxXYXY, DiffStatus } from '@/types/api'
 import { formatConfidence, scaleBoxToDisplay, type ScaledRect } from '@/utils/geometry'
+
+const MIN_ZOOM = 0.5
+const MAX_ZOOM = 6
 
 const props = withDefaults(
   defineProps<{
@@ -33,14 +36,26 @@ const emit = defineEmits<{
   (e: 'select-box', boxId: string): void
 }>()
 
+const stageRef = ref<HTMLDivElement | null>(null)
 const imgRef = ref<HTMLImageElement | null>(null)
 const showLabels = ref(true)
+const isFullscreen = ref(false)
+
+const zoom = ref<number>(1)
+const panX = ref<number>(0)
+const panY = ref<number>(0)
+const isPanning = ref(false)
+const panStart = ref<{ x: number; y: number; originX: number; originY: number } | null>(null)
+const didDrag = ref(false)
+
 const renderedWidth = ref<number>(props.displayWidthOverride || props.naturalWidth)
 const renderedHeight = ref<number>(props.displayHeightOverride || props.naturalHeight)
 let resizeObserver: ResizeObserver | null = null
 
 const effectiveNaturalWidth = computed(() => props.naturalWidth || imgRef.value?.naturalWidth || 1)
-const effectiveNaturalHeight = computed(() => props.naturalHeight || imgRef.value?.naturalHeight || 1)
+const effectiveNaturalHeight = computed(
+  () => props.naturalHeight || imgRef.value?.naturalHeight || 1,
+)
 
 const activeWidth = computed(() =>
   props.displayWidthOverride > 0 ? props.displayWidthOverride : renderedWidth.value,
@@ -48,6 +63,126 @@ const activeWidth = computed(() =>
 const activeHeight = computed(() =>
   props.displayHeightOverride > 0 ? props.displayHeightOverride : renderedHeight.value,
 )
+
+const zoomPct = computed(() => Math.round(zoom.value * 100))
+const isZoomed = computed(() => zoom.value !== 1 || panX.value !== 0 || panY.value !== 0)
+const invZoom = computed(() => 1 / Math.max(1, zoom.value))
+
+const transformStyle = computed(() => ({
+  transform: `translate(${panX.value}px, ${panY.value}px) scale(${zoom.value})`,
+  transformOrigin: '0 0',
+}))
+
+function clampZoom(next: number): number {
+  return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number(next.toFixed(2))))
+}
+
+function applyZoomAtPoint(nextZoomRaw: number, focalX: number, focalY: number): void {
+  const nextZoom = clampZoom(nextZoomRaw)
+  if (nextZoom === zoom.value) return
+  if (nextZoom <= 1) {
+    zoom.value = nextZoom
+    panX.value = 0
+    panY.value = 0
+    return
+  }
+  const ratio = nextZoom / zoom.value
+  panX.value = Math.round(focalX - (focalX - panX.value) * ratio)
+  panY.value = Math.round(focalY - (focalY - panY.value) * ratio)
+  zoom.value = nextZoom
+}
+
+function zoomAtCenter(deltaFactor: number): void {
+  const stage = stageRef.value
+  const cx = stage ? stage.clientWidth / 2 : activeWidth.value / 2
+  const cy = stage ? stage.clientHeight / 2 : activeHeight.value / 2
+  applyZoomAtPoint(zoom.value * deltaFactor, cx, cy)
+}
+
+function zoomIn(): void {
+  zoomAtCenter(1.25)
+}
+
+function zoomOut(): void {
+  zoomAtCenter(0.8)
+}
+
+function resetView(): void {
+  zoom.value = 1
+  panX.value = 0
+  panY.value = 0
+}
+
+function onStageWheel(event: WheelEvent): void {
+  if (props.compact) return
+  const stage = stageRef.value
+  if (!stage) return
+  const rect = stage.getBoundingClientRect()
+  const mx = event.clientX - rect.left
+  const my = event.clientY - rect.top
+  const factor = event.deltaY < 0 ? 1.18 : 1 / 1.18
+  applyZoomAtPoint(zoom.value * factor, mx, my)
+}
+
+function onStageMouseDown(event: MouseEvent): void {
+  if (props.compact || event.button !== 0 || zoom.value <= 1) return
+  isPanning.value = true
+  didDrag.value = false
+  panStart.value = {
+    x: event.clientX,
+    y: event.clientY,
+    originX: panX.value,
+    originY: panY.value,
+  }
+}
+
+function onStageMouseMove(event: MouseEvent): void {
+  if (!isPanning.value || !panStart.value) return
+  const dx = event.clientX - panStart.value.x
+  const dy = event.clientY - panStart.value.y
+  if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+    didDrag.value = true
+  }
+  panX.value = panStart.value.originX + dx
+  panY.value = panStart.value.originY + dy
+}
+
+function onStageMouseUp(): void {
+  isPanning.value = false
+  panStart.value = null
+}
+
+function onStageDoubleClick(event: MouseEvent): void {
+  if (props.compact) return
+  if (zoom.value > 1.05) {
+    resetView()
+    return
+  }
+  const stage = stageRef.value
+  if (!stage) return
+  const rect = stage.getBoundingClientRect()
+  applyZoomAtPoint(2.5, event.clientX - rect.left, event.clientY - rect.top)
+}
+
+function handleBoxClick(boxId: string): void {
+  if (didDrag.value) {
+    didDrag.value = false
+    return
+  }
+  emit('select-box', boxId)
+}
+
+function toggleFullscreen(): void {
+  isFullscreen.value = !isFullscreen.value
+  window.setTimeout(() => syncRenderedSize(), 60)
+}
+
+function onKeyDown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && isFullscreen.value) {
+    isFullscreen.value = false
+    window.setTimeout(() => syncRenderedSize(), 60)
+  }
+}
 
 function syncRenderedSize(): void {
   if (props.displayWidthOverride > 0 && props.displayHeightOverride > 0) {
@@ -131,8 +266,16 @@ const renderedBoxes = computed<RenderedBox[]>(() => {
   return [...removed, ...active]
 })
 
+watch(
+  () => props.imageUrl,
+  () => {
+    resetView()
+  },
+)
+
 onMounted(() => {
   syncRenderedSize()
+  window.addEventListener('keydown', onKeyDown)
   if (typeof ResizeObserver !== 'undefined' && imgRef.value) {
     resizeObserver = new ResizeObserver(() => {
       syncRenderedSize()
@@ -142,122 +285,230 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  window.removeEventListener('keydown', onKeyDown)
   resizeObserver?.disconnect()
   resizeObserver = null
 })
 </script>
 
 <template>
-  <div class="canvas-wrapper" data-testid="annotation-canvas">
-    <div v-if="title && !compact" class="canvas-chrome">
+  <div v-if="isFullscreen" class="fs-backdrop" @click="toggleFullscreen" />
+  <div
+    class="canvas-wrapper"
+    :class="{ fullscreen: isFullscreen }"
+    data-testid="annotation-canvas"
+  >
+    <div v-if="!compact" class="canvas-chrome">
       <div class="chrome-left">
         <span class="chrome-dot" />
-        <strong>{{ title }}</strong>
-      </div>
-      <div class="chrome-right">
+        <strong v-if="title">{{ title }}</strong>
         <span class="mono chrome-meta">
           {{ effectiveNaturalWidth }}×{{ effectiveNaturalHeight }}px • {{ boxes.length }} box
         </span>
+      </div>
+
+      <div class="chrome-right">
+        <div class="zoom-controls" role="group" aria-label="Điều khiển phóng to thu nhỏ">
+          <button
+            type="button"
+            class="hud-btn icon-btn"
+            title="Thu nhỏ"
+            data-testid="zoom-out-btn"
+            :disabled="zoom <= MIN_ZOOM"
+            @click="zoomOut"
+          >
+            −
+          </button>
+          <button
+            type="button"
+            class="hud-btn mono zoom-readout"
+            title="Đặt lại 100%"
+            data-testid="zoom-level"
+            @click="resetView"
+          >
+            {{ zoomPct }}%
+          </button>
+          <button
+            type="button"
+            class="hud-btn icon-btn"
+            title="Phóng to"
+            data-testid="zoom-in-btn"
+            :disabled="zoom >= MAX_ZOOM"
+            @click="zoomIn"
+          >
+            +
+          </button>
+          <button
+            type="button"
+            class="hud-btn"
+            title="Vừa khung hình (100%)"
+            data-testid="zoom-reset-btn"
+            :disabled="!isZoomed"
+            @click="resetView"
+          >
+            Fit
+          </button>
+        </div>
+
         <button
           type="button"
           class="hud-btn"
           :class="{ active: showLabels }"
+          data-testid="toggle-labels-btn"
           @click="showLabels = !showLabels"
         >
           {{ showLabels ? 'Ẩn nhãn' : 'Hiện nhãn' }}
         </button>
+
+        <button
+          type="button"
+          class="hud-btn"
+          :class="{ active: isFullscreen }"
+          data-testid="fullscreen-btn"
+          @click="toggleFullscreen"
+        >
+          {{ isFullscreen ? 'Thu gọn (Esc)' : 'Toàn màn hình' }}
+        </button>
       </div>
     </div>
 
-    <div class="stage">
-      <img
-        ref="imgRef"
-        :src="imageUrl"
-        :alt="imageName"
-        class="stage-image"
-        @load="syncRenderedSize"
-      />
+    <div
+      ref="stageRef"
+      class="stage"
+      :class="{
+        pannable: !compact && zoom > 1,
+        panning: isPanning,
+      }"
+      @wheel.prevent="onStageWheel"
+      @mousedown="onStageMouseDown"
+      @mousemove="onStageMouseMove"
+      @mouseup="onStageMouseUp"
+      @mouseleave="onStageMouseUp"
+      @dblclick="onStageDoubleClick"
+    >
+      <div class="stage-transform" :style="compact ? undefined : transformStyle">
+        <img
+          ref="imgRef"
+          :src="imageUrl"
+          :alt="imageName"
+          class="stage-image"
+          draggable="false"
+          @load="syncRenderedSize"
+        />
 
-      <svg
-        class="overlay-svg"
-        :viewBox="`0 0 ${activeWidth} ${activeHeight}`"
-        :width="activeWidth"
-        :height="activeHeight"
-        data-testid="annotation-svg"
-      >
-        <g
-          v-for="item in renderedBoxes"
-          :key="`${item.box.id}-${item.dashed ? 'rm' : 'ok'}`"
-          class="box-group"
-          :class="{
-            active: selectedBoxId === item.box.id,
-            dimmed: selectedBoxId !== null && selectedBoxId !== item.box.id,
-          }"
-          :data-box-id="item.box.id"
-          :data-diff-status="item.box.diff_status ?? 'kept'"
-          @click="emit('select-box', item.box.id)"
+        <svg
+          class="overlay-svg"
+          :viewBox="`0 0 ${activeWidth} ${activeHeight}`"
+          :width="activeWidth"
+          :height="activeHeight"
+          data-testid="annotation-svg"
         >
-          <rect
-            :x="item.rect.x"
-            :y="item.rect.y"
-            :width="item.rect.width"
-            :height="item.rect.height"
-            :stroke="item.color"
-            :stroke-width="selectedBoxId === item.box.id ? 3.5 : 2.2"
-            :stroke-dasharray="item.dashed ? '7 4' : undefined"
-            :fill="item.color"
-            :fill-opacity="selectedBoxId === item.box.id ? 0.26 : 0.09"
-            rx="3"
-          />
-          <template v-if="showLabels">
+          <g
+            v-for="item in renderedBoxes"
+            :key="`${item.box.id}-${item.dashed ? 'rm' : 'ok'}`"
+            class="box-group"
+            :class="{
+              active: selectedBoxId === item.box.id,
+              dimmed: selectedBoxId !== null && selectedBoxId !== item.box.id,
+            }"
+            :data-box-id="item.box.id"
+            :data-diff-status="item.box.diff_status ?? 'kept'"
+            @click.stop="handleBoxClick(item.box.id)"
+          >
             <rect
               :x="item.rect.x"
-              :y="Math.max(0, item.rect.y - 21)"
-              :width="Math.min(activeWidth - item.rect.x, Math.max(94, item.label.length * 6.9))"
-              height="20"
+              :y="item.rect.y"
+              :width="item.rect.width"
+              :height="item.rect.height"
+              :stroke="item.color"
+              :stroke-width="(selectedBoxId === item.box.id ? 3.2 : 2) * invZoom"
+              :stroke-dasharray="item.dashed ? `${7 * invZoom} ${4 * invZoom}` : undefined"
               :fill="item.color"
-              fill-opacity="0.94"
-              rx="4"
+              :fill-opacity="selectedBoxId === item.box.id ? 0.24 : 0.08"
+              :rx="2.5 * invZoom"
             />
-            <text
-              :x="item.rect.x + 6"
-              :y="Math.max(14, item.rect.y - 7)"
-              fill="#020617"
-              font-size="11"
-              font-family="'JetBrains Mono', monospace"
-              font-weight="700"
-            >
-              {{ item.label }}
-            </text>
-          </template>
-        </g>
-      </svg>
+            <template v-if="showLabels">
+              <rect
+                :x="item.rect.x"
+                :y="Math.max(0, item.rect.y - 19 * invZoom)"
+                :width="
+                  Math.min(
+                    activeWidth - item.rect.x,
+                    Math.max(88, item.label.length * 6.5) * invZoom,
+                  )
+                "
+                :height="18 * invZoom"
+                :fill="item.color"
+                fill-opacity="0.92"
+                :rx="3 * invZoom"
+              />
+              <text
+                :x="item.rect.x + 5 * invZoom"
+                :y="Math.max(13 * invZoom, item.rect.y - 6 * invZoom)"
+                fill="#09090b"
+                :font-size="10.5 * invZoom"
+                font-family="'JetBrains Mono', monospace"
+                font-weight="700"
+              >
+                {{ item.label }}
+              </text>
+            </template>
+          </g>
+        </svg>
+      </div>
     </div>
 
     <div v-if="!compact" class="canvas-legend">
-      <template v-if="highlightDiff">
-        <span class="legend-item"><i style="background: #22c55e" /> Added</span>
-        <span class="legend-item"><i style="background: #fbbf24" /> Modified</span>
-        <span class="legend-item"><i style="background: #38bdf8" /> Kept</span>
-        <span class="legend-item"><i style="background: #f87171" /> Removed (v0)</span>
-      </template>
-      <template v-else>
-        <span class="legend-item"><i style="background: #38bdf8" /> yolo_baseline</span>
-        <span class="legend-item"><i style="background: #c084fc" /> sahi</span>
-        <span class="legend-item"><i style="background: #22d3ee" /> dino</span>
-        <span class="legend-item"><i style="background: #34d399" /> cvat_import / human</span>
-      </template>
+      <div class="legend-group">
+        <template v-if="highlightDiff">
+          <span class="legend-item"><i style="background: #22c55e" /> Added</span>
+          <span class="legend-item"><i style="background: #fbbf24" /> Modified</span>
+          <span class="legend-item"><i style="background: #38bdf8" /> Kept</span>
+          <span class="legend-item"><i style="background: #f87171" /> Removed (v0)</span>
+        </template>
+        <template v-else>
+          <span class="legend-item"><i style="background: #38bdf8" /> yolo_baseline</span>
+          <span class="legend-item"><i style="background: #c084fc" /> sahi</span>
+          <span class="legend-item"><i style="background: #22d3ee" /> dino</span>
+          <span class="legend-item"><i style="background: #34d399" /> cvat_import / human</span>
+        </template>
+      </div>
+      <span class="legend-hint">Cuộn chuột để Zoom • Kéo ảnh khi phóng to • Nhấp đúp để Zoom/Fit</span>
     </div>
   </div>
 </template>
 
 <style scoped>
+.fs-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  background: rgba(9, 9, 11, 0.72);
+}
+
 .canvas-wrapper {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: #121215;
   overflow: hidden;
   box-shadow: var(--shadow-sm);
+}
+
+.canvas-wrapper.fullscreen {
+  position: fixed;
+  inset: 16px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  border-color: #3f3f46;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+}
+
+.canvas-wrapper.fullscreen .stage {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .canvas-chrome {
@@ -276,8 +527,19 @@ onUnmounted(() => {
 .chrome-left,
 .chrome-right {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.zoom-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px;
+  border-radius: 6px;
+  background: #121215;
+  border: 1px solid #27272a;
 }
 
 .chrome-dot {
@@ -302,7 +564,21 @@ onUnmounted(() => {
   font-weight: 500;
 }
 
-.hud-btn:hover {
+.hud-btn.icon-btn {
+  padding: 3px 8px;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.1;
+}
+
+.hud-btn.zoom-readout {
+  min-width: 48px;
+  text-align: center;
+  border-color: transparent;
+  background: transparent;
+}
+
+.hud-btn:hover:not(:disabled) {
   background: #3f3f46;
   border-color: #52525b;
   color: #ffffff;
@@ -314,7 +590,7 @@ onUnmounted(() => {
   color: #09090b;
 }
 
-.hud-btn.active:hover {
+.hud-btn.active:hover:not(:disabled) {
   background: #e4e4e7;
   color: #09090b;
 }
@@ -322,8 +598,23 @@ onUnmounted(() => {
 .stage {
   position: relative;
   width: 100%;
+  overflow: hidden;
   line-height: 0;
   background: #121215;
+}
+
+.stage.pannable {
+  cursor: grab;
+}
+
+.stage.panning {
+  cursor: grabbing;
+}
+
+.stage-transform {
+  position: relative;
+  width: 100%;
+  will-change: transform;
 }
 
 .stage-image {
@@ -364,9 +655,22 @@ onUnmounted(() => {
   padding: 7px 12px;
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
   font-size: 11.5px;
   color: #d4d4d8;
+}
+
+.legend-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.legend-hint {
+  font-size: 11px;
+  color: #71717a;
 }
 
 .legend-item {
