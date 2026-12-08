@@ -1,7 +1,7 @@
 """Application configuration loaded from backend/.env."""
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
@@ -41,13 +41,21 @@ class Settings(BaseSettings):
     yolo_conf: float = 0.25
     yolo_iou: float = 0.7
     yolo_imgsz: int = 640
-    dino_model_path: str = ""
-    tool_timeout_sec: float = 30.0
+    dino_model_path: str = str(REPO_ROOT / "weights" / "grounding-dino-tiny")
+    dino_device: str = "cpu"
+    sahi_device: str = "auto"
+    tool_timeout_sec: float = 45.0
 
     default_max_actions: int = 1
-    default_budget_ms: int = 5000
+    default_budget_ms: int = 30000
     default_audit_seed: int = 42
     default_audit_ratio: float = 0.05
+
+    @model_validator(mode="after")
+    def resolve_storage_dir(self) -> "Settings":
+        if not self.storage_dir.is_absolute():
+            self.storage_dir = (BACKEND_ROOT / self.storage_dir).resolve()
+        return self
 
     @property
     def cors_origin_list(self) -> list[str]:

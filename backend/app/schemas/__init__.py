@@ -20,11 +20,13 @@ from app.schemas.common import (
     JobRead,
     JobStatus,
     MemoryStatRead,
+    QualityStatus,
     ReviewCreate,
     ReviewRead,
     RiskBucket,
     SplitType,
     ToolStatus,
+    compute_quality_status,
 )
 
 __all__ = [
@@ -48,9 +50,11 @@ __all__ = [
     "JobRead",
     "JobStatus",
     "MemoryStatRead",
+    "QualityStatus",
     "ReviewCreate",
     "ReviewRead",
     "RiskBucket",
     "SplitType",
     "ToolStatus",
+    "compute_quality_status",
 ]

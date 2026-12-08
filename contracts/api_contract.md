@@ -33,8 +33,13 @@ VITE_USE_MOCK=false
    - Trong file COCO `.json` (`export/coco` & `import-review`): dùng chuẩn COCO/CVAT **`[x, y, width, height]`** — Backend tự convert 2 chiều.
 3. **State Machine 6 bước (`ImageState`):**
    `CREATED` → `VALIDATED` → `DETECTING` → `CRITIQUING` → `ROUTING` → `REPAIRING` → `PROVISIONAL` | `REVIEW_REQUIRED` → `VERIFIED` *(ngoại lệ cô lập theo ảnh: `FAILED` | `CANCELLED`)*.
-4. **4 cờ rủi ro Critic chuẩn (`RiskBucket`):**
-   `SMALL_DENSE` | `MISSING_SUSPECTED` | `AMBIGUOUS` | `LOW_RISK`.
+4. **4 cờ rủi ro Critic chuẩn (`RiskBucket`) & Phân loại Đạt / Không đạt (`QualityStatus`):**
+   - `RiskBucket` *(giữ chuẩn kỹ thuật theo `AC04` & `MemoryStat`)*: `SMALL_DENSE` | `MISSING_SUSPECTED` | `AMBIGUOUS` | `LOW_RISK`.
+   - `QualityStatus` *(phân tách trực quan cho FE/Reviewer)*:
+     - **`PASS`** *(Đạt — dùng được ngay)*: ảnh `PROVISIONAL` (`LOW_RISK` không rơi vào audit, hoặc đã được SAHI/DINO tự sửa thành công tạo `v1` hợp lệ) và ảnh `VERIFIED`.
+     - **`NEEDS_REVIEW`** *(Không đạt / Kém — cần người vào review lại)*: ảnh `REVIEW_REQUIRED` (gồm `AMBIGUOUS`, ảnh `SMALL_DENSE`/`MISSING_SUSPECTED` chưa tự sửa đạt, hoặc mẫu `LOW_RISK` được chọn kiểm tra chéo `audit_selected=true`).
+     - **`FAIL`** *(Lỗi)*: ảnh hỏng (`is_valid=false`) hoặc xử lý lỗi (`FAILED`).
+     - **`PENDING`**: ảnh đang chờ/đang chạy job hoặc bị hủy.
 5. **Trạng thái phiên bản nhãn (`AnnotationStatus`):**
    `PROVISIONAL` | `VERIFIED`.
    - Bản **`v0`** (`is_baseline: true`, `version_number: 0`) là bất biến (khóa bởi trigger PostgreSQL).
@@ -113,12 +118,13 @@ VITE_USE_MOCK=false
 {
   "dataset_id": "<DATASET_ID>",
   "max_actions": 1,
-  "budget_ms": 5000,
+  "budget_ms": 30000,
   "audit_seed": 42,
   "audit_ratio": 0.05,
   "model_version": "best-mvp.pt"
 }
 ```
+> **Routing mặc định theo 4 cờ Critic:** `LOW_RISK` → `STOP` (`PASS`, + mẫu audit `audit_seed`), `SMALL_DENSE` → **`SAHI`**, `MISSING_SUSPECTED` → **`DINO`** *(chạy CPU tránh OOM MX150 2GB)*, `AMBIGUOUS` → **`REVIEW`** (`NEEDS_REVIEW`).
 Response (`GET /jobs/{job_id}` khi xong):
 ```json
 {
@@ -145,8 +151,8 @@ Response (`GET /jobs/{job_id}` khi xong):
 
 | Method | Path | Status | Mô tả ngắn |
 |---|---|---|---|
-| `GET` | `/datasets/{dataset_id}/images` | `200` | Danh sách ảnh (`?status=&risk_bucket=&audit_selected=&valid_only=false&limit=100&offset=0`) |
-| `GET` | `/images/{image_id}` | `200` / `404` | Metadata 1 ảnh (`width`, `height`, `status`, `risk_bucket`, `risk_reasons`, `audit_selected`) |
+| `GET` | `/datasets/{dataset_id}/images` | `200` | Danh sách ảnh (`?quality_status=PASS\|NEEDS_REVIEW\|FAIL\|PENDING&status=&risk_bucket=&audit_selected=&valid_only=false&limit=100&offset=0`) |
+| `GET` | `/images/{image_id}` | `200` / `404` | Metadata 1 ảnh (`width`, `height`, `status`, **`quality_status`**, `risk_bucket`, `risk_reasons`, `audit_selected`) |
 | `GET` | `/images/{image_id}/file` | `200` / `404` | Trả binary ảnh gốc để gắn vào `<img>` / `<canvas>` |
 | `GET` | `/images/{image_id}/annotations` | `200` | Trả toàn bộ phiên bản (`v0`, `v1`, `VERIFIED`) kèm `boxes` (`xyxy`) để toggle Before/After |
 | `POST` | `/images/{image_id}/annotations` | `201` | Tạo phiên bản nhãn mới (phục vụ test/adapter; không ghi đè `v0`) |
@@ -191,9 +197,9 @@ Response (`GET /jobs/{job_id}` khi xong):
 
 | Method | Path | Status | Mô tả ngắn |
 |---|---|---|---|
-| `GET` | `/datasets/{dataset_id}/review-queue` | `200` | Hàng đợi duyệt ảnh hợp lệ (`?status=REVIEW_REQUIRED&risk_bucket=&audit_selected=&limit=100&offset=0`) |
+| `GET` | `/datasets/{dataset_id}/review-queue` | `200` | Hàng đợi kiểm duyệt ảnh kém (**mặc định trả `quality_status=NEEDS_REVIEW`**; hỗ trợ lọc `?quality_status=&status=&risk_bucket=&audit_selected=&limit=100&offset=0`) |
 | `POST` | `/images/{image_id}/reviews` | `201` | Lưu nháp (`complete=false`) hoặc xác nhận toàn ảnh (`complete=true`). **Idempotent theo `review_id`** |
-| `GET` | `/datasets/{dataset_id}/export/coco` | `200` | Xuất file COCO 1.0 JSON cho CVAT (`?scope=provisional\|verified\|all&download=true`) |
+| `GET` | `/datasets/{dataset_id}/export/coco` | `200` | Xuất file COCO 1.0 JSON cho CVAT (`?scope=provisional\|verified\|all&quality_status=PASS\|NEEDS_REVIEW&download=true`) |
 | `POST` | `/datasets/{dataset_id}/import-review` | `200` / `400` | Nhập ngược file COCO JSON đã sửa từ CVAT (`multipart/form-data`: `file`, `reviewer`, optional `import_batch_id`) |
 
 #### Ví dụ Request `POST /images/{image_id}/reviews`
@@ -241,7 +247,7 @@ window.open(downloadUrl, "_blank");
 |---|---|---|---|
 | `GET` | `/images/{image_id}/trace` | `200` | Lịch sử các bước `ActionEvent` của 1 ảnh (`step_index`, `state`, `risk_bucket`, `action`, `tool_status`, `utility_score`, `reason`, `latency_ms`, `payload`) |
 | `GET` | `/memory` | `200` | Bảng 16 dòng `MemoryStat` (`?risk_bucket=...`): `n`, `k`, `delta_f1`, `fp_rate`, `avg_cost_ms`, `prior_n`, `stat_source` (`cold_prior` \| `val_calibration` \| `observed`) |
-| `GET` | `/datasets/{dataset_id}/metrics` | `200` | Tổng hợp chỉ số vận hành (`status_counts`, `risk_bucket_counts`, `audit_selected_count`, `verified_reviews_count`, `avg_edit_rate`, `box_edits_summary`, `avg_latency_ms`, `ground_truth_status`, `benchmarks`) |
+| `GET` | `/datasets/{dataset_id}/metrics` | `200` | Tổng hợp chỉ số vận hành (**`quality_summary`** gồm `pass_count`/`needs_review_count`/`fail_count`/`pass_rate`, `status_counts`, `risk_bucket_counts`, `audit_selected_count`, `verified_reviews_count`, `avg_edit_rate`, `box_edits_summary`, `avg_latency_ms`, `ground_truth_status`, `benchmarks`) |
 | `GET` | `/benchmarks` | `200` | Danh sách benchmark (`?dataset_id=...`) |
 | `POST` | `/benchmarks` | `201` | Lưu kết quả benchmark trên tập GT độc lập (`precision`, `recall`, `f1`, `delta_f1`, `new_fp_rate`, `edit_rate`, `avg_latency_ms`, `unavailable_tools`) |
 

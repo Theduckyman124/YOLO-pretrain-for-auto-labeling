@@ -1,0 +1,24 @@
+# Build context is repository root (..) so Dockerfile can include backend/ and ai_engine/
+.git/
+.venv/
+venv/
+backend/.venv/
+backend/.env
+backend/storage/
+frontend/
+node_modules/
+docs/
+report/
+training/
+tests/
+__pycache__/
+*.py[cod]
+*.db
+*.sqlite*
+*.pt
+*.pth
+*.onnx
+*.ipynb
+weights/
+.ruff_cache/
+.pytest_cache/

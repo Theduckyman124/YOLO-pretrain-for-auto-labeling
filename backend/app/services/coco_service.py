@@ -12,7 +12,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.db.models import AnnotationVersion, Dataset, Image
-from app.schemas.common import BoxIn
+from app.repositories.dataset_repo import apply_quality_status_filter
+from app.schemas.common import BoxIn, compute_quality_status
 from app.services.review_service import process_review_submission
 
 
@@ -30,6 +31,7 @@ def build_coco_export(
     db: Session,
     dataset: Dataset,
     scope: str = "provisional",
+    quality_status: str | None = None,
 ) -> dict[str, Any]:
     """Export dataset annotations in CVAT-compatible COCO 1.0 JSON format."""
     class_map = _parse_class_map(dataset.class_map)
@@ -42,8 +44,9 @@ def build_coco_export(
         select(Image)
         .options(selectinload(Image.versions).selectinload(AnnotationVersion.boxes))
         .where(Image.dataset_id == dataset.id, Image.is_valid.is_(True))
-        .order_by(Image.external_image_id.asc())
     )
+    stmt = apply_quality_status_filter(stmt, quality_status)
+    stmt = stmt.order_by(Image.external_image_id.asc())
     images = db.scalars(stmt).all()
 
     coco_images: list[dict[str, Any]] = []
@@ -77,6 +80,7 @@ def build_coco_export(
                 "height": img.height or 0,
                 "m24_image_uuid": str(img.id),
                 "status": img.status,
+                "quality_status": compute_quality_status(img.status, img.is_valid).value,
                 "risk_bucket": img.risk_bucket,
             }
         )
@@ -113,6 +117,7 @@ def build_coco_export(
             "date_created": datetime.now(UTC).isoformat(),
             "dataset_id": str(dataset.id),
             "scope": scope,
+            "quality_status_filter": quality_status,
         },
         "licenses": [],
         "categories": categories,

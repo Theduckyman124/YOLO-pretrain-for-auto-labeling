@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.repositories.dataset_repo import DatasetRepository
+from app.schemas.common import QualityStatus
 from app.services.coco_service import build_coco_export, import_cvat_coco_review
 
 router = APIRouter(prefix="/datasets", tags=["coco-cvat"])
@@ -17,11 +18,18 @@ router = APIRouter(prefix="/datasets", tags=["coco-cvat"])
 
 @router.get(
     "/{dataset_id}/export/coco",
-    summary="Xuất file COCO JSON chuẩn CVAT (scope: provisional | verified | all)",
+    summary=(
+        "Xuất file COCO JSON chuẩn CVAT "
+        "(scope: provisional|verified|all, tùy chọn lọc quality_status: PASS|NEEDS_REVIEW)"
+    ),
 )
 def export_coco(
     dataset_id: uuid.UUID,
     scope: str = Query(default="provisional", pattern="^(provisional|verified|all)$"),
+    quality_status: QualityStatus | None = Query(
+        default=None,
+        description="Tùy chọn: chỉ xuất ảnh PASS hoặc NEEDS_REVIEW để đưa lên CVAT sửa",
+    ),
     download: bool = Query(
         default=False, description="True để tải file .json qua Content-Disposition"
     ),
@@ -30,11 +38,17 @@ def export_coco(
     dataset = DatasetRepository(db).get_dataset(dataset_id)
     if dataset is None:
         raise HTTPException(status_code=404, detail="Dataset not found")
-    coco_payload = build_coco_export(db=db, dataset=dataset, scope=scope)
+    coco_payload = build_coco_export(
+        db=db,
+        dataset=dataset,
+        scope=scope,
+        quality_status=quality_status.value if quality_status else None,
+    )
     headers: dict[str, str] = {}
     if download:
+        suffix = f"_{quality_status.value.lower()}" if quality_status else ""
         headers["Content-Disposition"] = (
-            f'attachment; filename="m24_{dataset.name}_{scope}_coco.json"'
+            f'attachment; filename="m24_{dataset.name}_{scope}{suffix}_coco.json"'
         )
     return JSONResponse(content=coco_payload, headers=headers)
 

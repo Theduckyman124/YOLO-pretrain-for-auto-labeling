@@ -147,6 +147,52 @@ def run_critic(
             rgb_img.close()
 
 
+def _resolve_device_str(configured: str) -> str:
+    if configured and configured != "auto":
+        return configured
+    try:
+        import torch
+
+        if torch.cuda.is_available():
+            return "cuda:0"
+    except Exception:
+        pass
+    return "cpu"
+
+
+def _match_class_id(
+    raw_cid: Any,
+    raw_name: Any,
+    class_map: dict[str, Any],
+) -> tuple[int, str] | None:
+    """Map repair tool box label cleanly into dataset class_map."""
+    clean_map = _sanitize_class_map(class_map)
+    try:
+        cid_int = int(raw_cid)
+    except (TypeError, ValueError):
+        cid_int = -1
+
+    if cid_int >= 0 and str(cid_int) in clean_map:
+        return cid_int, clean_map[str(cid_int)]
+
+    label_norm = str(raw_name or "").strip().lower().rstrip(".")
+    if not label_norm:
+        return None
+
+    # Exact case-insensitive name match
+    for k, v in clean_map.items():
+        if v.strip().lower() == label_norm:
+            return int(k), v
+
+    # Fallback substring match (Grounding DINO occasionally concatenates nearby prompt tokens)
+    for k, v in clean_map.items():
+        v_norm = v.strip().lower()
+        if v_norm in label_norm or label_norm in v_norm:
+            return int(k), v
+
+    return None
+
+
 def run_repair_tool(
     tool: str,
     image_path: str | Path,
@@ -158,14 +204,8 @@ def run_repair_tool(
     """Execute SAHI or Grounding DINO repair adapter with timeout & OOM isolation."""
     started = time.perf_counter()
     effective_timeout = timeout_sec if timeout_sec is not None else settings.tool_timeout_sec
-    device_str = "cpu"
-    try:
-        import torch
-
-        if settings.yolo_device != "cpu" and torch.cuda.is_available():
-            device_str = "cuda:0"
-    except Exception:
-        device_str = "cpu"
+    sahi_device = _resolve_device_str(settings.sahi_device)
+    dino_device = _resolve_device_str(settings.dino_device)
 
     def _invoke() -> dict[str, Any]:
         if tool == "SAHI":
@@ -173,21 +213,20 @@ def run_repair_tool(
             adapter = SAHIAdapter(
                 weights=weights_path,
                 confidence=settings.yolo_conf,
-                device=device_str,
+                device=sahi_device,
             )
             return adapter.predict(image_path)
         if tool == "DINO":
+            clean_map = _sanitize_class_map(class_map)
             prompts = [
-                str(v)
-                for _, v in sorted(
-                    class_map.items(), key=lambda kv: int(kv[0]) if str(kv[0]).isdigit() else 999
-                )
+                clean_map[k]
+                for k in sorted(clean_map.keys(), key=int)
             ]
             dino_path = settings.dino_model_path or "__missing_dino_model_path__"
             adapter = GroundingDINOAdapter(
                 model_path=dino_path,
                 class_prompts=prompts,
-                device=device_str,
+                device=dino_device,
             )
             return adapter.predict(image_path)
         return {
@@ -226,23 +265,25 @@ def run_repair_tool(
         _release_cuda_cache()
         result["status"] = "oom"
 
-    # Normalize box provenance & drop invalid class_id < 0 (e.g. unmatched DINO prompt)
+    # Normalize box provenance & map labels cleanly to dataset class_map
     if result.get("status") == "ok":
         valid_boxes: list[dict[str, Any]] = []
         default_prov = "sahi" if tool == "SAHI" else "dino"
         for b in result.get("boxes", []):
-            cid = int(b.get("class_id", -1))
+            mapped = _match_class_id(b.get("class_id"), b.get("class_name"), class_map)
             xyxy = b.get("xyxy")
-            if cid < 0 or not xyxy or len(xyxy) != 4:
+            if mapped is None or not xyxy or len(xyxy) != 4:
                 continue
+            cid, cname = mapped
             x1, y1, x2, y2 = [float(v) for v in xyxy]
-            if x1 < 0 or y1 < 0 or x2 <= x1 or y2 <= y1:
+            x1, y1 = max(0.0, x1), max(0.0, y1)
+            if x2 <= x1 or y2 <= y1:
                 continue
             valid_boxes.append(
                 {
                     "xyxy": [x1, y1, x2, y2],
                     "class_id": cid,
-                    "class_name": str(class_map.get(str(cid), b.get("class_name", str(cid)))),
+                    "class_name": cname,
                     "confidence": b.get("confidence"),
                     "provenance": normalize_provenance(b.get("provenance"), default_prov),
                 }

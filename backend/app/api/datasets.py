@@ -15,6 +15,7 @@ from app.schemas.common import (
     DatasetRead,
     ImageRead,
     ImageState,
+    QualityStatus,
     RiskBucket,
 )
 from app.services.dataset_service import ingest_uploaded_files
@@ -91,10 +92,17 @@ def get_dataset(dataset_id: uuid.UUID, db: Session = Depends(get_db)) -> Dataset
 @router.get(
     "/{dataset_id}/images",
     response_model=list[ImageRead],
-    summary="Danh sách ảnh trong Dataset (hỗ trợ lọc status, risk_bucket, audit_selected)",
+    summary=(
+        "Danh sách ảnh trong Dataset (hỗ trợ lọc quality_status: "
+        "PASS/NEEDS_REVIEW/FAIL, status, risk_bucket, audit_selected)"
+    ),
 )
 def list_dataset_images(
     dataset_id: uuid.UUID,
+    quality_status: QualityStatus | None = Query(
+        default=None,
+        description="Lọc ảnh Đạt (PASS), Cần review (NEEDS_REVIEW), Lỗi (FAIL), Chờ (PENDING)",
+    ),
     status_filter: ImageState | None = Query(default=None, alias="status"),
     risk_bucket: RiskBucket | None = Query(default=None),
     audit_selected: bool | None = Query(default=None),
@@ -109,6 +117,7 @@ def list_dataset_images(
     images = repo.list_images(
         dataset_id=dataset_id,
         status=status_filter.value if status_filter else None,
+        quality_status=quality_status.value if quality_status else None,
         risk_bucket=risk_bucket.value if risk_bucket else None,
         audit_selected=audit_selected,
         valid_only=valid_only,
