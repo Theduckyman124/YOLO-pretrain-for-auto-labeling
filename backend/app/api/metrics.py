@@ -12,7 +12,7 @@ from app.db.models import ActionEvent, Benchmark, Image, ReviewEvent
 from app.db.session import get_db
 from app.repositories.dataset_repo import DatasetRepository
 from app.repositories.memory_repo import MemoryRepository
-from app.schemas.common import BenchmarkCreate, BenchmarkRead
+from app.schemas.common import BenchmarkCreate, BenchmarkRead, QualityStatus, compute_quality_status
 
 router = APIRouter(tags=["metrics"])
 
@@ -30,12 +30,31 @@ def get_dataset_metrics(
     if dataset is None:
         raise HTTPException(status_code=404, detail="Dataset not found")
 
-    status_counts = dict(
-        db.execute(
-            select(Image.status, func.count(Image.id))
-            .where(Image.dataset_id == dataset_id)
-            .group_by(Image.status)
-        ).all()
+    status_rows = db.execute(
+        select(Image.status, Image.is_valid, func.count(Image.id))
+        .where(Image.dataset_id == dataset_id)
+        .group_by(Image.status, Image.is_valid)
+    ).all()
+    status_counts: dict[str, int] = {}
+    quality_counts = {
+        QualityStatus.PASS.value: 0,
+        QualityStatus.NEEDS_REVIEW.value: 0,
+        QualityStatus.FAIL.value: 0,
+        QualityStatus.PENDING.value: 0,
+    }
+    for st, valid_flag, cnt in status_rows:
+        status_counts[st] = status_counts.get(st, 0) + int(cnt)
+        q_bucket = compute_quality_status(st, bool(valid_flag)).value
+        quality_counts[q_bucket] += int(cnt)
+
+    evaluated_count = (
+        quality_counts[QualityStatus.PASS.value]
+        + quality_counts[QualityStatus.NEEDS_REVIEW.value]
+    )
+    pass_rate = (
+        round(quality_counts[QualityStatus.PASS.value] / evaluated_count, 4)
+        if evaluated_count > 0
+        else None
     )
     risk_counts = dict(
         db.execute(
@@ -81,6 +100,14 @@ def get_dataset_metrics(
         "corrupt_files": dataset.corrupt_files,
         "duplicate_files": dataset.duplicate_files,
         "audit_selected_count": audit_count,
+        "quality_summary": {
+            "pass_count": quality_counts[QualityStatus.PASS.value],
+            "needs_review_count": quality_counts[QualityStatus.NEEDS_REVIEW.value],
+            "fail_count": quality_counts[QualityStatus.FAIL.value],
+            "pending_count": quality_counts[QualityStatus.PENDING.value],
+            "evaluated_count": evaluated_count,
+            "pass_rate": pass_rate,
+        },
         "status_counts": status_counts,
         "risk_bucket_counts": risk_counts,
         "verified_reviews_count": review_agg[0],

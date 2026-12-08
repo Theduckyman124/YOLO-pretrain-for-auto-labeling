@@ -35,9 +35,16 @@ def should_audit_low_risk(
 
 
 def compute_action_utility(stat: MemoryStat) -> float:
-    """Expected utility balancing delta_f1 gain against FP rate and latency cost."""
+    """Expected utility balancing delta_f1 gain against FP rate and latency cost.
+
+    Calibrated so on cold-start priors:
+      - SMALL_DENSE       -> prefers SAHI
+      - MISSING_SUSPECTED -> prefers DINO
+      - AMBIGUOUS         -> prefers REVIEW
+      - LOW_RISK          -> STOP
+    """
     cost_sec = max(0.0, float(stat.avg_cost_ms)) / 1000.0
-    return round(float(stat.delta_f1) - 0.5 * float(stat.fp_rate) - 0.02 * cost_sec, 6)
+    return round(float(stat.delta_f1) - 0.4 * float(stat.fp_rate) - 0.005 * cost_sec, 6)
 
 
 def choose_next_action(

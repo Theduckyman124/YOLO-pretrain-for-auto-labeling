@@ -8,7 +8,14 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.repositories.dataset_repo import DatasetRepository
-from app.schemas.common import ImageRead, ImageState, ReviewCreate, ReviewRead, RiskBucket
+from app.schemas.common import (
+    ImageRead,
+    ImageState,
+    QualityStatus,
+    ReviewCreate,
+    ReviewRead,
+    RiskBucket,
+)
 from app.services.review_service import process_review_submission
 
 router = APIRouter(tags=["reviews"])
@@ -17,10 +24,17 @@ router = APIRouter(tags=["reviews"])
 @router.get(
     "/datasets/{dataset_id}/review-queue",
     response_model=list[ImageRead],
-    summary="Hàng đợi kiểm duyệt ảnh (lọc theo status, 4 cờ rủi ro, audit_selected)",
+    summary=(
+        "Hàng đợi kiểm duyệt ảnh kém (mặc định lọc quality_status=NEEDS_REVIEW; "
+        "hỗ trợ lọc PASS/NEEDS_REVIEW, status, 4 cờ rủi ro, audit_selected)"
+    ),
 )
 def get_review_queue(
     dataset_id: uuid.UUID,
+    quality_status: QualityStatus | None = Query(
+        default=None,
+        description="Mặc định trả NEEDS_REVIEW nếu không truyền status lẫn quality_status.",
+    ),
     status_filter: ImageState | None = Query(default=None, alias="status"),
     risk_bucket: RiskBucket | None = Query(default=None),
     audit_selected: bool | None = Query(default=None),
@@ -31,9 +45,15 @@ def get_review_queue(
     ds_repo = DatasetRepository(db)
     if ds_repo.get_dataset(dataset_id) is None:
         raise HTTPException(status_code=404, detail="Dataset not found")
+    effective_quality = (
+        quality_status.value
+        if quality_status is not None
+        else (QualityStatus.NEEDS_REVIEW.value if status_filter is None else None)
+    )
     images = ds_repo.list_images(
         dataset_id=dataset_id,
         status=status_filter.value if status_filter else None,
+        quality_status=effective_quality,
         risk_bucket=risk_bucket.value if risk_bucket else None,
         audit_selected=audit_selected,
         valid_only=True,

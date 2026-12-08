@@ -1,0 +1,41 @@
+"""Health check & default BDD100K class_map router (A3-01)."""
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, status
+from fastapi.responses import JSONResponse
+
+from app.db.session import check_db_connection
+from app.schemas.common import HealthResponse
+from app.services.dataset_service import DEFAULT_BDD100K_CLASS_MAP
+
+router = APIRouter(tags=["health"])
+
+
+@router.get(
+    "/health",
+    response_model=HealthResponse,
+    summary="Kiểm tra kết nối Backend & PostgreSQL",
+)
+def health_check() -> HealthResponse | JSONResponse:
+    ok, detail = check_db_connection()
+    payload = HealthResponse(
+        status="ok" if ok else "degraded",
+        database="connected" if ok else "disconnected",
+        database_detail=detail,
+        timestamp=datetime.now(UTC),
+    )
+    if not ok:
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content=payload.model_dump(mode="json"),
+        )
+    return payload
+
+
+@router.get(
+    "/class-map/default",
+    response_model=dict[str, str],
+    summary="Lấy bảng ánh xạ 10 lớp chuẩn BDD100K mặc định",
+)
+def get_default_class_map() -> dict[str, str]:
+    return DEFAULT_BDD100K_CLASS_MAP

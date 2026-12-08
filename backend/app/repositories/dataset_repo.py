@@ -4,10 +4,47 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.db.models import Dataset, Image
+from app.schemas.common import QualityStatus
+
+PENDING_IMAGE_STATES = (
+    "CREATED",
+    "VALIDATED",
+    "DETECTING",
+    "CRITIQUING",
+    "ROUTING",
+    "REPAIRING",
+    "CANCELLED",
+)
+
+
+def apply_quality_status_filter(stmt, quality_status: str | None):
+    """Apply PASS / NEEDS_REVIEW / FAIL / PENDING filter directly in SQL."""
+    if quality_status is None:
+        return stmt
+    if quality_status == QualityStatus.PASS.value:
+        return stmt.where(
+            Image.is_valid.is_(True),
+            Image.status.in_(["PROVISIONAL", "VERIFIED"]),
+        )
+    if quality_status == QualityStatus.NEEDS_REVIEW.value:
+        return stmt.where(
+            Image.is_valid.is_(True),
+            Image.status == "REVIEW_REQUIRED",
+        )
+    if quality_status == QualityStatus.FAIL.value:
+        return stmt.where(
+            or_(Image.is_valid.is_(False), Image.status == "FAILED")
+        )
+    if quality_status == QualityStatus.PENDING.value:
+        return stmt.where(
+            Image.is_valid.is_(True),
+            Image.status.in_(PENDING_IMAGE_STATES),
+        )
+    return stmt
 
 
 class DatasetRepository:
@@ -39,6 +76,7 @@ class DatasetRepository:
         self,
         dataset_id: uuid.UUID,
         status: str | None = None,
+        quality_status: str | None = None,
         risk_bucket: str | None = None,
         audit_selected: bool | None = None,
         valid_only: bool = False,
@@ -48,6 +86,7 @@ class DatasetRepository:
         stmt = select(Image).where(Image.dataset_id == dataset_id)
         if status is not None:
             stmt = stmt.where(Image.status == status)
+        stmt = apply_quality_status_filter(stmt, quality_status)
         if risk_bucket is not None:
             stmt = stmt.where(Image.risk_bucket == risk_bucket)
         if audit_selected is not None:

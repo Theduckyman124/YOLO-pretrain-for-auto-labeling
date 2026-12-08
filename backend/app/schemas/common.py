@@ -47,6 +47,24 @@ class RiskBucket(StrEnum):
     LOW_RISK = "LOW_RISK"
 
 
+class QualityStatus(StrEnum):
+    PASS = "PASS"
+    NEEDS_REVIEW = "NEEDS_REVIEW"
+    FAIL = "FAIL"
+    PENDING = "PENDING"
+
+
+def compute_quality_status(image_status: str, is_valid: bool = True) -> QualityStatus:
+    """Map technical pipeline state into clear PASS / NEEDS_REVIEW / FAIL / PENDING."""
+    if not is_valid or image_status == ImageState.FAILED.value:
+        return QualityStatus.FAIL
+    if image_status in (ImageState.PROVISIONAL.value, ImageState.VERIFIED.value):
+        return QualityStatus.PASS
+    if image_status == ImageState.REVIEW_REQUIRED.value:
+        return QualityStatus.NEEDS_REVIEW
+    return QualityStatus.PENDING
+
+
 class AnnotationStatus(StrEnum):
     PROVISIONAL = "PROVISIONAL"
     VERIFIED = "VERIFIED"
@@ -183,11 +201,17 @@ class ImageRead(BaseModel):
     is_valid: bool
     invalid_reason: str | None
     status: ImageState
+    quality_status: QualityStatus = QualityStatus.PENDING
     risk_bucket: RiskBucket | None
     risk_reasons: list[Any]
     audit_selected: bool
     created_at: datetime
     updated_at: datetime
+
+    @model_validator(mode="after")
+    def populate_quality_status(self) -> ImageRead:
+        self.quality_status = compute_quality_status(self.status.value, self.is_valid)
+        return self
 
 
 # ---------------------------------------------------------------------------
@@ -199,7 +223,7 @@ class JobCreate(BaseModel):
             "example": {
                 "dataset_id": "00000000-0000-0000-0000-000000000000",
                 "max_actions": 1,
-                "budget_ms": 5000,
+                "budget_ms": 30000,
                 "audit_seed": 42,
                 "audit_ratio": 0.05,
                 "model_version": "best-mvp.pt",
@@ -209,7 +233,7 @@ class JobCreate(BaseModel):
 
     dataset_id: uuid.UUID
     max_actions: int = Field(default=1, ge=0, le=10)
-    budget_ms: int = Field(default=5000, ge=0)
+    budget_ms: int = Field(default=30000, ge=0)
     audit_seed: int = Field(default=42)
     audit_ratio: float = Field(default=0.05, ge=0.0, le=1.0)
     model_version: str | None = Field(default="best-mvp.pt")

@@ -29,6 +29,7 @@ backend/storage/
 *.pth
 *.onnx
 *.ckpt
+weights/
 data/raw/
 runs/
 
