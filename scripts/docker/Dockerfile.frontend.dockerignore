@@ -1,0 +1,20 @@
+# Minimal build context for Frontend container (keeps context < 1 MB)
+.git/
+.venv/
+venv/
+backend/
+ai_engine/
+training/
+tests/
+docs/
+report/
+weights/
+source-tool/
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+*.pt
+*.pth
+*.onnx
+*.db
+*.ipynb

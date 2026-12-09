@@ -11,6 +11,7 @@ docs/
 report/
 training/
 tests/
+source-tool/
 __pycache__/
 *.py[cod]
 *.db
