@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://m24.local/contracts/json_schemas/al_benchmark_report.json",
+  "title": "ActiveLearningBenchmarkReport",
+  "type": "object",
+  "required": [
+    "report_id",
+    "split",
+    "budget_b",
+    "pool_size",
+    "status",
+    "methods",
+    "created_at"
+  ],
+  "properties": {
+    "report_id": { "type": "string" },
+    "dataset_id": { "type": ["string", "null"], "format": "uuid" },
+    "split": { "type": "string", "enum": ["test", "calibration", "val"] },
+    "budget_b": { "type": "integer", "minimum": 0 },
+    "pool_size": { "type": "integer", "minimum": 0 },
+    "total_error_images": { "type": ["integer", "null"], "minimum": 0 },
+    "is_fixture": { "type": "boolean", "default": false },
+    "status": { "type": "string", "enum": ["COMPLETED", "NOT_TESTED_MISSING_GT", "FIXTURE_ONLY"] },
+    "seeds": { "type": "array", "items": { "type": "integer" } },
+    "methods": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["method", "yield_at_b", "recall_at_b"],
+        "properties": {
+          "method": { "type": "string" },
+          "critic_version": { "type": ["string", "null"] },
+          "yield_at_b": { "type": ["number", "string", "null"] },
+          "yield_at_b_std": { "type": ["number", "null"] },
+          "recall_at_b": { "type": ["number", "string", "null"] },
+          "recall_at_b_std": { "type": ["number", "null"] },
+          "selected_count": { "type": "integer", "minimum": 0 },
+          "errors_found": { "type": ["integer", "null"], "minimum": 0 }
+        }
+      }
+    },
+    "notes": { "type": ["string", "null"] },
+    "created_at": { "type": "string", "format": "date-time" }
+  }
+}

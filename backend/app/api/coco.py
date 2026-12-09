@@ -55,7 +55,10 @@ def export_coco(
 
 @router.post(
     "/{dataset_id}/import-review",
-    summary="Nhập ngược file COCO JSON đã sửa từ CVAT → tạo VERIFIED & cập nhật MemoryStat",
+    summary=(
+        "Nhập ngược file COCO JSON từ CVAT — chỉ khi confirm_full_image=true "
+        "mới tạo VERIFIED, critic_feedbacks & cập nhật MemoryStat (N05)"
+    ),
 )
 async def import_cvat_review(
     dataset_id: uuid.UUID,
@@ -63,6 +66,20 @@ async def import_cvat_review(
     reviewer: str = Form(default="cvat_reviewer"),
     import_batch_id: str | None = Form(
         default=None, description="Tùy chọn: khóa batch để kiểm soát idempotency"
+    ),
+    confirm_full_image: bool = Form(
+        default=False,
+        description=(
+            "Bắt buộc true để xác nhận đã review toàn ảnh và tạo VERIFIED/critic_feedbacks; "
+            "mặc định false chỉ lưu PROVISIONAL draft."
+        ),
+    ),
+    strict_validation: bool = Form(
+        default=True,
+        description="True để trả 422 ngay khi thiếu mapping ảnh/class hoặc bbox vượt biên.",
+    ),
+    round_id: uuid.UUID | None = Form(
+        default=None, description="Tùy chọn: liên kết với Active Learning round_id"
     ),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
@@ -76,4 +93,7 @@ async def import_cvat_review(
         raw_bytes=raw_bytes,
         reviewer=reviewer,
         import_batch_id=import_batch_id,
+        confirm_full_image=confirm_full_image,
+        strict_validation=strict_validation,
+        round_id=round_id,
     )

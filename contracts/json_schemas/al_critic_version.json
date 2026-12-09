@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://m24.local/contracts/json_schemas/al_critic_version.json",
+  "title": "CriticVersion",
+  "type": "object",
+  "required": [
+    "version_id",
+    "model_type",
+    "feature_version",
+    "config_hash",
+    "gate_passed",
+    "is_active",
+    "created_at"
+  ],
+  "properties": {
+    "version_id": { "type": "string", "minLength": 1 },
+    "model_type": { "type": "string", "enum": ["heuristic", "logistic_regression"] },
+    "artifact_path": { "type": ["string", "null"] },
+    "artifact_hash": { "type": ["string", "null"] },
+    "feature_version": { "type": "string" },
+    "config_hash": { "type": "string" },
+    "train_manifest": { "type": "object" },
+    "cal_manifest": { "type": "object" },
+    "cal_metrics": { "type": "object" },
+    "gate_passed": { "type": "boolean" },
+    "gate_reason": { "type": ["string", "null"] },
+    "parent_version_id": { "type": ["string", "null"] },
+    "is_active": { "type": "boolean" },
+    "created_at": { "type": "string", "format": "date-time" }
+  }
+}

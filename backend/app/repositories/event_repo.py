@@ -33,6 +33,11 @@ class EventRepository:
         stmt = select(ReviewEvent).where(ReviewEvent.review_id == review_id)
         return self.db.scalars(stmt).first()
 
+    def get_review_by_idempotency_key(self, idempotency_key: str) -> ReviewEvent | None:
+        """Lookup by explicit v2 idempotency_key (T09 / N03)."""
+        stmt = select(ReviewEvent).where(ReviewEvent.idempotency_key == idempotency_key)
+        return self.db.scalars(stmt).first()
+
     def create_review(self, review: ReviewEvent) -> ReviewEvent:
         self.db.add(review)
         self.db.commit()

@@ -1,0 +1,162 @@
+{
+  "_notice": "SYNTHETIC FIXTURES FOR FE/AI PARALLEL DEVELOPMENT (T01/T07/T08). NEVER USE AS REAL ACCEPTANCE EVIDENCE.",
+  "is_fixture": true,
+  "round": {
+    "id": "11111111-1111-4111-8111-111111111111",
+    "dataset_id": "22222222-2222-4222-8222-222222222222",
+    "round_index": 1,
+    "budget_b": 10,
+    "seed": 42,
+    "critic_version": "heuristic_v0",
+    "config_hash": "4d869c7455e067f712d7ae2245d0830f372125e5c595e37395c82f941bdaef7a",
+    "status": "READY",
+    "pool_size": 50,
+    "selected_count": 10,
+    "top_risk_count": 8,
+    "audit_count": 2,
+    "verified_count": 3,
+    "error_count": 2,
+    "yield_rate": 0.6667,
+    "pool_manifest": {
+      "manifest_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "excluded_splits": ["test"],
+      "count": 50
+    },
+    "metrics_summary": {
+      "score_type": "ranking_score"
+    },
+    "error_message": null,
+    "started_at": "2026-12-09T09:00:00+00:00",
+    "finished_at": "2026-12-09T09:00:02+00:00",
+    "created_at": "2026-12-09T09:00:00+00:00",
+    "updated_at": "2026-12-09T09:05:00+00:00"
+  },
+  "queue": [
+    {
+      "selection_id": "33333333-3333-4333-8333-333333333301",
+      "round_id": "11111111-1111-4111-8111-111111111111",
+      "image_id": "44444444-4444-4444-8444-444444444401",
+      "external_image_id": 1,
+      "filename": "scene_01_frame_001.jpg",
+      "width": 1280,
+      "height": 720,
+      "split": "train",
+      "v0_id": "55555555-5555-4555-8555-555555555501",
+      "latest_version_id": "55555555-5555-4555-8555-555555555501",
+      "verified_version_id": null,
+      "rank": 1,
+      "selection_source": "top_risk",
+      "score": 45.0,
+      "score_type": "ranking_score",
+      "risk_flags": { "E": 0, "L": 1, "M": 1, "D": 0, "Q": 0 },
+      "reasons": ["confidence thấp (< 0.45)", "box nhỏ (< 1% diện tích ảnh)"],
+      "missing_signals": [],
+      "review_status": "PENDING",
+      "image_status": "REVIEW_REQUIRED",
+      "quality_status": "NEEDS_REVIEW",
+      "critic_version": "heuristic_v0",
+      "error_label_y": null
+    },
+    {
+      "selection_id": "33333333-3333-4333-8333-333333333302",
+      "round_id": "11111111-1111-4111-8111-111111111111",
+      "image_id": "44444444-4444-4444-8444-444444444402",
+      "external_image_id": 2,
+      "filename": "scene_02_frame_010.jpg",
+      "width": 1280,
+      "height": 720,
+      "split": "train",
+      "v0_id": "55555555-5555-4555-8555-555555555502",
+      "latest_version_id": "55555555-5555-4555-8555-555555555502",
+      "verified_version_id": null,
+      "rank": 9,
+      "selection_source": "audit",
+      "score": 0.0,
+      "score_type": "ranking_score",
+      "risk_flags": { "E": 0, "L": 0, "M": 0, "D": 0, "Q": 0 },
+      "reasons": ["audit ngẫu nhiên theo seed=42"],
+      "missing_signals": [],
+      "review_status": "PENDING",
+      "image_status": "PROVISIONAL",
+      "quality_status": "PASS",
+      "critic_version": "heuristic_v0",
+      "error_label_y": null
+    }
+  ],
+  "review_request": {
+    "review_id": "66666666-6666-4666-8666-666666666601",
+    "idempotency_key": "rev-scene01-001-v1",
+    "reviewed_version_id": "55555555-5555-4555-8555-555555555501",
+    "round_id": "11111111-1111-4111-8111-111111111111",
+    "source": "web_ui",
+    "reviewer": "annotator_01",
+    "complete": true,
+    "notes": "Full-image check completed",
+    "boxes": [
+      {
+        "class_id": 2,
+        "class_name": "car",
+        "x1": 120.0,
+        "y1": 240.0,
+        "x2": 360.0,
+        "y2": 410.0,
+        "confidence": null,
+        "provenance": "human",
+        "attributes": {}
+      }
+    ]
+  },
+  "critic_versions": [
+    {
+      "version_id": "heuristic_v0",
+      "model_type": "heuristic",
+      "artifact_path": null,
+      "artifact_hash": null,
+      "feature_version": "al_feat_v1",
+      "config_hash": "4d869c7455e067f712d7ae2245d0830f372125e5c595e37395c82f941bdaef7a",
+      "train_manifest": {},
+      "cal_manifest": {},
+      "cal_metrics": {},
+      "gate_passed": true,
+      "gate_reason": "Initial seeded heuristic Critic",
+      "parent_version_id": null,
+      "is_active": true,
+      "created_at": "2026-12-09T08:00:00+00:00"
+    }
+  ],
+  "benchmark_report": {
+    "report_id": "fixture_demo_001",
+    "dataset_id": "22222222-2222-4222-8222-222222222222",
+    "split": "test",
+    "budget_b": 10,
+    "pool_size": 50,
+    "total_error_images": null,
+    "is_fixture": true,
+    "status": "NOT_TESTED_MISSING_GT",
+    "seeds": [7, 13, 21, 42, 99],
+    "methods": [
+      {
+        "method": "random_5seed",
+        "critic_version": null,
+        "yield_at_b": "N/A",
+        "yield_at_b_std": null,
+        "recall_at_b": "N/A",
+        "recall_at_b_std": null,
+        "selected_count": 10,
+        "errors_found": null
+      },
+      {
+        "method": "heuristic_audit",
+        "critic_version": "heuristic_v0",
+        "yield_at_b": "N/A",
+        "yield_at_b_std": null,
+        "recall_at_b": "N/A",
+        "recall_at_b_std": null,
+        "selected_count": 10,
+        "errors_found": null
+      }
+    ],
+    "notes": "Synthetic placeholder fixture — replace with real frozen test GT evaluation in T14.",
+    "created_at": "2026-12-09T09:10:00+00:00"
+  }
+}
