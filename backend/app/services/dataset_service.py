@@ -14,8 +14,8 @@ from PIL import UnidentifiedImageError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.config import settings
 from app.db.models import Dataset, Image
+from app.services.storage_service import get_dataset_storage_prefix, save_image_bytes
 
 ALLOWED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 
@@ -97,10 +97,8 @@ async def ingest_uploaded_files(
             detail="At least one image or ZIP file is required.",
         )
 
-    dataset_dir = (settings.storage_dir / "datasets" / str(dataset.id)).resolve()
-    dataset_dir.mkdir(parents=True, exist_ok=True)
     if not dataset.storage_path:
-        dataset.storage_path = str(dataset_dir)
+        dataset.storage_path = get_dataset_storage_prefix(dataset.id)
 
     candidates: list[tuple[str, bytes]] = []
     for upload in files:
@@ -200,13 +198,25 @@ async def ingest_uploaded_files(
             continue
 
         stored_name = f"{next_ext_id:06d}_{Path(filename).name}"
-        dest_path = (dataset_dir / stored_name).resolve()
-        if dataset_dir not in dest_path.parents:
+        try:
+            stored_uri, storage_prefix = save_image_bytes(
+                dataset_id=dataset.id,
+                stored_name=stored_name,
+                data=data,
+            )
+        except ValueError as exc:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Invalid destination path for filename: {filename}",
-            )
-        dest_path.write_bytes(data)
+                detail=str(exc),
+            ) from exc
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=f"Object storage upload failed: {exc}",
+            ) from exc
+
+        if not dataset.storage_path:
+            dataset.storage_path = storage_prefix
 
         seen_hashes.add(sha256)
         added_valid += 1
@@ -214,7 +224,7 @@ async def ingest_uploaded_files(
             dataset_id=dataset.id,
             external_image_id=next_ext_id,
             filename=filename,
-            file_path=str(dest_path),
+            file_path=stored_uri,
             sha256=sha256,
             width=width,
             height=height,

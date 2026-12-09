@@ -10,8 +10,8 @@ from __future__ import annotations
 import logging
 import time
 import uuid
+from contextlib import ExitStack
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 from sqlalchemy import func, select
@@ -36,6 +36,7 @@ from app.services.engine_adapters import (
     run_yolo_detection,
 )
 from app.services.orchestrator import choose_next_action, should_audit_low_risk
+from app.services.storage_service import materialize_local_image
 
 logger = logging.getLogger(__name__)
 
@@ -123,10 +124,13 @@ def process_single_job_item(
     item.error_message = None
     step_idx = _next_step_index(db, image.id)
 
+    stack = ExitStack()
     try:
-        img_path = Path(image.file_path)
-        if not image.is_valid or not image.file_path or not img_path.is_file():
+        if not image.is_valid or not image.file_path:
             raise FileNotFoundError(f"Image file missing or invalid: {image.file_path}")
+        img_path = stack.enter_context(
+            materialize_local_image(image.file_path, image.filename)
+        )
 
         # ------------------------------------------------------------------
         # STEP 2: DETECTING — YOLO baseline v0 (IMMUTABLE)
@@ -496,3 +500,5 @@ def process_single_job_item(
         )
         db.commit()
         return False
+    finally:
+        stack.close()

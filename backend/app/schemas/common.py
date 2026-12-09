@@ -106,6 +106,8 @@ class HealthResponse(BaseModel):
     status: str
     database: str
     database_detail: str | None = None
+    storage: str | None = None
+    storage_detail: str | None = None
     timestamp: datetime
 
 

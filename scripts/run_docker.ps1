@@ -63,6 +63,8 @@ Write-Host "=== M24 FULL-STACK READY ===" -ForegroundColor Green
 Write-Host "  Frontend Web App (Vue 3) : http://localhost:5173"
 Write-Host "  Backend Swagger UI       : http://localhost:8000/docs"
 Write-Host "  Backend Health Check     : http://localhost:8000/health"
+Write-Host "  MinIO Console (Images)   : http://localhost:9001 (minioadmin / minioadmin123)"
+Write-Host "  MinIO S3 API             : http://localhost:9000 (bucket: m24-images)"
 Write-Host "  PostgreSQL (Docker host) : localhost:$($env:POSTGRES_PORT) (m24_db / m24_user / m24_pass)"
 Write-Host ""
 docker compose ps
