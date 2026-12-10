@@ -77,8 +77,9 @@ services:
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin123}
       MINIO_BUCKET: ${MINIO_BUCKET:-m24-images}
       MINIO_SECURE: ${MINIO_SECURE:-false}
-      YOLO_WEIGHTS_PATH: ${YOLO_WEIGHTS_PATH:-/app/host_repo/best-mvp.pt}
+      YOLO_WEIGHTS_PATH: ${YOLO_WEIGHTS_PATH:-/app/host_repo/best_yolov26x.pt}
       YOLO_DEVICE: ${YOLO_DEVICE:-cpu}
+      YOLO_CONF: ${YOLO_CONF:-0.35}
       DINO_MODEL_PATH: ${DINO_MODEL_PATH:-/app/host_repo/weights/grounding-dino-tiny}
       DINO_DEVICE: ${DINO_DEVICE:-cpu}
       SAHI_DEVICE: ${SAHI_DEVICE:-cpu}
@@ -87,10 +88,31 @@ services:
       DEFAULT_BUDGET_MS: ${DEFAULT_BUDGET_MS:-30000}
       DEFAULT_AUDIT_SEED: ${DEFAULT_AUDIT_SEED:-42}
       DEFAULT_AUDIT_RATIO: ${DEFAULT_AUDIT_RATIO:-0.05}
+      WATCHFILES_FORCE_POLLING: "true"
+    command:
+      [
+        "uvicorn",
+        "app.main:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8000",
+        "--reload",
+        "--reload-dir",
+        "/app/backend/app",
+        "--reload-dir",
+        "/app/ai_engine",
+        "--reload-dir",
+        "/app/contracts",
+      ]
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     volumes:
       - m24_storage:/app/backend/storage
+      - ./backend/app:/app/backend/app
+      - ./backend/migrations:/app/backend/migrations
+      - ./ai_engine:/app/ai_engine
+      - ./contracts:/app/contracts
       - .:/app/host_repo:ro
     healthcheck:
       test:
