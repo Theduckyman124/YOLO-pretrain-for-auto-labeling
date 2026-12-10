@@ -1,23 +1,40 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
+import type { FormattedApiError } from '@/api/activeLearning'
 import type { ReviewEventResponse } from '@/types/api'
 
-defineProps<{
+const props = defineProps<{
   reviewId: string
+  reviewedVersionId?: string | null
+  roundId?: string | null
+  requireExplicitConfirm?: boolean
   submitting: boolean
   lastResponse: ReviewEventResponse | null
   errorMessage: string | null
+  apiError?: FormattedApiError | null
 }>()
 
 const emit = defineEmits<{
   (e: 'submit', payload: { complete: boolean; reviewer: string; notes: string }): void
   (e: 'regenerate-review-id'): void
+  (e: 'reload-latest'): void
 }>()
 
 const reviewer = ref('reviewer-qa')
 const notes = ref('')
+const fullImageConfirmed = ref(!props.requireExplicitConfirm)
+
+watch(
+  () => [props.reviewedVersionId, props.requireExplicitConfirm] as const,
+  ([, requireConfirm]) => {
+    fullImageConfirmed.value = !requireConfirm
+  },
+)
 
 function handleAction(complete: boolean): void {
+  if (complete && props.requireExplicitConfirm && !fullImageConfirmed.value) {
+    return
+  }
   emit('submit', {
     complete,
     reviewer: reviewer.value.trim() || 'reviewer-qa',
@@ -30,13 +47,17 @@ function handleAction(complete: boolean): void {
   <div class="review-bar card" data-testid="review-submit-bar" style="margin-bottom: 0">
     <div class="card-header" style="margin-bottom: 10px">
       <div>
-        <h3 style="margin: 0">Xác nhận Review &amp; Cập nhật MemoryStat</h3>
+        <h3 style="margin: 0">Xác nhận Review Toàn Ảnh &amp; Sinh Nhãn Lỗi <code>y</code> / MemoryStat</h3>
         <span class="muted" style="font-size: 12px">
           Chỉ khi bấm <strong>Xác nhận toàn ảnh (<code>complete=true</code>)</strong> Backend mới tạo bản
-          <code>VERIFIED</code> và cập nhật <code>MemoryStat</code> đúng 1 lần theo <code>review_id</code>.
+          <code>VERIFIED</code>, sinh nhãn lỗi <code>y</code> cho Active Learning và cập nhật
+          <code>MemoryStat</code> đúng 1 lần theo <code>idempotency_key</code>.
         </span>
       </div>
-      <div style="display: flex; align-items: center; gap: 6px">
+      <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
+        <span v-if="reviewedVersionId" class="badge badge-neutral mono" data-testid="reviewed-version-badge">
+          ver: {{ reviewedVersionId.slice(0, 8) }}
+        </span>
         <code class="mono" style="font-size: 11px" data-testid="review-id-display">{{ reviewId }}</code>
         <button type="button" class="btn btn-sm" :disabled="submitting" @click="emit('regenerate-review-id')">
           New ID
@@ -44,9 +65,70 @@ function handleAction(complete: boolean): void {
       </div>
     </div>
 
-    <div v-if="errorMessage" class="alert-error" role="alert" data-testid="review-error">
+    <div
+      v-if="apiError && apiError.kind === 'conflict_409'"
+      class="conflict-box"
+      role="alert"
+      data-testid="review-conflict-409"
+    >
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap">
+        <div>
+          <strong>{{ apiError.title }}</strong>
+          <p style="margin: 4px 0 0; font-size: 12.5px">{{ apiError.message }}</p>
+        </div>
+        <div style="display: flex; gap: 6px">
+          <button
+            type="button"
+            class="btn btn-sm btn-primary"
+            data-testid="reload-latest-version-btn"
+            @click="emit('reload-latest')"
+          >
+            Tải lại phiên bản mới nhất
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm"
+            @click="emit('regenerate-review-id')"
+          >
+            Tạo khóa gửi mới
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div
+      v-else-if="apiError && apiError.kind === 'validation_422'"
+      class="alert-error"
+      role="alert"
+      data-testid="review-validation-422"
+    >
+      <strong>{{ apiError.title }}:</strong> {{ apiError.message }}
+      <div class="muted" style="font-size: 11.5px; margin-top: 4px">
+        Các box bạn đang chỉnh sửa vẫn được giữ nguyên — hãy kiểm tra lại tọa độ/lớp rồi gửi lại.
+      </div>
+    </div>
+
+    <div v-else-if="errorMessage" class="alert-error" role="alert" data-testid="review-error">
       {{ errorMessage }}
     </div>
+
+    <label
+      v-if="requireExplicitConfirm"
+      class="confirm-check"
+      data-testid="full-image-confirm-wrap"
+    >
+      <input
+        v-model="fullImageConfirmed"
+        type="checkbox"
+        :disabled="submitting"
+        data-testid="full-image-confirm-checkbox"
+      />
+      <span>
+        Tôi xác nhận <strong>đã kiểm tra toàn bộ ảnh</strong> (đủ vật thể, đúng lớp &amp; khung bao)
+        để tạo bản <code>VERIFIED</code> và sinh nhãn lỗi <code>y</code> cho vòng học
+        <code v-if="roundId">{{ roundId.slice(0, 8) }}</code>.
+      </span>
+    </label>
 
     <div class="form-row" style="margin-bottom: 12px">
       <div class="field" style="width: 190px">
@@ -77,7 +159,7 @@ function handleAction(complete: boolean): void {
           type="button"
           class="btn btn-primary"
           data-testid="review-complete-btn"
-          :disabled="submitting"
+          :disabled="submitting || (requireExplicitConfirm && !fullImageConfirmed)"
           @click="handleAction(true)"
         >
           {{ submitting ? 'Đang gửi...' : 'Xác nhận toàn ảnh (complete=true)' }}
@@ -91,6 +173,18 @@ function handleAction(complete: boolean): void {
         :class="lastResponse.label_status === 'VERIFIED' ? 'badge-verified' : 'badge-provisional'"
       >
         {{ lastResponse.version_tag }} • {{ lastResponse.label_status }}
+      </span>
+      <span
+        v-if="lastResponse.error_label_y !== null && lastResponse.error_label_y !== undefined"
+        class="badge"
+        :class="lastResponse.error_label_y === 1 ? 'badge-danger' : 'badge-verified'"
+        data-testid="review-error-label-y"
+      >
+        {{
+          lastResponse.error_label_y === 1
+            ? 'Nhãn học Critic: y=1 (v0 có lỗi)'
+            : 'Nhãn học Critic: y=0 (v0 khớp toàn bộ)'
+        }}
       </span>
       <span v-if="lastResponse.memory_updated" class="badge badge-info">
         MemoryStat đã cập nhật (+1)
@@ -106,6 +200,36 @@ function handleAction(complete: boolean): void {
 </template>
 
 <style scoped>
+.conflict-box {
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--warn);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+
+.confirm-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 11px;
+  margin-bottom: 12px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.confirm-check input[type='checkbox'] {
+  margin-top: 2px;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
 .review-result {
   display: flex;
   flex-wrap: wrap;
@@ -114,4 +238,3 @@ function handleAction(complete: boolean): void {
   border-top: 1px solid var(--border);
 }
 </style>
-

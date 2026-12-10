@@ -10,6 +10,7 @@ import type {
   CreateBenchmarkPayload,
   CreateJobPayload,
   CvatImportError,
+  CvatImportOptions,
   CvatImportResult,
   Dataset,
   DatasetUploadPayload,
@@ -693,8 +694,16 @@ export class MockApiClient {
     datasetId: string,
     file: File,
     reviewBatchId: string,
+    reviewerOrOptions?: string | CvatImportOptions,
   ): Promise<CvatImportResult> {
-    const existing = this.processedCvatBatches.get(reviewBatchId)
+    const opts: CvatImportOptions =
+      typeof reviewerOrOptions === 'string'
+        ? { reviewer: reviewerOrOptions }
+        : (reviewerOrOptions ?? {})
+    const confirmFullImage = opts.confirmFullImage ?? true
+    const reviewer = opts.reviewer ?? 'cvat-reviewer'
+    const batchKey = `${reviewBatchId}:${confirmFullImage ? 'verified' : 'draft'}`
+    const existing = this.processedCvatBatches.get(batchKey)
     if (existing) {
       return clone({ ...existing, memory_updated: false, idempotent_replay: true })
     }
@@ -771,6 +780,7 @@ export class MockApiClient {
     }
 
     let verifiedCreated = 0
+    let draftCreated = 0
     let totalBoxes = 0
     let addedTotal = 0
     let modifiedTotal = 0
@@ -788,14 +798,20 @@ export class MockApiClient {
       }
 
       const res = await this.submitReview(img.id, {
-        review_id: `${reviewBatchId}-${img.id}`,
+        review_id: `${batchKey}-${img.id}`,
         base_version_id: (this.versionsByImage[img.id] ?? []).at(-1)?.id ?? '',
+        reviewed_version_id: (this.versionsByImage[img.id] ?? []).at(-1)?.id ?? '',
+        round_id: opts.roundId ?? null,
         boxes,
-        complete: true,
+        complete: confirmFullImage,
         source: 'cvat_import',
-        reviewer: 'cvat-reviewer',
+        reviewer,
       })
-      verifiedCreated += 1
+      if (confirmFullImage) {
+        verifiedCreated += 1
+      } else {
+        draftCreated += 1
+      }
       if (res.memory_updated) {
         memoryUpdatedAny = true
       }
@@ -809,8 +825,11 @@ export class MockApiClient {
     const result: CvatImportResult = {
       review_batch_id: reviewBatchId,
       dataset_id: datasetId,
+      confirm_full_image: confirmFullImage,
       imported_images: cocoIdToImage.size,
       verified_versions_created: verifiedCreated,
+      draft_versions_created: draftCreated,
+      feedbacks_created: confirmFullImage ? verifiedCreated : 0,
       total_boxes_imported: totalBoxes,
       boxes_added: addedTotal,
       boxes_modified: modifiedTotal,
@@ -821,7 +840,7 @@ export class MockApiClient {
       errors,
     }
 
-    this.processedCvatBatches.set(reviewBatchId, clone(result))
+    this.processedCvatBatches.set(batchKey, clone(result))
     return result
   }
 

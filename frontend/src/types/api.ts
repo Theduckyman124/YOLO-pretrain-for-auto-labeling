@@ -22,9 +22,12 @@ export type PipelineState =
   | 'REPAIRING'
   | 'PROVISIONAL'
   | 'REVIEW_REQUIRED'
+  | 'IN_REVIEW'
   | 'VERIFIED'
   | 'FAILED'
   | 'CANCELLED'
+
+export type QualityStatus = 'PASS' | 'NEEDS_REVIEW' | 'FAIL' | 'PENDING'
 
 export type JobStatus =
   | 'CREATED'
@@ -223,6 +226,7 @@ export interface ImageItem {
   height: number
   sha256: string
   state: PipelineState
+  quality_status?: QualityStatus
   risk_bucket: RiskBucket
   audit_selected: boolean
   latest_version_tag: string
@@ -256,7 +260,10 @@ export interface ActionEvent {
 
 export interface ReviewSubmitPayload {
   review_id: string
+  idempotency_key?: string
   base_version_id: string
+  reviewed_version_id?: string
+  round_id?: string | null
   boxes: BoxXYXY[]
   complete: boolean
   source: 'web_ui' | 'cvat_import'
@@ -266,13 +273,17 @@ export interface ReviewSubmitPayload {
 
 export interface ReviewEventResponse {
   review_id: string
+  idempotency_key?: string | null
   image_id: string
+  reviewed_version_id?: string | null
   complete: boolean
   created_version_id: string
   version_tag: string
   label_status: LabelStatus
   memory_updated: boolean
   memory_skip_reason?: string | null
+  feedback_id?: string | null
+  error_label_y?: number | null
   idempotent_replay: boolean
 }
 
@@ -366,11 +377,21 @@ export interface CvatImportError {
   reason: string
 }
 
+export interface CvatImportOptions {
+  reviewer?: string
+  confirmFullImage?: boolean
+  strictValidation?: boolean
+  roundId?: string | null
+}
+
 export interface CvatImportResult {
   review_batch_id: string
   dataset_id: string
+  confirm_full_image?: boolean
   imported_images: number
   verified_versions_created: number
+  draft_versions_created?: number
+  feedbacks_created?: number
   total_boxes_imported: number
   boxes_added: number
   boxes_modified: number

@@ -1,11 +1,17 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
+import {
+  activeLearningApi,
+  formatActiveLearningError,
+  type FormattedApiError,
+} from '@/api/activeLearning'
 import { apiClient } from '@/api/client'
 import BoxEditorToolbar, { type EditorMode } from '@/components/BoxEditorToolbar.vue'
 import CocoImportExport from '@/components/CocoImportExport.vue'
 import ReviewSubmitBar from '@/components/ReviewSubmitBar.vue'
 import { BDD100K_CLASS_MAP } from '@/mocks/fixtures'
+import type { ALQueueItemRead } from '@/types/activeLearning'
 import type {
   AnnotationVersion,
   BoxXYXY,
@@ -36,9 +42,15 @@ const statusFilter = ref<'ALL' | 'NEEDS_REVIEW' | 'PROVISIONAL' | 'VERIFIED'>('A
 const riskFilter = ref<'ALL' | RiskBucket>('ALL')
 
 const activeImage = ref<ImageItem | null>(null)
+const allVersions = ref<AnnotationVersion[]>([])
 const baseVersion = ref<AnnotationVersion | null>(null)
 const draftBoxes = ref<BoxXYXY[]>([])
 const originalBoxesSnapshot = ref<string>('[]')
+
+// v2 Active Learning round context & v0 immutable comparison overlay (T08 / T11)
+const activeRoundId = ref<string>('')
+const alRoundQueue = ref<ALQueueItemRead[]>([])
+const showV0Overlay = ref(false)
 
 const editorMode = ref<EditorMode>('select')
 const activeClassId = ref<number>(2)
@@ -48,6 +60,17 @@ const reviewId = ref<string>(createUuid())
 const submitting = ref(false)
 const lastReviewResponse = ref<ReviewEventResponse | null>(null)
 const errorMessage = ref<string | null>(null)
+const reviewApiError = ref<FormattedApiError | null>(null)
+
+const baselineV0 = computed<AnnotationVersion | null>(
+  () =>
+    allVersions.value.find((v) => v.version_type === 'baseline' || v.version_tag === 'v0') ?? null,
+)
+
+const activeAlContext = computed<ALQueueItemRead | null>(() => {
+  if (!activeImage.value || alRoundQueue.value.length === 0) return null
+  return alRoundQueue.value.find((q) => q.image_id === activeImage.value?.id) ?? null
+})
 
 // Interactive mouse drag state for drawing a new box on SVG + Zoom/Pan
 const stageRef = ref<HTMLDivElement | null>(null)
@@ -289,8 +312,21 @@ function handleResetBoxes(): void {
   selectedBoxId.value = null
 }
 
+async function loadAlRoundContext(roundId: string): Promise<void> {
+  if (!roundId) {
+    alRoundQueue.value = []
+    return
+  }
+  try {
+    alRoundQueue.value = await activeLearningApi.getRoundQueue(roundId)
+  } catch {
+    alRoundQueue.value = []
+  }
+}
+
 async function selectImage(imageId: string): Promise<void> {
   errorMessage.value = null
+  reviewApiError.value = null
   lastReviewResponse.value = null
   selectedBoxId.value = null
   reviewId.value = createUuid()
@@ -298,36 +334,54 @@ async function selectImage(imageId: string): Promise<void> {
   try {
     const res = await apiClient.getImageAnnotations(imageId)
     activeImage.value = res.image
+    allVersions.value = res.versions
     const latest = res.versions[res.versions.length - 1] ?? null
     baseVersion.value = latest
     draftBoxes.value = latest ? (JSON.parse(JSON.stringify(latest.boxes)) as BoxXYXY[]) : []
     originalBoxesSnapshot.value = JSON.stringify(draftBoxes.value)
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : 'Không thể tải ảnh để review.'
+    reviewApiError.value = formatActiveLearningError(err, 'Không thể tải ảnh để review.')
+    errorMessage.value = reviewApiError.value.message
   }
+}
+
+function loadVersionIntoDraft(version: AnnotationVersion): void {
+  // Always keep reviewed_version_id locked to latest version to honor Backend optimistic concurrency,
+  // while letting the reviewer inspect/copy boxes from v0/candidate without mutating v0.
+  draftBoxes.value = JSON.parse(JSON.stringify(version.boxes)) as BoxXYXY[]
+  selectedBoxId.value = null
 }
 
 async function loadQueue(datasetId: string, preferredImageId?: string): Promise<void> {
   if (!datasetId) return
   errorMessage.value = null
+  reviewApiError.value = null
   try {
     const items = await apiClient.listReviewQueue(datasetId)
     queue.value = items
+    if (preferredImageId) {
+      // Directly open requested image even if it is an AL audit (PASS) image not in v1 NEEDS_REVIEW filter
+      await selectImage(preferredImageId)
+      if (activeImage.value && !items.some((i) => i.id === activeImage.value?.id)) {
+        queue.value = [activeImage.value, ...items]
+      }
+      return
+    }
     if (items.length > 0) {
       const preferred =
-        preferredImageId && items.some((i) => i.id === preferredImageId)
-          ? preferredImageId
-          : activeImage.value && items.some((i) => i.id === activeImage.value?.id)
-            ? activeImage.value.id
-            : items[0].id
+        activeImage.value && items.some((i) => i.id === activeImage.value?.id)
+          ? activeImage.value.id
+          : items[0].id
       await selectImage(preferred)
     } else {
       activeImage.value = null
+      allVersions.value = []
       baseVersion.value = null
       draftBoxes.value = []
     }
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : 'Không thể tải hàng đợi review.'
+    reviewApiError.value = formatActiveLearningError(err, 'Không thể tải hàng đợi review.')
+    errorMessage.value = reviewApiError.value.message
   }
 }
 
@@ -339,10 +393,14 @@ async function handleSubmitReview(payload: {
   if (!activeImage.value || !baseVersion.value) return
   submitting.value = true
   errorMessage.value = null
+  reviewApiError.value = null
   try {
     const res = await apiClient.submitReview(activeImage.value.id, {
       review_id: reviewId.value,
+      idempotency_key: reviewId.value,
       base_version_id: baseVersion.value.id,
+      reviewed_version_id: baseVersion.value.id,
+      round_id: activeRoundId.value || null,
       boxes: draftBoxes.value,
       complete: payload.complete,
       source: 'web_ui',
@@ -352,21 +410,39 @@ async function handleSubmitReview(payload: {
     lastReviewResponse.value = res
     // Refresh authoritative status from backend (never force VERIFIED on client!)
     const updatedQueue = await apiClient.listReviewQueue(selectedDatasetId.value)
-    queue.value = updatedQueue
     const refreshed = await apiClient.getImageAnnotations(activeImage.value.id)
     activeImage.value = refreshed.image
+    allVersions.value = refreshed.versions
     const latest = refreshed.versions[refreshed.versions.length - 1] ?? null
     baseVersion.value = latest
     originalBoxesSnapshot.value = JSON.stringify(draftBoxes.value)
+    queue.value = updatedQueue.some((i) => i.id === refreshed.image.id)
+      ? updatedQueue
+      : [refreshed.image, ...updatedQueue]
+    if (activeRoundId.value) {
+      await loadAlRoundContext(activeRoundId.value)
+    }
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : 'Gửi review thất bại.'
+    reviewApiError.value = formatActiveLearningError(err, 'Gửi review thất bại.')
+    errorMessage.value = reviewApiError.value.message
   } finally {
     submitting.value = false
   }
 }
 
+async function handleReloadLatestVersion(): Promise<void> {
+  if (!activeImage.value) return
+  await selectImage(activeImage.value.id)
+  if (activeRoundId.value) {
+    await loadAlRoundContext(activeRoundId.value)
+  }
+}
+
 async function handleCvatImported(): Promise<void> {
-  await loadQueue(selectedDatasetId.value)
+  await loadQueue(selectedDatasetId.value, activeImage.value?.id)
+  if (activeRoundId.value) {
+    await loadAlRoundContext(activeRoundId.value)
+  }
 }
 
 async function init(): Promise<void> {
@@ -375,20 +451,26 @@ async function init(): Promise<void> {
     datasets.value = list
     const qDataset = typeof route.query.dataset_id === 'string' ? route.query.dataset_id : ''
     const qImage = typeof route.query.image_id === 'string' ? route.query.image_id : ''
+    const qRound = typeof route.query.round_id === 'string' ? route.query.round_id : ''
+    activeRoundId.value = qRound
+    if (qRound) {
+      await loadAlRoundContext(qRound)
+    }
     if (qDataset && list.some((d) => d.id === qDataset)) {
       selectedDatasetId.value = qDataset
-      await loadQueue(qDataset, qImage)
+      await loadQueue(qDataset, qImage || undefined)
     } else if (list.length > 0) {
       selectedDatasetId.value = list[0].id
-      await loadQueue(list[0].id, qImage)
+      await loadQueue(list[0].id, qImage || undefined)
     }
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : 'Không thể tải danh sách batch.'
+    reviewApiError.value = formatActiveLearningError(err, 'Không thể tải danh sách batch.')
+    errorMessage.value = reviewApiError.value.message
   }
 }
 
 watch(selectedDatasetId, (next, prev) => {
-  if (next && next !== prev) {
+  if (next && prev && next !== prev) {
     void loadQueue(next)
   }
 })
@@ -432,7 +514,11 @@ onUnmounted(() => {
       </div>
     </header>
 
-    <CocoImportExport :dataset-id="selectedDatasetId" @imported="handleCvatImported" />
+    <CocoImportExport
+      :dataset-id="selectedDatasetId"
+      :round-id="activeRoundId || null"
+      @imported="handleCvatImported"
+    />
 
     <div class="review-layout">
       <aside class="card queue-col" style="margin-bottom: 0">
@@ -479,6 +565,19 @@ onUnmounted(() => {
             </div>
             <div class="queue-item-sub">
               <span class="badge" :class="`badge-risk-${img.risk_bucket}`">{{ img.risk_bucket }}</span>
+              <span
+                v-if="img.quality_status"
+                class="badge"
+                :class="
+                  img.quality_status === 'PASS'
+                    ? 'badge-verified'
+                    : img.quality_status === 'FAIL'
+                      ? 'badge-danger'
+                      : 'badge-provisional'
+                "
+              >
+                {{ img.quality_status }}
+              </span>
               <span class="mono muted">{{ img.latest_version_tag }}</span>
             </div>
           </button>
@@ -486,6 +585,96 @@ onUnmounted(() => {
       </aside>
 
       <div v-if="activeImage" class="editor-col">
+        <section
+          v-if="activeAlContext"
+          class="card al-context-card"
+          style="margin-bottom: 0"
+          data-testid="al-review-context"
+        >
+          <div class="al-context-top">
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+              <span class="badge badge-info mono">AL Round {{ activeAlContext.round_id.slice(0, 8) }}</span>
+              <span
+                class="badge"
+                :class="activeAlContext.selection_source === 'top_risk' ? 'badge-danger' : 'badge-info'"
+              >
+                {{ activeAlContext.selection_source === 'top_risk' ? 'top_risk (Ưu tiên)' : 'audit (Ngẫu nhiên)' }}
+              </span>
+              <span class="badge badge-neutral mono">
+                Điểm xếp hạng: {{ activeAlContext.score.toFixed(1) }}/100 ({{ activeAlContext.score_type }} — không phải xác suất)
+              </span>
+              <span class="badge badge-provisional">{{ activeAlContext.review_status }}</span>
+            </div>
+            <RouterLink
+              :to="{ path: '/al/queue', query: { dataset_id: selectedDatasetId, round_id: activeAlContext.round_id } }"
+              class="btn btn-sm"
+            >
+              ← Về hàng đợi vòng AL
+            </RouterLink>
+          </div>
+          <div class="al-context-meta">
+            <span>
+              <strong>Lý do Critic:</strong>
+              {{ activeAlContext.reasons.length > 0 ? activeAlContext.reasons.join(' • ') : '—' }}
+            </span>
+            <span v-if="activeAlContext.missing_signals.length > 0" class="badge badge-provisional">
+              Thiếu tín hiệu: {{ activeAlContext.missing_signals.join(', ') }}
+            </span>
+          </div>
+        </section>
+
+        <section
+          v-if="allVersions.length > 0"
+          class="card version-strip"
+          style="margin-bottom: 0; padding: 10px 14px"
+          data-testid="review-version-strip"
+        >
+          <div class="version-strip-row">
+            <span class="muted" style="font-size: 12px; font-weight: 500">Đối chiếu phiên bản:</span>
+            <div class="version-pills">
+              <span
+                v-for="ver in allVersions"
+                :key="ver.id"
+                class="version-chip"
+                :class="{ current: baseVersion?.id === ver.id }"
+                :data-testid="`version-chip-${ver.version_tag}`"
+              >
+                <strong class="mono">{{ ver.version_tag }}</strong>
+                <span
+                  class="badge"
+                  :class="ver.label_status === 'VERIFIED' ? 'badge-verified' : 'badge-provisional'"
+                >
+                  {{ ver.label_status }}
+                </span>
+                <span v-if="ver.version_type === 'baseline'" class="muted" style="font-size: 11px">
+                  bất biến
+                </span>
+                <span class="mono muted" style="font-size: 11px">({{ ver.boxes.length }} box)</span>
+                <button
+                  v-if="ver.id !== baseVersion?.id"
+                  type="button"
+                  class="btn btn-sm"
+                  style="padding: 1px 6px; font-size: 11px"
+                  @click="loadVersionIntoDraft(ver)"
+                >
+                  Nạp box
+                </button>
+              </span>
+            </div>
+
+            <button
+              v-if="baselineV0"
+              type="button"
+              class="btn btn-sm"
+              :class="{ 'btn-primary': showV0Overlay }"
+              data-testid="toggle-v0-overlay-btn"
+              @click="showV0Overlay = !showV0Overlay"
+            >
+              {{ showV0Overlay ? 'Đang phủ v0 gốc (nét đứt)' : 'Đối chiếu lớp phủ v0' }}
+            </button>
+          </div>
+        </section>
+
         <BoxEditorToolbar
           v-model:mode="editorMode"
           v-model:active-class-id="activeClassId"
@@ -632,6 +821,23 @@ onUnmounted(() => {
                 </template>
               </g>
 
+              <template v-if="showV0Overlay && baselineV0">
+                <rect
+                  v-for="v0Box in baselineV0.boxes"
+                  :key="`v0-ref-${v0Box.id}`"
+                  :data-testid="`v0-overlay-box-${v0Box.id}`"
+                  :x="projectEditorBox(v0Box).x"
+                  :y="projectEditorBox(v0Box).y"
+                  :width="projectEditorBox(v0Box).width"
+                  :height="projectEditorBox(v0Box).height"
+                  stroke="#f59e0b"
+                  stroke-width="1.8"
+                  stroke-dasharray="5 3"
+                  fill="none"
+                  pointer-events="none"
+                />
+              </template>
+
               <rect
                 v-if="previewDraftRect"
                 :x="previewDraftRect.x"
@@ -650,11 +856,16 @@ onUnmounted(() => {
 
         <ReviewSubmitBar
           :review-id="reviewId"
+          :reviewed-version-id="baseVersion?.id ?? null"
+          :round-id="activeRoundId || null"
+          :require-explicit-confirm="Boolean(activeRoundId)"
           :submitting="submitting"
           :last-response="lastReviewResponse"
           :error-message="errorMessage"
+          :api-error="reviewApiError"
           @submit="handleSubmitReview"
           @regenerate-review-id="reviewId = createUuid()"
+          @reload-latest="handleReloadLatestVersion"
         />
       </div>
 
@@ -765,6 +976,60 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.al-context-card {
+  padding: 12px 14px;
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+.al-context-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.al-context-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.version-strip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.version-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.version-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  font-size: 12px;
+}
+
+.version-chip.current {
+  border-color: var(--accent);
 }
 
 .canvas-shell {

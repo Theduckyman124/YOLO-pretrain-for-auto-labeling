@@ -128,16 +128,28 @@ describe('A2-04: Review Queue, Box Editor, Idempotency & CVAT COCO Round-Trip', 
       configurable: true,
     })
     await input.trigger('change')
+
+    // v2 N05: by default confirm_full_image=false -> saves PROVISIONAL draft only (never auto-VERIFIED)
     await wrapper.find('[data-testid="import-coco-btn"]').trigger('click')
     await vi.waitFor(() => {
       expect(wrapper.find('[data-testid="import-coco-summary"]').exists()).toBe(true)
+    })
+    expect(wrapper.find('[data-testid="import-coco-summary"]').text()).toContain(
+      'bản nháp PROVISIONAL',
+    )
+
+    // Explicitly tick confirm_full_image=true -> creates VERIFIED & updates MemoryStat
+    await wrapper.find('[data-testid="cvat-confirm-full-image"]').setValue(true)
+    await wrapper.find('[data-testid="import-coco-btn"]').trigger('click')
+    await vi.waitFor(() => {
+      expect(wrapper.find('[data-testid="import-coco-summary"]').text()).toContain('bản VERIFIED')
     })
 
     const importSummary = wrapper.find('[data-testid="import-coco-summary"]')
     expect(importSummary.text()).toContain('bản VERIFIED')
     expect(importSummary.text()).toContain('Correction rate')
     expect(importSummary.text()).toContain('MemoryStat đã cập nhật')
-    expect(wrapper.emitted('imported')).toHaveLength(1)
+    expect(wrapper.emitted('imported')).toHaveLength(2)
 
     // Reject malformed JSON file
     const badFile = new File(['{ broken-json'], 'broken.json', { type: 'application/json' })

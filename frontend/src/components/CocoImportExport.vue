@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { formatActiveLearningError, type FormattedApiError } from '@/api/activeLearning'
 import { apiClient } from '@/api/client'
 import type { CocoDatasetJson, CocoExportScope, CvatImportResult } from '@/types/api'
 
 const props = defineProps<{
   datasetId: string
+  roundId?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -19,8 +21,12 @@ const showCvatGuide = ref(false)
 const importing = ref(false)
 const importFile = ref<File | null>(null)
 const reviewBatchId = ref(`cvat-${Date.now()}`)
+// N05 strict default: CVAT import saves PROVISIONAL draft unless reviewer explicitly confirms full-image check.
+const confirmFullImage = ref(false)
+const strictValidation = ref(true)
 const importResult = ref<CvatImportResult | null>(null)
 const errorMessage = ref<string | null>(null)
+const apiError = ref<FormattedApiError | null>(null)
 
 function triggerJsonDownload(filename: string, data: unknown): void {
   if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return
@@ -39,12 +45,14 @@ async function handleExport(): Promise<void> {
   if (!props.datasetId) return
   exporting.value = true
   errorMessage.value = null
+  apiError.value = null
   try {
     const coco = await apiClient.exportCoco(props.datasetId, exportScope.value)
     lastExport.value = coco
     triggerJsonDownload(`m24_${props.datasetId}_${exportScope.value}_coco.json`, coco)
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : 'Export COCO thất bại.'
+    apiError.value = formatActiveLearningError(err, 'Export COCO thất bại.')
+    errorMessage.value = apiError.value.message
   } finally {
     exporting.value = false
   }
@@ -55,6 +63,7 @@ function onImportFileChange(event: Event): void {
   importFile.value = input.files?.[0] ?? null
   reviewBatchId.value = `cvat-${Date.now()}`
   errorMessage.value = null
+  apiError.value = null
 }
 
 async function handleImport(): Promise<void> {
@@ -64,16 +73,24 @@ async function handleImport(): Promise<void> {
   }
   importing.value = true
   errorMessage.value = null
+  apiError.value = null
   try {
     const res = await apiClient.importCvatReview(
       props.datasetId,
       importFile.value,
       reviewBatchId.value,
+      {
+        reviewer: 'cvat_reviewer',
+        confirmFullImage: confirmFullImage.value,
+        strictValidation: strictValidation.value,
+        roundId: props.roundId ?? null,
+      },
     )
     importResult.value = res
     emit('imported', res)
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : 'Import review từ CVAT thất bại.'
+    apiError.value = formatActiveLearningError(err, 'Import review từ CVAT thất bại.')
+    errorMessage.value = apiError.value.message
   } finally {
     importing.value = false
   }
@@ -86,7 +103,10 @@ async function handleImport(): Promise<void> {
       <div>
         <h3 style="margin-bottom: 3px">Vòng lặp Convert &amp; CVAT Import / Human Correction</h3>
         <span class="muted" style="font-size: 12.5px">
-          Đúng luồng đề bài M24: <code>Inference → Convert COCO 1.0 → CVAT Human Correction → Import Review (VERIFIED)</code>.
+          Chuẩn v1 + v2 (<code>N05</code>): Xuất COCO 1.0 giữ mapping
+          <code>m24_image_uuid</code>/<code>m24_version_id</code>; chỉ khi tích
+          <strong>xác nhận toàn ảnh (<code>confirm_full_image=true</code>)</strong> mới tạo
+          <code>VERIFIED</code> &amp; nhãn lỗi <code>y</code>.
         </span>
       </div>
       <button type="button" class="btn btn-sm" @click="showCvatGuide = !showCvatGuide">
@@ -95,15 +115,18 @@ async function handleImport(): Promise<void> {
     </div>
 
     <div v-if="showCvatGuide" class="alert-info" style="margin-bottom: 14px">
-      <strong>Quy trình chuẩn CVAT (COCO 1.0):</strong>
+      <strong>Quy trình chuẩn CVAT (COCO 1.0 — v2 Active Learning):</strong>
       <ol style="margin: 6px 0 0; padding-left: 18px">
-        <li>Chọn <code>provisional</code> bên trái và bấm <strong>Export COCO 1.0 JSON cho CVAT</strong> để tải file <code>.json</code>.</li>
-        <li>Trên CVAT: mở Task chứa bộ ảnh BDD100K → <em>Actions → Upload annotations → COCO 1.0</em> → người gán nhãn sửa/thêm/xóa box.</li>
-        <li>Trên CVAT: <em>Actions → Export task dataset → COCO 1.0</em>, rồi tải file <code>instances_default.json</code> vào ô <strong>Import Review từ CVAT</strong> bên phải để tạo bản <code>VERIFIED</code> &amp; cập nhật Benchmark.</li>
+        <li>Chọn <code>provisional</code> bên trái và bấm <strong>Export COCO 1.0 JSON</strong> để tải file <code>.json</code> có sẵn mapping <code>m24_image_uuid</code> &amp; <code>m24_version_id</code>.</li>
+        <li>Trên CVAT: mở Task chứa bộ ảnh → <em>Actions → Upload annotations → COCO 1.0</em> → người duyệt kiểm tra <strong>toàn bộ ảnh</strong>, sửa/thêm/xóa box.</li>
+        <li>Trên CVAT: <em>Actions → Export task dataset → COCO 1.0</em>, tải file <code>.json</code> vào ô <strong>Import Review từ CVAT</strong> bên phải. Nếu chưa kiểm toàn ảnh, bỏ tích <code>confirm_full_image</code> để chỉ lưu nháp <code>PROVISIONAL</code>; chỉ tích khi đã kiểm toàn ảnh để tạo <code>VERIFIED</code> &amp; sinh nhãn lỗi <code>y</code>.</li>
       </ol>
     </div>
 
     <div v-if="errorMessage" class="alert-error" role="alert" data-testid="coco-error">
+      <strong v-if="apiError && (apiError.status === 409 || apiError.status === 422)">
+        {{ apiError.title }}:
+      </strong>
       {{ errorMessage }}
     </div>
 
@@ -152,18 +175,61 @@ async function handleImport(): Promise<void> {
           </div>
           <button
             type="button"
-            class="btn btn-primary"
+            class="btn"
+            :class="confirmFullImage ? 'btn-primary' : ''"
             data-testid="import-coco-btn"
             :disabled="importing || !importFile"
             @click="handleImport"
           >
-            {{ importing ? 'Đang đối chiếu...' : 'Import Review (VERIFIED)' }}
+            {{
+              importing
+                ? 'Đang đối chiếu...'
+                : confirmFullImage
+                  ? 'Import Review (VERIFIED)'
+                  : 'Import Nháp (PROVISIONAL)'
+            }}
           </button>
         </div>
 
-        <div v-if="importResult" class="export-meta" data-testid="import-coco-summary">
-          <span class="badge badge-verified">
+        <div class="cvat-options">
+          <label class="cvat-check">
+            <input
+              v-model="confirmFullImage"
+              type="checkbox"
+              :disabled="importing"
+              data-testid="cvat-confirm-full-image"
+            />
+            <span>
+              Xác nhận <strong>đã review toàn ảnh trên CVAT</strong> (<code>confirm_full_image=true</code>
+              → tạo <code>VERIFIED</code> &amp; nhãn lỗi <code>y</code>)
+            </span>
+          </label>
+          <label class="cvat-check muted">
+            <input
+              v-model="strictValidation"
+              type="checkbox"
+              :disabled="importing"
+              data-testid="cvat-strict-validation"
+            />
+            <span>Kiểm chặt mapping ID/lớp/biên ảnh (<code>strict_validation=true</code> → trả 422 khi sai)</span>
+          </label>
+        </div>
+
+        <div v-if="importResult" class="export-meta" data-testid="import-coco-summary" style="margin-top: 10px">
+          <span
+            v-if="importResult.verified_versions_created > 0"
+            class="badge badge-verified"
+          >
             {{ importResult.verified_versions_created }} bản VERIFIED
+          </span>
+          <span
+            v-else
+            class="badge badge-provisional"
+          >
+            {{ importResult.draft_versions_created ?? importResult.imported_images }} bản nháp PROVISIONAL (chưa xác nhận toàn ảnh)
+          </span>
+          <span v-if="importResult.feedbacks_created" class="badge badge-info">
+            +{{ importResult.feedbacks_created }} nhãn lỗi Critic (y)
           </span>
           <span class="badge badge-info">
             {{ importResult.total_boxes_imported }} box • Correction rate: {{ Math.round(importResult.correction_rate * 100) }}%
@@ -200,10 +266,28 @@ async function handleImport(): Promise<void> {
   font-size: 13.5px;
 }
 
+.cvat-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cvat-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.cvat-check input[type='checkbox'] {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
 .export-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
 </style>
-

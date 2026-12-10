@@ -12,6 +12,7 @@ import type {
   CreateBenchmarkPayload,
   CreateJobPayload,
   CvatImportError,
+  CvatImportOptions,
   CvatImportResult,
   Dataset,
   DatasetSplit,
@@ -30,6 +31,7 @@ import type {
   MetricsSummary,
   OrchestratorAction,
   PipelineState,
+  QualityStatus,
   ReviewEventResponse,
   ReviewSubmitPayload,
   RiskBucket,
@@ -136,6 +138,7 @@ interface RawImageRead {
   is_valid: boolean
   invalid_reason?: string | null
   status: PipelineState
+  quality_status?: QualityStatus
   risk_bucket: RiskBucket | null
   risk_reasons: Array<string | Record<string, unknown>>
   audit_selected: boolean
@@ -195,9 +198,11 @@ interface RawActionEventRead {
 interface RawReviewRead {
   id: string
   review_id: string
+  idempotency_key?: string | null
   dataset_id: string
   image_id: string
   base_version_id: string | null
+  reviewed_version_id?: string | null
   result_version_id: string | null
   source: string
   reviewer: string
@@ -210,6 +215,8 @@ interface RawReviewRead {
   new_fp_rate: number | null
   memory_updated: boolean
   memory_skip_reason: string | null
+  feedback_id?: string | null
+  error_label_y?: number | null
   idempotent_replay: boolean
   created_at: string
 }
@@ -217,8 +224,11 @@ interface RawReviewRead {
 interface RawCvatImportResponse {
   dataset_id: string
   import_batch_key: string
+  confirm_full_image?: boolean
   matched_images: number
   verified_created: number
+  draft_created?: number
+  feedbacks_created?: number
   idempotent_replays: number
   memory_updates: number
   error_count: number
@@ -228,6 +238,7 @@ interface RawCvatImportResponse {
     edit_rate: number | null
     memory_updated: boolean
     idempotent_replay: boolean
+    error_label_y?: number | null
   }>
 }
 
@@ -443,6 +454,15 @@ function mapImage(raw: RawImageRead, versions?: AnnotationVersion[]): ImageItem 
     height: raw.height ?? 720,
     sha256: raw.sha256,
     state: raw.status,
+    quality_status:
+      raw.quality_status ??
+      (raw.status === 'FAILED' || !raw.is_valid
+        ? 'FAIL'
+        : raw.status === 'REVIEW_REQUIRED' || raw.status === 'IN_REVIEW'
+          ? 'NEEDS_REVIEW'
+          : raw.status === 'PROVISIONAL' || raw.status === 'VERIFIED'
+            ? 'PASS'
+            : 'PENDING'),
     risk_bucket: risk,
     audit_selected: raw.audit_selected,
     latest_version_tag: latestTag,
@@ -609,7 +629,7 @@ export interface M24ApiClient {
     datasetId: string,
     file: File,
     reviewBatchId: string,
-    reviewer?: string,
+    reviewerOrOptions?: string | CvatImportOptions,
   ): Promise<CvatImportResult>
   getMemoryStats(): Promise<MemoryStat[]>
   getDatasetMetrics(datasetId: string): Promise<MetricsSummary>
@@ -833,13 +853,18 @@ const realApiClient: M24ApiClient = {
   },
 
   submitReview: async (imageId: string, payload: ReviewSubmitPayload) => {
+    const reviewedVersionId = payload.reviewed_version_id ?? (payload.base_version_id || null)
+    const idempotencyKey = payload.idempotency_key ?? payload.review_id
     const raw = await requestJson<RawReviewRead>(
       `/images/${encodeURIComponent(imageId)}/reviews`,
       {
         method: 'POST',
         body: JSON.stringify({
           review_id: payload.review_id,
+          idempotency_key: idempotencyKey,
+          reviewed_version_id: reviewedVersionId,
           base_version_id: payload.base_version_id || null,
+          round_id: payload.round_id ?? null,
           source: payload.source,
           reviewer: payload.reviewer,
           complete: payload.complete,
@@ -850,13 +875,17 @@ const realApiClient: M24ApiClient = {
     )
     return {
       review_id: raw.review_id,
+      idempotency_key: raw.idempotency_key ?? idempotencyKey,
       image_id: raw.image_id,
+      reviewed_version_id: raw.reviewed_version_id ?? reviewedVersionId,
       complete: raw.complete,
       created_version_id: raw.result_version_id ?? '',
       version_tag: raw.complete ? 'VERIFIED' : 'PROVISIONAL',
       label_status: raw.complete ? 'VERIFIED' : 'PROVISIONAL',
       memory_updated: raw.memory_updated,
       memory_skip_reason: raw.memory_skip_reason,
+      feedback_id: raw.feedback_id ?? null,
+      error_label_y: typeof raw.error_label_y === 'number' ? raw.error_label_y : null,
       idempotent_replay: raw.idempotent_replay,
     }
   },
@@ -870,13 +899,27 @@ const realApiClient: M24ApiClient = {
     datasetId: string,
     file: File,
     reviewBatchId: string,
-    reviewer = 'cvat_reviewer',
+    reviewerOrOptions: string | CvatImportOptions = 'cvat_reviewer',
   ) => {
+    const opts: CvatImportOptions =
+      typeof reviewerOrOptions === 'string'
+        ? { reviewer: reviewerOrOptions }
+        : reviewerOrOptions
+    const reviewer = opts.reviewer ?? 'cvat_reviewer'
     const form = new FormData()
     form.append('file', file, file.name)
     form.append('reviewer', reviewer)
     if (reviewBatchId) {
       form.append('import_batch_id', reviewBatchId)
+    }
+    if (typeof opts.confirmFullImage === 'boolean') {
+      form.append('confirm_full_image', String(opts.confirmFullImage))
+    }
+    if (typeof opts.strictValidation === 'boolean') {
+      form.append('strict_validation', String(opts.strictValidation))
+    }
+    if (opts.roundId) {
+      form.append('round_id', opts.roundId)
     }
     const raw = await requestJson<RawCvatImportResponse>(
       `/datasets/${encodeURIComponent(datasetId)}/import-review`,
@@ -899,8 +942,11 @@ const realApiClient: M24ApiClient = {
     return {
       review_batch_id: raw.import_batch_key,
       dataset_id: raw.dataset_id,
+      confirm_full_image: raw.confirm_full_image ?? opts.confirmFullImage,
       imported_images: raw.matched_images,
       verified_versions_created: raw.verified_created,
+      draft_versions_created: raw.draft_created ?? 0,
+      feedbacks_created: raw.feedbacks_created ?? 0,
       total_boxes_imported: raw.reviews.length,
       boxes_added: 0,
       boxes_modified: 0,
@@ -1022,10 +1068,10 @@ export const apiClient: M24ApiClient = {
     isMockMode.value
       ? mockApiClient.exportCoco(datasetId, scope)
       : realApiClient.exportCoco(datasetId, scope),
-  importCvatReview: (datasetId, file, reviewBatchId, reviewer) =>
+  importCvatReview: (datasetId, file, reviewBatchId, reviewerOrOptions) =>
     isMockMode.value
-      ? mockApiClient.importCvatReview(datasetId, file, reviewBatchId)
-      : realApiClient.importCvatReview(datasetId, file, reviewBatchId, reviewer),
+      ? mockApiClient.importCvatReview(datasetId, file, reviewBatchId, reviewerOrOptions)
+      : realApiClient.importCvatReview(datasetId, file, reviewBatchId, reviewerOrOptions),
   getMemoryStats: () =>
     isMockMode.value ? mockApiClient.getMemoryStats() : realApiClient.getMemoryStats(),
   getDatasetMetrics: (datasetId) =>

@@ -22,6 +22,10 @@ const activePageLabel = computed(() => {
       return 'Review & CVAT'
     case '/observability':
       return 'Benchmark & Trace'
+    case '/al/queue':
+      return 'Active Learning Queue'
+    case '/al/results':
+      return 'Active Learning Results'
     default:
       return 'M24 Pipeline'
   }
@@ -121,6 +125,23 @@ onMounted(() => {
               <path d="M4 19V5M4 19h16M8 15l3-4 4 2 4-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
             <span>Benchmark &amp; Trace</span>
+          </RouterLink>
+
+          <div class="nav-group-label" style="margin-top: 14px">Active Learning (v2)</div>
+
+          <RouterLink to="/al/queue" class="side-link" :class="{ active: route.path === '/al/queue' }">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4 6h16M4 12h10M4 18h6M16 14l2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>AL Priority Queue</span>
+          </RouterLink>
+
+          <RouterLink to="/al/results" class="side-link" :class="{ active: route.path === '/al/results' }">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.8" />
+              <path d="M12 8v4l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>AL Rounds &amp; Critic</span>
           </RouterLink>
         </nav>
       </div>

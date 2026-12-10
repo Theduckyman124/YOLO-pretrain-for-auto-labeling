@@ -4,6 +4,8 @@ import JobsView from '@/views/JobsView.vue'
 import InspectorView from '@/views/InspectorView.vue'
 import ReviewQueueView from '@/views/ReviewQueueView.vue'
 import ObservabilityView from '@/views/ObservabilityView.vue'
+import ActiveLearningQueueView from '@/views/ActiveLearningQueueView.vue'
+import ActiveLearningResultsView from '@/views/ActiveLearningResultsView.vue'
 
 export const routes: RouteRecordRaw[] = [
   {
@@ -38,6 +40,16 @@ export const routes: RouteRecordRaw[] = [
     path: '/observability',
     name: 'observability',
     component: ObservabilityView,
+  },
+  {
+    path: '/al/queue',
+    name: 'al-queue',
+    component: ActiveLearningQueueView,
+  },
+  {
+    path: '/al/results',
+    name: 'al-results',
+    component: ActiveLearningResultsView,
   },
 ]
 
