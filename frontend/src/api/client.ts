@@ -11,13 +11,16 @@ import type {
   CreateAnnotationVersionPayload,
   CreateBenchmarkPayload,
   CreateJobPayload,
+  CvatClassesFormat,
   CvatImportError,
   CvatImportOptions,
   CvatImportResult,
+  CvatLabelDefinition,
   Dataset,
   DatasetSplit,
   DatasetUploadPayload,
   DiffStatus,
+  DownloadedFile,
   HealthResponse,
   ImageAnnotationsResponse,
   ImageItem,
@@ -38,7 +41,7 @@ import type {
   ToolStatus,
   VersionType,
 } from '@/types/api'
-import { getApiBaseUrl, requestJson } from '@/api/http'
+import { getApiBaseUrl, requestBlob, requestJson } from '@/api/http'
 import { mockApiClient } from '@/mocks/mockClient'
 
 // ---------------------------------------------------------------------------
@@ -624,7 +627,18 @@ export interface M24ApiClient {
   listActionEvents(datasetId: string): Promise<ActionEvent[]>
   listReviewQueue(datasetId: string): Promise<ImageItem[]>
   submitReview(imageId: string, payload: ReviewSubmitPayload): Promise<ReviewEventResponse>
-  exportCoco(datasetId: string, scope: CocoExportScope): Promise<CocoDatasetJson>
+  exportCoco(
+    datasetId: string,
+    scope: CocoExportScope,
+    qualityStatus?: QualityStatus,
+  ): Promise<CocoDatasetJson>
+  exportCvatLabels(datasetId: string): Promise<CvatLabelDefinition[]>
+  exportClasses(datasetId: string, format?: CvatClassesFormat): Promise<DownloadedFile>
+  exportCvatBundle(
+    datasetId: string,
+    scope: CocoExportScope,
+    qualityStatus?: QualityStatus,
+  ): Promise<DownloadedFile>
   importCvatReview(
     datasetId: string,
     file: File,
@@ -890,10 +904,41 @@ const realApiClient: M24ApiClient = {
     }
   },
 
-  exportCoco: (datasetId: string, scope: CocoExportScope) =>
-    requestJson<CocoDatasetJson>(
-      `/datasets/${encodeURIComponent(datasetId)}/export/coco?scope=${encodeURIComponent(scope)}`,
+  exportCoco: (datasetId: string, scope: CocoExportScope, qualityStatus?: QualityStatus) => {
+    const params = new URLSearchParams({ scope })
+    if (qualityStatus) params.set('quality_status', qualityStatus)
+    return requestJson<CocoDatasetJson>(
+      `/datasets/${encodeURIComponent(datasetId)}/export/coco?${params.toString()}`,
+    )
+  },
+
+  exportCvatLabels: (datasetId: string) =>
+    requestJson<CvatLabelDefinition[]>(
+      `/datasets/${encodeURIComponent(datasetId)}/export/cvat-labels`,
     ),
+
+  exportClasses: (datasetId: string, format: CvatClassesFormat = 'cvat_json') => {
+    const params = new URLSearchParams({ format, download: 'true' })
+    const ext = format === 'txt' ? 'classes.txt' : format === 'map' ? 'class_map.json' : 'cvat_labels.json'
+    return requestBlob(
+      `/datasets/${encodeURIComponent(datasetId)}/export/classes?${params.toString()}`,
+      `m24_${datasetId}_${ext}`,
+    )
+  },
+
+  exportCvatBundle: (
+    datasetId: string,
+    scope: CocoExportScope,
+    qualityStatus?: QualityStatus,
+  ) => {
+    const params = new URLSearchParams({ scope })
+    if (qualityStatus) params.set('quality_status', qualityStatus)
+    const suffix = qualityStatus ? `_${qualityStatus.toLowerCase()}` : ''
+    return requestBlob(
+      `/datasets/${encodeURIComponent(datasetId)}/export/cvat-bundle?${params.toString()}`,
+      `m24_${datasetId}_${scope}${suffix}_cvat.zip`,
+    )
+  },
 
   importCvatReview: async (
     datasetId: string,
@@ -1064,10 +1109,22 @@ export const apiClient: M24ApiClient = {
     isMockMode.value
       ? mockApiClient.submitReview(imageId, payload)
       : realApiClient.submitReview(imageId, payload),
-  exportCoco: (datasetId, scope) =>
+  exportCoco: (datasetId, scope, qualityStatus) =>
     isMockMode.value
-      ? mockApiClient.exportCoco(datasetId, scope)
-      : realApiClient.exportCoco(datasetId, scope),
+      ? mockApiClient.exportCoco(datasetId, scope, qualityStatus)
+      : realApiClient.exportCoco(datasetId, scope, qualityStatus),
+  exportCvatLabels: (datasetId) =>
+    isMockMode.value
+      ? mockApiClient.exportCvatLabels(datasetId)
+      : realApiClient.exportCvatLabels(datasetId),
+  exportClasses: (datasetId, format) =>
+    isMockMode.value
+      ? mockApiClient.exportClasses(datasetId, format)
+      : realApiClient.exportClasses(datasetId, format),
+  exportCvatBundle: (datasetId, scope, qualityStatus) =>
+    isMockMode.value
+      ? mockApiClient.exportCvatBundle(datasetId, scope, qualityStatus)
+      : realApiClient.exportCvatBundle(datasetId, scope, qualityStatus),
   importCvatReview: (datasetId, file, reviewBatchId, reviewerOrOptions) =>
     isMockMode.value
       ? mockApiClient.importCvatReview(datasetId, file, reviewBatchId, reviewerOrOptions)

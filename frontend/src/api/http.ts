@@ -1,4 +1,4 @@
-import type { ApiErrorEnvelope } from '@/types/api'
+import type { ApiErrorEnvelope, DownloadedFile } from '@/types/api'
 
 export class ApiClientError extends Error {
   readonly status: number
@@ -101,6 +101,86 @@ export async function requestJson<T>(
     }
 
     return (await res.json()) as T
+  } catch (err) {
+    if (err instanceof ApiClientError) {
+      throw err
+    }
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new ApiClientError(408, 'REQUEST_TIMEOUT', `Request timed out after ${timeoutMs}ms`)
+    }
+    const message = err instanceof Error ? err.message : 'Network error'
+    throw new ApiClientError(0, 'NETWORK_ERROR', `Không thể kết nối Backend: ${message}`)
+  } finally {
+    window.clearTimeout(timer)
+  }
+}
+
+function extractFilenameFromDisposition(
+  header: string | null,
+  fallbackFilename: string,
+): string {
+  if (!header) return fallbackFilename
+  const match = header.match(/filename\*?=(?:UTF-8'')?"?([^";\r\n]+)"?/i)
+  return match && match[1] ? decodeURIComponent(match[1].trim()) : fallbackFilename
+}
+
+export async function requestBlob(
+  path: string,
+  fallbackFilename: string,
+  init: RequestInit = {},
+  timeoutMs = 60000,
+): Promise<DownloadedFile> {
+  const controller = new AbortController()
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs)
+
+  try {
+    const url = `${getApiBaseUrl()}${path.startsWith('/') ? path : `/${path}`}`
+    const res = await fetch(url, {
+      ...init,
+      signal: controller.signal,
+    })
+
+    const contentType = res.headers.get('content-type') ?? 'application/octet-stream'
+
+    if (!res.ok) {
+      let envelope: ApiErrorEnvelope = {
+        code: `HTTP_${res.status}`,
+        message: res.statusText || `HTTP error ${res.status}`,
+      }
+      if (contentType.includes('application/json')) {
+        try {
+          const parsed = (await res.json()) as Partial<ApiErrorEnvelope> & {
+            error_code?: string
+            detail?: string | { msg?: string }[]
+          }
+          const code = parsed.error_code ?? parsed.code ?? `HTTP_${res.status}`
+          const detailText =
+            typeof parsed.detail === 'string'
+              ? parsed.detail
+              : Array.isArray(parsed.detail) && parsed.detail[0]?.msg
+                ? parsed.detail[0].msg
+                : undefined
+          const baseMsg = parsed.message ?? detailText ?? envelope.message
+          const hint = formatDetailsHint(parsed.details)
+          envelope = {
+            code,
+            error_code: code,
+            message: `${baseMsg}${hint}`,
+            details: parsed.details,
+          }
+        } catch {
+          // Keep default error envelope when body cannot be parsed
+        }
+      }
+      throw new ApiClientError(res.status, envelope.code, envelope.message, envelope.details)
+    }
+
+    const blob = await res.blob()
+    const filename = extractFilenameFromDisposition(
+      res.headers.get('content-disposition'),
+      fallbackFilename,
+    )
+    return { blob, filename, contentType }
   } catch (err) {
     if (err instanceof ApiClientError) {
       throw err

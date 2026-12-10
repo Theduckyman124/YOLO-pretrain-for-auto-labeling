@@ -2,7 +2,14 @@
 import { ref } from 'vue'
 import { formatActiveLearningError, type FormattedApiError } from '@/api/activeLearning'
 import { apiClient } from '@/api/client'
-import type { CocoDatasetJson, CocoExportScope, CvatImportResult } from '@/types/api'
+import type {
+  CocoDatasetJson,
+  CocoExportScope,
+  CvatClassesFormat,
+  CvatImportResult,
+  CvatLabelDefinition,
+  QualityStatus,
+} from '@/types/api'
 
 const props = defineProps<{
   datasetId: string
@@ -14,8 +21,19 @@ const emit = defineEmits<{
 }>()
 
 const exportScope = ref<CocoExportScope>('provisional')
+const exportQuality = ref<'' | QualityStatus>('')
+const classesFormat = ref<CvatClassesFormat>('cvat_json')
+
 const exporting = ref(false)
+const exportingBundle = ref(false)
+const exportingLabels = ref(false)
+const exportingClasses = ref(false)
+
 const lastExport = ref<CocoDatasetJson | null>(null)
+const lastBundleFilename = ref<string | null>(null)
+const lastClassesFilename = ref<string | null>(null)
+const cvatLabelsPreview = ref<CvatLabelDefinition[] | null>(null)
+const copiedLabels = ref(false)
 const showCvatGuide = ref(false)
 
 const importing = ref(false)
@@ -28,9 +46,8 @@ const importResult = ref<CvatImportResult | null>(null)
 const errorMessage = ref<string | null>(null)
 const apiError = ref<FormattedApiError | null>(null)
 
-function triggerJsonDownload(filename: string, data: unknown): void {
+function triggerBlobDownload(filename: string, blob: Blob): void {
   if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
@@ -41,20 +58,90 @@ function triggerJsonDownload(filename: string, data: unknown): void {
   URL.revokeObjectURL(url)
 }
 
+function triggerJsonDownload(filename: string, data: unknown): void {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+  triggerBlobDownload(filename, blob)
+}
+
 async function handleExport(): Promise<void> {
   if (!props.datasetId) return
   exporting.value = true
   errorMessage.value = null
   apiError.value = null
   try {
-    const coco = await apiClient.exportCoco(props.datasetId, exportScope.value)
+    const qualityFilter = exportQuality.value || undefined
+    const coco = await apiClient.exportCoco(props.datasetId, exportScope.value, qualityFilter)
     lastExport.value = coco
-    triggerJsonDownload(`m24_${props.datasetId}_${exportScope.value}_coco.json`, coco)
+    const suffix = qualityFilter ? `_${qualityFilter.toLowerCase()}` : ''
+    triggerJsonDownload(`m24_${props.datasetId}_${exportScope.value}${suffix}_coco.json`, coco)
   } catch (err) {
     apiError.value = formatActiveLearningError(err, 'Export COCO thất bại.')
     errorMessage.value = apiError.value.message
   } finally {
     exporting.value = false
+  }
+}
+
+async function handleExportBundle(): Promise<void> {
+  if (!props.datasetId) return
+  exportingBundle.value = true
+  errorMessage.value = null
+  apiError.value = null
+  try {
+    const qualityFilter = exportQuality.value || undefined
+    const file = await apiClient.exportCvatBundle(props.datasetId, exportScope.value, qualityFilter)
+    lastBundleFilename.value = file.filename
+    triggerBlobDownload(file.filename, file.blob)
+  } catch (err) {
+    apiError.value = formatActiveLearningError(err, 'Tải gói ZIP CVAT Bundle thất bại.')
+    errorMessage.value = apiError.value.message
+  } finally {
+    exportingBundle.value = false
+  }
+}
+
+async function handleExportCvatLabels(): Promise<void> {
+  if (!props.datasetId) return
+  exportingLabels.value = true
+  copiedLabels.value = false
+  errorMessage.value = null
+  apiError.value = null
+  try {
+    const labels = await apiClient.exportCvatLabels(props.datasetId)
+    cvatLabelsPreview.value = labels
+    triggerJsonDownload(`m24_${props.datasetId}_cvat_labels.json`, labels)
+  } catch (err) {
+    apiError.value = formatActiveLearningError(err, 'Xuất CVAT Labels JSON thất bại.')
+    errorMessage.value = apiError.value.message
+  } finally {
+    exportingLabels.value = false
+  }
+}
+
+async function handleCopyCvatLabels(): Promise<void> {
+  if (!cvatLabelsPreview.value || typeof navigator === 'undefined' || !navigator.clipboard) return
+  try {
+    await navigator.clipboard.writeText(JSON.stringify(cvatLabelsPreview.value, null, 2))
+    copiedLabels.value = true
+  } catch {
+    copiedLabels.value = false
+  }
+}
+
+async function handleExportClasses(): Promise<void> {
+  if (!props.datasetId) return
+  exportingClasses.value = true
+  errorMessage.value = null
+  apiError.value = null
+  try {
+    const file = await apiClient.exportClasses(props.datasetId, classesFormat.value)
+    lastClassesFilename.value = file.filename
+    triggerBlobDownload(file.filename, file.blob)
+  } catch (err) {
+    apiError.value = formatActiveLearningError(err, 'Tải file danh sách class thất bại.')
+    errorMessage.value = apiError.value.message
+  } finally {
+    exportingClasses.value = false
   }
 }
 
@@ -103,8 +190,8 @@ async function handleImport(): Promise<void> {
       <div>
         <h3 style="margin-bottom: 3px">Vòng lặp Convert &amp; CVAT Import / Human Correction</h3>
         <span class="muted" style="font-size: 12.5px">
-          Chuẩn v1 + v2 (<code>N05</code>): Xuất COCO 1.0 giữ mapping
-          <code>m24_image_uuid</code>/<code>m24_version_id</code>; chỉ khi tích
+          Chuẩn v1 + v2 (<code>N05</code>): Xuất COCO 1.0 (<code>category_id 1..N</code>), trọn bộ
+          CVAT <code>.zip</code>, hoặc <code>cvat_labels.json</code>; chỉ khi tích
           <strong>xác nhận toàn ảnh (<code>confirm_full_image=true</code>)</strong> mới tạo
           <code>VERIFIED</code> &amp; nhãn lỗi <code>y</code>.
         </span>
@@ -117,9 +204,9 @@ async function handleImport(): Promise<void> {
     <div v-if="showCvatGuide" class="alert-info" style="margin-bottom: 14px">
       <strong>Quy trình chuẩn CVAT (COCO 1.0 — v2 Active Learning):</strong>
       <ol style="margin: 6px 0 0; padding-left: 18px">
-        <li>Chọn <code>provisional</code> bên trái và bấm <strong>Export COCO 1.0 JSON</strong> để tải file <code>.json</code> có sẵn mapping <code>m24_image_uuid</code> &amp; <code>m24_version_id</code>.</li>
-        <li>Trên CVAT: mở Task chứa bộ ảnh → <em>Actions → Upload annotations → COCO 1.0</em> → người duyệt kiểm tra <strong>toàn bộ ảnh</strong>, sửa/thêm/xóa box.</li>
-        <li>Trên CVAT: <em>Actions → Export task dataset → COCO 1.0</em>, tải file <code>.json</code> vào ô <strong>Import Review từ CVAT</strong> bên phải. Nếu chưa kiểm toàn ảnh, bỏ tích <code>confirm_full_image</code> để chỉ lưu nháp <code>PROVISIONAL</code>; chỉ tích khi đã kiểm toàn ảnh để tạo <code>VERIFIED</code> &amp; sinh nhãn lỗi <code>y</code>.</li>
+        <li>Bấm <strong>Tải trọn bộ CVAT (.zip)</strong> (gồm sẵn <code>annotations/instances_default.json</code>, <code>cvat_labels.json</code>, <code>classes.txt</code>, <code>class_map.json</code>) hoặc tải riêng <strong>CVAT Labels JSON</strong> để dán vào <em>Labels → Raw</em> khi tạo Task CVAT.</li>
+        <li>Trên CVAT: mở Task chứa bộ ảnh → <em>Actions → Upload annotations → COCO 1.0</em> → chọn <code>instances_default.json</code> → người duyệt kiểm tra <strong>toàn bộ ảnh</strong>, sửa/thêm/xóa box.</li>
+        <li>Trên CVAT: <em>Actions → Export task dataset → COCO 1.0</em>, tải file <code>.json</code> vào ô <strong>Import Review từ CVAT</strong> bên phải. Bỏ tích <code>confirm_full_image</code> để lưu nháp <code>PROVISIONAL</code>; chỉ tích khi đã kiểm toàn ảnh để tạo <code>VERIFIED</code> &amp; sinh nhãn lỗi <code>y</code>.</li>
       </ol>
     </div>
 
@@ -132,31 +219,112 @@ async function handleImport(): Promise<void> {
 
     <div class="grid-2">
       <div class="subpanel">
-        <h4>1. Convert &amp; Export COCO 1.0 cho CVAT</h4>
+        <h4>1. Convert &amp; Export cho CVAT (COCO 1.0 / ZIP Bundle / Labels)</h4>
         <div class="form-row" style="margin-bottom: 10px">
           <div class="field" style="flex: 1 1 160px">
             <label for="coco-scope-select">Phạm vi xuất nhãn</label>
-            <select id="coco-scope-select" v-model="exportScope" :disabled="exporting">
+            <select id="coco-scope-select" v-model="exportScope" :disabled="exporting || exportingBundle">
               <option value="provisional">provisional (nhãn máy đề xuất → sửa trên CVAT)</option>
               <option value="verified">verified (chỉ nhãn đã con người xác minh)</option>
               <option value="all">all (toàn bộ ảnh mới nhất)</option>
             </select>
           </div>
+          <div class="field" style="min-width: 145px">
+            <label for="coco-quality-select">Lọc Quality Status</label>
+            <select
+              id="coco-quality-select"
+              v-model="exportQuality"
+              :disabled="exporting || exportingBundle"
+              data-testid="coco-quality-select"
+            >
+              <option value="">Tất cả chất lượng</option>
+              <option value="NEEDS_REVIEW">NEEDS_REVIEW (cần sửa)</option>
+              <option value="PASS">PASS (đạt)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="export-actions" style="margin-bottom: 10px">
           <button
             type="button"
-            class="btn btn-primary"
+            class="btn btn-primary btn-sm"
             data-testid="export-coco-btn"
             :disabled="exporting || !datasetId"
             @click="handleExport"
           >
             {{ exporting ? 'Đang chuyển đổi...' : 'Export COCO 1.0 JSON' }}
           </button>
+          <button
+            type="button"
+            class="btn btn-sm"
+            data-testid="export-cvat-bundle-btn"
+            :disabled="exportingBundle || !datasetId"
+            @click="handleExportBundle"
+          >
+            {{ exportingBundle ? 'Đang đóng gói...' : 'Tải trọn bộ CVAT (.zip)' }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm"
+            data-testid="export-cvat-labels-btn"
+            :disabled="exportingLabels || !datasetId"
+            @click="handleExportCvatLabels"
+          >
+            {{ exportingLabels ? 'Đang xuất...' : 'CVAT Labels JSON' }}
+          </button>
         </div>
 
-        <div v-if="lastExport" class="export-meta" data-testid="export-coco-summary">
+        <div class="classes-row">
+          <select
+            v-model="classesFormat"
+            aria-label="Định dạng file classes"
+            :disabled="exportingClasses"
+            data-testid="classes-format-select"
+          >
+            <option value="cvat_json">cvat_labels.json (CVAT Labels → Raw)</option>
+            <option value="txt">classes.txt (1 lớp / dòng)</option>
+            <option value="map">class_map.json (0..9 BDD100K)</option>
+          </select>
+          <button
+            type="button"
+            class="btn btn-sm"
+            data-testid="export-classes-btn"
+            :disabled="exportingClasses || !datasetId"
+            @click="handleExportClasses"
+          >
+            {{ exportingClasses ? 'Đang tải...' : 'Tải file Classes' }}
+          </button>
+        </div>
+
+        <div v-if="lastExport" class="export-meta" data-testid="export-coco-summary" style="margin-top: 10px">
           <span class="badge badge-verified">{{ lastExport.images.length }} ảnh</span>
           <span class="badge badge-info">{{ lastExport.annotations.length }} annotations (xywh)</span>
           <span class="badge badge-neutral">{{ lastExport.categories.length }} lớp BDD100K</span>
+        </div>
+
+        <div
+          v-if="lastBundleFilename || lastClassesFilename"
+          class="export-meta"
+          data-testid="export-extra-summary"
+          style="margin-top: 8px"
+        >
+          <span v-if="lastBundleFilename" class="badge badge-verified mono">
+            ZIP: {{ lastBundleFilename }}
+          </span>
+          <span v-if="lastClassesFilename" class="badge badge-info mono">
+            Classes: {{ lastClassesFilename }}
+          </span>
+        </div>
+
+        <div v-if="cvatLabelsPreview" class="labels-preview" data-testid="cvat-labels-preview">
+          <div class="labels-preview-head">
+            <span class="muted" style="font-size: 11.5px">
+              Đã xuất <strong>{{ cvatLabelsPreview.length }}</strong> nhãn chuẩn CVAT Raw Labels
+            </span>
+            <button type="button" class="btn btn-sm" @click="handleCopyCvatLabels">
+              {{ copiedLabels ? 'Đã sao chép' : 'Copy JSON cho CVAT Raw' }}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -264,6 +432,39 @@ async function handleImport(): Promise<void> {
 .subpanel h4 {
   margin: 0 0 10px;
   font-size: 13.5px;
+}
+
+.export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.classes-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.classes-row select {
+  flex: 1 1 200px;
+}
+
+.labels-preview {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.labels-preview-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .cvat-options {

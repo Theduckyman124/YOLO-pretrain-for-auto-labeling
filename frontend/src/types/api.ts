@@ -328,6 +328,21 @@ export interface MetricsSummary {
 
 export type CocoExportScope = 'provisional' | 'verified' | 'all'
 
+export type CvatClassesFormat = 'cvat_json' | 'txt' | 'map'
+
+export interface CvatLabelDefinition {
+  name: string
+  color: string
+  type: string
+  attributes: unknown[]
+}
+
+export interface DownloadedFile {
+  blob: Blob
+  filename: string
+  contentType: string
+}
+
 export interface CocoImage {
   id: number
   file_name: string

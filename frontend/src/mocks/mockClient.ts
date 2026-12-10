@@ -9,11 +9,14 @@ import type {
   CreateAnnotationVersionPayload,
   CreateBenchmarkPayload,
   CreateJobPayload,
+  CvatClassesFormat,
   CvatImportError,
   CvatImportOptions,
   CvatImportResult,
+  CvatLabelDefinition,
   Dataset,
   DatasetUploadPayload,
+  DownloadedFile,
   HealthResponse,
   ImageAnnotationsResponse,
   ImageItem,
@@ -23,6 +26,7 @@ import type {
   MemoryStat,
   MetricsSummary,
   PipelineState,
+  QualityStatus,
   ReviewEventResponse,
   ReviewSubmitPayload,
   RiskBucket,
@@ -619,14 +623,19 @@ export class MockApiClient {
     return response
   }
 
-  async exportCoco(datasetId: string, scope: CocoExportScope): Promise<CocoDatasetJson> {
+  async exportCoco(
+    datasetId: string,
+    scope: CocoExportScope,
+    qualityStatus?: QualityStatus,
+  ): Promise<CocoDatasetJson> {
     const dataset = this.datasets.find((d) => d.id === datasetId) ?? this.datasets[0]
     const classMap = dataset?.class_map ?? BDD100K_CLASS_MAP
     const dsImages = await this.listDatasetImages(datasetId)
 
     const filteredImages = dsImages.filter((img) => {
-      if (scope === 'verified') return img.label_status === 'VERIFIED'
-      if (scope === 'provisional') return img.label_status === 'PROVISIONAL'
+      if (scope === 'verified' && img.label_status !== 'VERIFIED') return false
+      if (scope === 'provisional' && img.label_status !== 'PROVISIONAL') return false
+      if (qualityStatus && img.quality_status && img.quality_status !== qualityStatus) return false
       return true
     })
 
@@ -687,6 +696,78 @@ export class MockApiClient {
       images: cocoImages,
       categories,
       annotations,
+    }
+  }
+
+  async exportCvatLabels(datasetId: string): Promise<CvatLabelDefinition[]> {
+    const dataset = this.datasets.find((d) => d.id === datasetId) ?? this.datasets[0]
+    const classMap = dataset?.class_map ?? BDD100K_CLASS_MAP
+    const palette = [
+      '#e6194b',
+      '#3cb44b',
+      '#4363d8',
+      '#f58231',
+      '#911eb4',
+      '#42d4f4',
+      '#f032e6',
+      '#bfef45',
+      '#fabed4',
+      '#469990',
+    ]
+    return Object.entries(classMap)
+      .sort(([a], [b]) => Number(a) - Number(b))
+      .map(([, name], idx) => ({
+        name,
+        color: palette[idx % palette.length],
+        type: 'rectangle',
+        attributes: [],
+      }))
+  }
+
+  async exportClasses(
+    datasetId: string,
+    format: CvatClassesFormat = 'cvat_json',
+  ): Promise<DownloadedFile> {
+    const dataset = this.datasets.find((d) => d.id === datasetId) ?? this.datasets[0]
+    const classMap = dataset?.class_map ?? BDD100K_CLASS_MAP
+    if (format === 'txt') {
+      const content =
+        Object.entries(classMap)
+          .sort(([a], [b]) => Number(a) - Number(b))
+          .map(([, name]) => name)
+          .join('\n') + '\n'
+      return {
+        blob: new Blob([content], { type: 'text/plain;charset=utf-8' }),
+        filename: `m24_${dataset?.name ?? datasetId}_classes.txt`,
+        contentType: 'text/plain; charset=utf-8',
+      }
+    }
+    if (format === 'map') {
+      return {
+        blob: new Blob([JSON.stringify(classMap, null, 2)], { type: 'application/json' }),
+        filename: `m24_${dataset?.name ?? datasetId}_class_map.json`,
+        contentType: 'application/json',
+      }
+    }
+    const labels = await this.exportCvatLabels(datasetId)
+    return {
+      blob: new Blob([JSON.stringify(labels, null, 2)], { type: 'application/json' }),
+      filename: `m24_${dataset?.name ?? datasetId}_cvat_labels.json`,
+      contentType: 'application/json',
+    }
+  }
+
+  async exportCvatBundle(
+    datasetId: string,
+    scope: CocoExportScope,
+    qualityStatus?: QualityStatus,
+  ): Promise<DownloadedFile> {
+    const coco = await this.exportCoco(datasetId, scope, qualityStatus)
+    const suffix = qualityStatus ? `_${qualityStatus.toLowerCase()}` : ''
+    return {
+      blob: new Blob([JSON.stringify(coco, null, 2)], { type: 'application/zip' }),
+      filename: `m24_${datasetId}_${scope}${suffix}_cvat.zip`,
+      contentType: 'application/zip',
     }
   }
 

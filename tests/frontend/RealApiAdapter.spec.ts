@@ -509,5 +509,70 @@ describe('Real FastAPI Adapter (contracts/api_contract.md 1-to-1 verification)',
     expect(listed).toHaveLength(1)
     expect(listed[0].unavailable_tools).toEqual(['DINO'])
   })
+
+  it('calls GET /export/cvat-labels, GET /export/classes, GET /export/cvat-bundle, and quality_status filter on /export/coco', async () => {
+    const dsId = '11111111-1111-4111-8111-111111111111'
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        mockJsonResponse({
+          info: { description: 'M24', version: '1.2', date_created: '2026-12-10', dataset_id: dsId, scope: 'provisional' },
+          images: [],
+          categories: [{ id: 1, name: 'bike' }],
+          annotations: [],
+        }),
+      )
+      .mockResolvedValueOnce(
+        mockJsonResponse([
+          { name: 'bike', color: '#e6194b', type: 'rectangle', attributes: [] },
+          { name: 'car', color: '#4363d8', type: 'rectangle', attributes: [] },
+        ]),
+      )
+      .mockResolvedValueOnce(
+        new Response('bike\ncar\n', {
+          status: 200,
+          headers: {
+            'Content-Type': 'text/plain; charset=utf-8',
+            'Content-Disposition': 'attachment; filename="m24_demo_classes.txt"',
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(new Uint8Array([80, 75, 3, 4]), {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/zip',
+            'Content-Disposition': 'attachment; filename="m24_demo_provisional_needs_review_cvat.zip"',
+          },
+        }),
+      )
+
+    const coco = await apiClient.exportCoco(dsId, 'provisional', 'NEEDS_REVIEW')
+    expect(coco.categories[0].id).toBe(1)
+
+    const labels = await apiClient.exportCvatLabels(dsId)
+    expect(labels).toHaveLength(2)
+    expect(labels[0].name).toBe('bike')
+
+    const classesFile = await apiClient.exportClasses(dsId, 'txt')
+    expect(classesFile.filename).toBe('m24_demo_classes.txt')
+    expect(classesFile.contentType).toContain('text/plain')
+
+    const bundleFile = await apiClient.exportCvatBundle(dsId, 'provisional', 'NEEDS_REVIEW')
+    expect(bundleFile.filename).toBe('m24_demo_provisional_needs_review_cvat.zip')
+    expect(bundleFile.contentType).toBe('application/zip')
+
+    expect(fetchSpy).toHaveBeenCalledTimes(4)
+    expect(String(fetchSpy.mock.calls[0][0])).toContain(
+      `/datasets/${dsId}/export/coco?scope=provisional&quality_status=NEEDS_REVIEW`,
+    )
+    expect(String(fetchSpy.mock.calls[1][0])).toContain(`/datasets/${dsId}/export/cvat-labels`)
+    expect(String(fetchSpy.mock.calls[2][0])).toContain(
+      `/datasets/${dsId}/export/classes?format=txt&download=true`,
+    )
+    expect(String(fetchSpy.mock.calls[3][0])).toContain(
+      `/datasets/${dsId}/export/cvat-bundle?scope=provisional&quality_status=NEEDS_REVIEW`,
+    )
+  })
 })
 

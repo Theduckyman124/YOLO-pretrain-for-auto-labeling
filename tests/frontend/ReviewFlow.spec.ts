@@ -189,5 +189,24 @@ describe('A2-04: Review Queue, Box Editor, Idempotency & CVAT COCO Round-Trip', 
     expect(res.label_status).toBe('VERIFIED')
     expect(res.memory_updated).toBe(false)
   })
+
+  it('exports CVAT ZIP bundle, CVAT Raw Labels JSON, and classes.txt from CocoImportExport UI', async () => {
+    const wrapper = mount(CocoImportExport, {
+      props: { datasetId: 'ds-bdd100k-demo-30' },
+    })
+
+    await wrapper.find('[data-testid="export-cvat-bundle-btn"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="export-extra-summary"]').text()).toContain('_cvat.zip')
+
+    await wrapper.find('[data-testid="export-cvat-labels-btn"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="cvat-labels-preview"]').text()).toContain('10')
+
+    await wrapper.find('[data-testid="classes-format-select"]').setValue('txt')
+    await wrapper.find('[data-testid="export-classes-btn"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="export-extra-summary"]').text()).toContain('classes.txt')
+  })
 })
 
