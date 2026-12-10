@@ -1,7 +1,7 @@
 # BÁO CÁO NGHIỆM THU CUỐI CÙNG GIAI ĐOẠN v2 — ACTIVE LEARNING CHO CRITIC (DỰ ÁN M24)
 
 - **Đề tài:** Memory-Augmented Agentic AI for Self-Correcting Object Detection Annotation — **v2: Active Learning cho Critic**
-- **Tài liệu chuẩn đối chiếu:** `docs2/M24_Active_Learning_Dac_ta.docx`, `docs2/M24_Active_Learning_Phan_cong.xlsx`, `v2/v1-completed-handoff.md`
+- **Tài liệu chuẩn đối chiếu:** `docs2/M24_Active_Learning_Dac_ta.docx`, `docs2/M24_Active_Learning_Phan_cong.xlsx`, `plan-v2/v1-completed-handoff.md`
 - **Ngày lập báo cáo:** `YYYY-MM-DD`
 - **Người lập:** `agent-3` *(Backend Dev — Integration Owner)* — xác nhận cùng `agent-1` (AI Engineer) & `agent-2` (Frontend Dev — Vue 3)
 - **Branch / Commit nghiệm thu:** `main` (`<commit-hash>`)
@@ -54,7 +54,7 @@
 - *(Liệt kê trung thực lỗi còn mở, mức độ ảnh hưởng và link tới `docs/known_limitations.md`)*
 
 ## 6. Đánh giá chất lượng code
-- Tuân thủ kiến trúc module & ranh giới phân quyền file (`v2/AGENT_RULES.md`): ...
+- Tuân thủ kiến trúc module & ranh giới phân quyền file (`plan-v2/AGENT_RULES.md`): ...
 - Tình trạng lint, type-check, unit/integration coverage: ...
 - Điểm mạnh & nợ kỹ thuật cần xử lý tiếp theo: ...
 

@@ -1,21 +1,21 @@
-# v2/PLAN.MD — KẾ HOẠCH ĐIỀU PHỐI CẬP NHẬT HỆ THỐNG M24 v2 (3 AI AGENTS — ACTIVE LEARNING CHO CRITIC)
+# plan-v2/PLAN.MD — KẾ HOẠCH ĐIỀU PHỐI CẬP NHẬT HỆ THỐNG M24 v2 (3 AI AGENTS — ACTIVE LEARNING CHO CRITIC)
 
 > **Tài liệu điều phối trung tâm giai đoạn v2 (Single Source of Truth)** cho dự án **M24: Memory-Augmented Agentic AI for Self-Correcting Object Detection Annotation — Bản cập nhật v2: Active Learning cho Critic**.
-> **Nguyên tắc tách bản v1 / v2:** Toàn bộ kế hoạch, quy tắc, bảng tiến độ và báo cáo của v2 nằm riêng trong thư mục `v2/`. **Tuyệt đối không chỉnh sửa hoặc ghi đè** các tài liệu bản v1 ở thư mục gốc (`plan.md`, `AGENT_RULES.md`, `TASK_BOARD.md`, `report/`).
+> **Nguyên tắc tách bản v1 / v2:** Toàn bộ kế hoạch, quy tắc, bảng tiến độ và báo cáo của v2 nằm riêng trong thư mục `plan-v2/`. **Tuyệt đối không chỉnh sửa hoặc ghi đè** các tài liệu bản v1 trong thư mục `plan-v1/` (`plan-v1/plan.md`, `plan-v1/AGENT_RULES.md`, `plan-v1/TASK_BOARD.md`, `plan-v1/report/`).
 
 > [!IMPORTANT]
 > **YÊU CẦU BẮT BUỘC TRƯỚC KHI CODE (PRE-FLIGHT CHECKLIST CHO CẢ 3 AI AGENT)**
 > Trước khi viết bất kỳ dòng code nào cho bản cập nhật v2, **`agent-1`**, **`agent-2`** và **`agent-3`** **BẮT BUỘC phải đọc kỹ toàn bộ 4 nhóm tài liệu sau** để bám sát 100% luồng nghiệp vụ và không phá vỡ hệ thống v1 đang chạy trên `main` (`d00ba8b`):
-> 1. **Báo cáo bàn giao hiện trạng v1 (`v2/v1-completed-handoff.md`):** Nắm chính xác toàn bộ những gì 3 agent đã hoàn thành ở v1 (10 bảng PostgreSQL 16 + 2 trigger khóa `v0`, 26 OpenAPI routes, 5 màn hình Vue.js 3, weights `best-mvp.pt`, bộ test hiện có và 5 cảnh báo kỹ thuật như cấm sửa `source-tool/`).
+> 1. **Báo cáo bàn giao hiện trạng v1 (`plan-v2/v1-completed-handoff.md`):** Nắm chính xác toàn bộ những gì 3 agent đã hoàn thành ở v1 (10 bảng PostgreSQL 16 + 2 trigger khóa `v0`, 26 OpenAPI routes, 5 màn hình Vue.js 3, weights `best-mvp.pt`, bộ test hiện có và 5 cảnh báo kỹ thuật như cấm sửa `source-tool/`).
 > 2. **Tài liệu đặc tả gốc v1 (`docs/` — CHỈ ĐỌC / READ-ONLY):**
 >    - `docs/M24 - MVP.docx` — Luồng 6 bước v1, `v0` bất biến, 4 cờ Critic, vòng lặp CVAT COCO.
 >    - `docs/M24_MVP_2_ngay_BE_FE.xlsx` — Đặc tả phân rã v1 & 16 tiêu chí `AC01`–`AC16`.
 > 3. **Tài liệu đặc tả cập nhật v2 (`docs2/` — CHỈ ĐỌC / READ-ONLY — Nguồn chuẩn cho v2):**
 >    - `docs2/M24_Active_Learning_Dac_ta.docx` — Đặc tả triển khai **Active Learning cho Critic (`v1.0`)**: công thức heuristic `0–100`, chọn `top-risk + audit` theo ngân sách `B` & `seed`, ghép box `1–1` tạo nhãn lỗi `y`, học lại Logistic Regression + gate `cal`, phiên bản/rollback và đánh giá `yield@B`/`recall@B`.
 >    - `docs2/M24_Active_Learning_Phan_cong.xlsx` — Phân công **17 task `T01`–`T17` (166 giờ, `D1`–`D12`, tối đa 8h/agent/ngày)** và **10 tiêu chí nghiệm thu `N01`–`N10`**.
-> 4. **Tài liệu điều phối v2 & Hợp đồng dùng chung:** `v2/README.md`, `v2/plan.md`, `v2/AGENT_RULES.md`, `v2/TASK_BOARD.md`, `contracts/api_contract.md`, `contracts/class_map.json`.
+> 4. **Tài liệu điều phối v2 & Hợp đồng dùng chung:** `plan-v2/README.md`, `plan-v2/plan.md`, `plan-v2/AGENT_RULES.md`, `plan-v2/TASK_BOARD.md`, `contracts/api_contract.md`, `contracts/class_map.json`.
 >
-> **Lưu ý:** Toàn bộ file trong `docs/`, `docs2/` và bộ tài liệu lịch sử v1 ở gốc repo (`plan.md`, `AGENT_RULES.md`, `TASK_BOARD.md`, `report/`) là **CHỈ ĐỌC (READ-ONLY)** — tuyệt đối không chỉnh sửa, di chuyển hay xóa.
+> **Lưu ý:** Toàn bộ file trong `docs/`, `docs2/` và bộ tài liệu lịch sử v1 trong `plan-v1/` (`plan-v1/plan.md`, `plan-v1/AGENT_RULES.md`, `plan-v1/TASK_BOARD.md`, `plan-v1/report/`) là **CHỈ ĐỌC (READ-ONLY)** — tuyệt đối không chỉnh sửa, di chuyển hay xóa.
 
 ---
 
@@ -23,9 +23,9 @@
 
 | Agent | Vai trò chính thức | Phạm vi cốt lõi v2 (trên nền v1 đã hoàn tất) | Giờ công v2 | Integration Owner? | Nhánh / Worktree v2 | Báo cáo ngày v2 |
 |---|---|---|---|---:|---|---|
-| **`agent-1`** *(AI Developer 1)* | **AI Engineer** | Trích đặc trưng cấp ảnh từ `v0` (`T02`), chấm điểm heuristic `0–100` & lý do (`T03`), chọn `top-risk + audit` theo `B/seed` (`T04`), ghép box `1–1` (`IoU >= 0.5`) tạo nhãn lỗi `y` từ `VERIFIED` (`T10`), học lại Critic Logistic Regression + gate dữ liệu/`cal` (`T13`), benchmark offline `random (5 seed) / heuristic / Critic học lại` tính `yield@B` & `recall@B` (`T14`) | **56h** *(6 task)* | Không | `feature/agent-1-v2-...` (`..\m24-v2-agent-1`) | `v2/report/YYYY-MM-DD/agent-1.md` |
-| **`agent-2`** *(AI Developer 2)* | **Frontend Dev (Vue.js 3 / TS)** | Toàn bộ giao diện v2 trên **Vue.js 3 (`<script setup lang="ts">`) + TypeScript + Vite** (giữ phong cách **Light-First Neutral Studio** & Zoom/Pan SVG `1:1` sắc nét; **tuyệt đối không dùng React**): màn danh sách chọn ảnh vòng học với fixture (`T07`), màn review & đối chiếu phiên bản `v0`/candidate/`VERIFIED` (`T08`), nối 100% API `/al/*` thật + xử lý lỗi `409`/`422`/retry (`T11`), màn kết quả các vòng, phiên bản Critic & benchmark (`T15`) | **40h** *(4 task)* | Không | `feature/agent-2-v2-...` (`..\m24-v2-agent-2`) | `v2/report/YYYY-MM-DD/agent-2.md` |
-| **`agent-3`** *(AI Developer 3)* | **Backend Dev** | Chốt contract v2/split/ngưỡng/fixture (`T01`), **PostgreSQL 16** migration `0002_active_learning.py` & khóa `v0`/review mở (`T05`), API vòng `/al/rounds` + worker chấm điểm/chọn ảnh có checkpoint/retry (`T06`), liên kết review Web/CVAT `409`/`422`/idempotency + sinh `VERIFIED` & feedback (`T09`), worker học lại + snapshot loại `test` + `CriticVersion`/rollback (`T12`), tích hợp E2E ≥30 ảnh 2 vòng & regression v1 (`T16`), đóng gói bàn giao & nghiệm thu `N01`–`N10` (`T17`) | **70h** *(7 task)* | **CÓ — Integration Owner** | `feature/agent-3-v2-...` (`..\m24-v2-agent-3`) | `v2/report/YYYY-MM-DD/agent-3.md` + `daily-summary.md` |
+| **`agent-1`** *(AI Developer 1)* | **AI Engineer** | Trích đặc trưng cấp ảnh từ `v0` (`T02`), chấm điểm heuristic `0–100` & lý do (`T03`), chọn `top-risk + audit` theo `B/seed` (`T04`), ghép box `1–1` (`IoU >= 0.5`) tạo nhãn lỗi `y` từ `VERIFIED` (`T10`), học lại Critic Logistic Regression + gate dữ liệu/`cal` (`T13`), benchmark offline `random (5 seed) / heuristic / Critic học lại` tính `yield@B` & `recall@B` (`T14`) | **56h** *(6 task)* | Không | `feature/agent-1-v2-...` (`..\m24-v2-agent-1`) | `plan-v2/report/YYYY-MM-DD/agent-1.md` |
+| **`agent-2`** *(AI Developer 2)* | **Frontend Dev (Vue.js 3 / TS)** | Toàn bộ giao diện v2 trên **Vue.js 3 (`<script setup lang="ts">`) + TypeScript + Vite** (giữ phong cách **Light-First Neutral Studio** & Zoom/Pan SVG `1:1` sắc nét; **tuyệt đối không dùng React**): màn danh sách chọn ảnh vòng học với fixture (`T07`), màn review & đối chiếu phiên bản `v0`/candidate/`VERIFIED` (`T08`), nối 100% API `/al/*` thật + xử lý lỗi `409`/`422`/retry (`T11`), màn kết quả các vòng, phiên bản Critic & benchmark (`T15`) | **40h** *(4 task)* | Không | `feature/agent-2-v2-...` (`..\m24-v2-agent-2`) | `plan-v2/report/YYYY-MM-DD/agent-2.md` |
+| **`agent-3`** *(AI Developer 3)* | **Backend Dev** | Chốt contract plan-v2/split/ngưỡng/fixture (`T01`), **PostgreSQL 16** migration `0002_active_learning.py` & khóa `v0`/review mở (`T05`), API vòng `/al/rounds` + worker chấm điểm/chọn ảnh có checkpoint/retry (`T06`), liên kết review Web/CVAT `409`/`422`/idempotency + sinh `VERIFIED` & feedback (`T09`), worker học lại + snapshot loại `test` + `CriticVersion`/rollback (`T12`), tích hợp E2E ≥30 ảnh 2 vòng & regression v1 (`T16`), đóng gói bàn giao & nghiệm thu `N01`–`N10` (`T17`) | **70h** *(7 task)* | **CÓ — Integration Owner** | `feature/agent-3-v2-...` (`..\m24-v2-agent-3`) | `plan-v2/report/YYYY-MM-DD/agent-3.md` + `daily-summary.md` |
 
 - **Lộ trình thực thi v2 (`docs2/M24_Active_Learning_Phan_cong.xlsx` — 12 ngày làm việc tương đối `D1`–`D12`, 166 giờ, tối đa 8h/agent/ngày):**
   - **D1 (`AL-M0`):** `T01` — Chốt contract v2, JSON fixtures, manifest `train/cal/test` theo nhóm nguồn, `class_map` và cấu hình khởi tạo (`E/L/M/D/Q`, `B`, `seed`).
@@ -48,7 +48,7 @@
 
 ### 1.1. Tóm tắt hiện trạng thực tế trên `main` (`d00ba8b`)
 
-> Chi tiết đầy đủ theo từng module, 10 bảng DB, 26 OpenAPI route, 5 màn hình Vue 3 và bằng chứng test xem tại [`v2/v1-completed-handoff.md`](v1-completed-handoff.md).
+> Chi tiết đầy đủ theo từng module, 10 bảng DB, 26 OpenAPI route, 5 màn hình Vue 3 và bằng chứng test xem tại [`plan-v2/v1-completed-handoff.md`](v1-completed-handoff.md).
 
 | Hạng mục | Hiện trạng thực tế trên `main` (`d00ba8b`) | Ý nghĩa / Lưu ý cho giai đoạn v2 |
 |---|---|---|
@@ -129,10 +129,9 @@
 YOLO-pretrain-for-auto-labeling/
 ├── docs/                                    # [READ-ONLY] Đặc tả gốc v1
 ├── docs2/                                   # [READ-ONLY] Đặc tả gốc v2 (Active Learning)
-├── plan.md, AGENT_RULES.md, TASK_BOARD.md   # [READ-ONLY] Tài liệu lịch sử bản v1
-├── report/                                  # [READ-ONLY] Báo cáo lịch sử bản v1
+├── plan-v1/                                 # [READ-ONLY] Toàn bộ kế hoạch & báo cáo lịch sử bản v1
 ├── source-tool/                             # [CẤM ĐỤNG] Bản sao cũ dư từ PR #2
-├── v2/                                      # THƯ MỤC ĐIỀU PHỐI RIÊNG GIAI ĐOẠN v2 [agent-3 IO quản lý]
+├── plan-v2/                                      # THƯ MỤC ĐIỀU PHỐI RIÊNG GIAI ĐOẠN v2 [agent-3 IO quản lý]
 │   ├── README.md                            # Hướng dẫn khởi động & thứ tự đọc v2
 │   ├── v1-completed-handoff.md              # Báo cáo bàn giao hiện trạng v1 (d00ba8b)
 │   ├── plan.md, AGENT_RULES.md, TASK_BOARD.md
@@ -203,7 +202,7 @@ YOLO-pretrain-for-auto-labeling/
 | 9 | Worker học lại `/al/train`, Snapshot `train/cal` (loại `test`), `CriticVersion` Registry, Active Pointer & Rollback (`T12`) | Chưa triển khai (0%) | `backend/` | `agent-3` |
 | 10 | Benchmark Offline `random (5 seed)` vs `heuristic + audit` vs `Critic học lại + audit` (`yield@B`, `recall@B`, CSV) (`T14`) | Chưa triển khai (0%) | `ai_engine/active_learning/` | `agent-1` |
 | 11 | Frontend Vue 3: Queue vòng học, Review/Đối chiếu phiên bản, Nối API thật (`409`/`422`/retry) & Màn kết quả vòng/benchmark (`T07`, `T08`, `T11`, `T15`) | Chưa triển khai (0%) | `frontend/` | `agent-2` |
-| 12 | Kiểm thử E2E ≥30 ảnh 2 vòng (Web/CVAT), Regression v1 & Đóng gói bàn giao nghiệm thu `N01`–`N10` (`T16`, `T17`) | Chưa triển khai (0%) | `tests/e2e/`, `v2/report/`, `README.md` | `agent-3` (Integration Owner) |
+| 12 | Kiểm thử E2E ≥30 ảnh 2 vòng (Web/CVAT), Regression v1 & Đóng gói bàn giao nghiệm thu `N01`–`N10` (`T16`, `T17`) | Chưa triển khai (0%) | `tests/e2e/`, `plan-v2/report/`, `README.md` | `agent-3` (Integration Owner) |
 
 ### 1.5. 4 Điểm bắt buộc chốt tại mốc `AL-M0` (`T01` — Ngày `D1`)
 1. **Chốt hợp đồng API & DB chính thức:** Xác nhận endpoint tái dùng từ v1 (`POST /images/{id}/reviews`, `POST /datasets/{id}/import-review`) và endpoint mới `/al/rounds`, `/al/rounds/{id}`, `/al/rounds/{id}/queue`, `/al/train`, `/al/critic-versions`, `/al/critic-versions/{id}/rollback`.
@@ -219,7 +218,7 @@ YOLO-pretrain-for-auto-labeling/
 
 | Mốc | Thời điểm | Task trọng tâm | Gate / Điều kiện vượt qua | Người chủ trì |
 |---|---|---|---|---|
-| **AL-M0** | **D1** | `T01` | Cả 3 agent xác nhận đã đọc `v2/v1-completed-handoff.md`, `docs/`, `docs2/`; `agent-3` khóa `contracts/active_learning_contract.md`, `active_learning_interface.py`, JSON fixtures, `class_map`, manifest `train/cal/test` theo `source_group`, ngưỡng khởi tạo (`E/L/M/D/Q`, `B`, `seed`); tách 3 `git worktree` v2 | `agent-3` (cùng `agent-1`, `agent-2`) |
+| **AL-M0** | **D1** | `T01` | Cả 3 agent xác nhận đã đọc `plan-v2/v1-completed-handoff.md`, `docs/`, `docs2/`; `agent-3` khóa `contracts/active_learning_contract.md`, `active_learning_interface.py`, JSON fixtures, `class_map`, manifest `train/cal/test` theo `source_group`, ngưỡng khởi tạo (`E/L/M/D/Q`, `B`, `seed`); tách 3 `git worktree` v2 | `agent-3` (cùng `agent-1`, `agent-2`) |
 | **AL-IC1** | **Cuối D4** | `T02`–`T05`, `T07`–`T09` | AI có features + heuristic `0–100` + sampler `top/audit` pass unit test; PostgreSQL chạy sạch migration `0002` + khóa `v0`/`IN_REVIEW`; API Review Web/CVAT kiểm version (`409`/`422`) & idempotency tạo `VERIFIED`; FE Vue 3 xong màn Queue & màn Review chạy fixture | `agent-3` (Integration Owner) |
 | **AL-IC2** | **Cuối D8** | `T06`, `T10`–`T13` | API `/al/rounds` + worker chọn ảnh chạy thật, retry không trùng, tách khỏi `SAHI`/`DINO`; bộ ghép box `1–1` tạo nhãn `y` từ `VERIFIED`; FE tắt fixture nối 100% API thật xử lý `409`/`422`/retry; worker học lại + Logistic Regression + cổng dữ liệu/`cal` + `CriticVersion`/rollback chạy sạch (thiếu dữ liệu giữ bản cũ) | `agent-3` (Integration Owner) |
 | **AL-IC3** | **Cuối D10** | `T14`, `T15` | Script benchmark offline chạy trên cùng `test` frozen & `B` xuất CSV + báo cáo (`random 5 seed mean ± std`, `heuristic + audit`, `Critic học lại + audit`, thiếu GT ghi `Chưa kiểm tra`/`N/A`); FE xong màn Kết quả các vòng, version Critic & benchmark | `agent-1` + `agent-2` (`agent-3` kiểm soát) |
@@ -248,20 +247,20 @@ YOLO-pretrain-for-auto-labeling/
 
 | Agent | Vai trò & Module phụ trách v2 | File / Thư mục ĐƯỢC PHÉP chỉnh sửa | File / Thư mục TUYỆT ĐỐI KHÔNG tự ý sửa |
 |---|---|---|---|
-| **`agent-1`**<br>*(AI Developer 1 — AI Engineer)* | **Active Learning AI Core & Offline Benchmark (`T02`, `T03`, `T04`, `T10`, `T13`, `T14` — 56h):**<br>Trích đặc trưng `v0`, chấm điểm heuristic `0–100` & lý do, chọn mẫu `top-risk + audit`, ghép box `1–1` tạo nhãn `y`, học lại Logistic Regression + gate `train/cal`, benchmark `random (5 seed) / heuristic / Critic học lại` | - `ai_engine/**` *(trọng tâm `ai_engine/active_learning/**`)*<br>- `training/**`<br>- `tests/ai/**`<br>- `tests/fixtures/**`<br>- `tests/e2e/**` *(phối hợp kịch bản AI)*<br>- `docs/ai_benchmark.md`<br>- `v2/report/YYYY-MM-DD/agent-1.md` | - `docs/**`, `docs2/**` *(READ-ONLY)*<br>- Tài liệu gốc bản v1: `plan.md`, `AGENT_RULES.md`, `TASK_BOARD.md`, `report/**` *(READ-ONLY)*<br>- `source-tool/**` *(bản sao cũ, cấm đụng)*<br>- `contracts/**` *(chỉ đọc; gửi Change Request cho `agent-3`)*<br>- `backend/**`, `tests/backend/**`, `scripts/**`<br>- `frontend/**`, `tests/frontend/**`, `docs/demo_script.md`<br>- `v2/README.md`, `v2/plan.md`, `v2/AGENT_RULES.md`, `v2/TASK_BOARD.md`, `v2/v1-completed-handoff.md`, `README.md`, `docker-compose.yml`, `docs/known_limitations.md`<br>- `v2/report/YYYY-MM-DD/agent-2.md`, `agent-3.md`, `daily-summary.md` |
-| **`agent-2`**<br>*(AI Developer 2 — Frontend Dev)* | **Frontend Web App Vue.js 3 / TypeScript (`T07`, `T08`, `T11`, `T15` — 40h):**<br>Màn danh sách chọn ảnh vòng học (fixture), màn review & đối chiếu `v0`/candidate/`VERIFIED`, nối 100% API `/al/*` thật + xử lý `409`/`422`/retry, màn kết quả các vòng, version Critic & benchmark *(chỉ Vue 3, cấm React, không tự tính điểm ở client)* | - `frontend/**`<br>- `tests/frontend/**`<br>- `docs/demo_script.md`<br>- `v2/report/YYYY-MM-DD/agent-2.md` | - `docs/**`, `docs2/**` *(READ-ONLY)*<br>- Tài liệu gốc bản v1: `plan.md`, `AGENT_RULES.md`, `TASK_BOARD.md`, `report/**` *(READ-ONLY)*<br>- `source-tool/**` *(bản sao cũ, cấm đụng)*<br>- `contracts/**` *(chỉ đọc; đồng bộ sang `frontend/src/types/activeLearning.ts`)*<br>- `backend/**`, `tests/backend/**`, `scripts/**`<br>- `ai_engine/**`, `training/**`, `tests/ai/**`, `tests/fixtures/**`, `tests/e2e/**`, `docs/ai_benchmark.md`<br>- `v2/README.md`, `v2/plan.md`, `v2/AGENT_RULES.md`, `v2/TASK_BOARD.md`, `v2/v1-completed-handoff.md`, `README.md`, `docker-compose.yml`, `docs/known_limitations.md`<br>- `v2/report/YYYY-MM-DD/agent-1.md`, `agent-3.md`, `daily-summary.md` |
-| **`agent-3`**<br>*(AI Developer 3 — Backend Dev & **Integration Owner**)* | **Backend FastAPI + PostgreSQL 16 + Alembic, Contracts & Integration Owner (`T01`, `T05`, `T06`, `T09`, `T12`, `T16`, `T17` — 70h):**<br>Chốt contract/split/fixture (`T01`), PostgreSQL migration `0002` & khóa `v0`/`IN_REVIEW`, API `/al/rounds` + worker chọn ảnh, Review Web/CVAT `409`/`422`/idempotency, Worker học lại + snapshot loại `test` + `CriticVersion`/rollback, E2E ≥30 ảnh 2 vòng & bàn giao nghiệm thu `N01`–`N10` | - `contracts/**`<br>- `backend/**` *(gồm `backend/migrations/**`, `backend/db/schema.sql`)*<br>- `tests/backend/**`, `tests/e2e/**`<br>- `scripts/**`, `docker-compose.yml`, `README.md`, `.gitignore`, `docs/known_limitations.md`<br>- `v2/README.md`, `v2/plan.md`, `v2/AGENT_RULES.md`, `v2/TASK_BOARD.md`, `v2/v1-completed-handoff.md`<br>- `v2/report/README.md`, `v2/report/templates/**`<br>- `v2/report/YYYY-MM-DD/agent-3.md`, `daily-summary.md` | - `docs/**`, `docs2/**` *(READ-ONLY)*<br>- Tài liệu gốc bản v1: `plan.md`, `AGENT_RULES.md`, `TASK_BOARD.md`, `report/**` *(READ-ONLY)*<br>- `source-tool/**` *(bản sao cũ, cấm đụng)*<br>- `ai_engine/**`, `training/**`, `tests/ai/**`, `tests/fixtures/**`, `docs/ai_benchmark.md`<br>- `frontend/**`, `tests/frontend/**`, `docs/demo_script.md`<br>- `v2/report/YYYY-MM-DD/agent-1.md`, `agent-2.md` |
+| **`agent-1`**<br>*(AI Developer 1 — AI Engineer)* | **Active Learning AI Core & Offline Benchmark (`T02`, `T03`, `T04`, `T10`, `T13`, `T14` — 56h):**<br>Trích đặc trưng `v0`, chấm điểm heuristic `0–100` & lý do, chọn mẫu `top-risk + audit`, ghép box `1–1` tạo nhãn `y`, học lại Logistic Regression + gate `train/cal`, benchmark `random (5 seed) / heuristic / Critic học lại` | - `ai_engine/**` *(trọng tâm `ai_engine/active_learning/**`)*<br>- `training/**`<br>- `tests/ai/**`<br>- `tests/fixtures/**`<br>- `tests/e2e/**` *(phối hợp kịch bản AI)*<br>- `docs/ai_benchmark.md`<br>- `plan-v2/report/YYYY-MM-DD/agent-1.md` | - `docs/**`, `docs2/**` *(READ-ONLY)*<br>- Thư mục lịch sử bản v1: `plan-v1/**` *(READ-ONLY)*<br>- `source-tool/**` *(bản sao cũ, cấm đụng)*<br>- `contracts/**` *(chỉ đọc; gửi Change Request cho `agent-3`)*<br>- `backend/**`, `tests/backend/**`, `scripts/**`<br>- `frontend/**`, `tests/frontend/**`, `docs/demo_script.md`<br>- `plan-v2/README.md`, `plan-v2/plan.md`, `plan-v2/AGENT_RULES.md`, `plan-v2/TASK_BOARD.md`, `plan-v2/v1-completed-handoff.md`, `README.md`, `docker-compose.yml`, `docs/known_limitations.md`<br>- `plan-v2/report/YYYY-MM-DD/agent-2.md`, `agent-3.md`, `daily-summary.md` |
+| **`agent-2`**<br>*(AI Developer 2 — Frontend Dev)* | **Frontend Web App Vue.js 3 / TypeScript (`T07`, `T08`, `T11`, `T15` — 40h):**<br>Màn danh sách chọn ảnh vòng học (fixture), màn review & đối chiếu `v0`/candidate/`VERIFIED`, nối 100% API `/al/*` thật + xử lý `409`/`422`/retry, màn kết quả các vòng, version Critic & benchmark *(chỉ Vue 3, cấm React, không tự tính điểm ở client)* | - `frontend/**`<br>- `tests/frontend/**`<br>- `docs/demo_script.md`<br>- `plan-v2/report/YYYY-MM-DD/agent-2.md` | - `docs/**`, `docs2/**` *(READ-ONLY)*<br>- Thư mục lịch sử bản v1: `plan-v1/**` *(READ-ONLY)*<br>- `source-tool/**` *(bản sao cũ, cấm đụng)*<br>- `contracts/**` *(chỉ đọc; đồng bộ sang `frontend/src/types/activeLearning.ts`)*<br>- `backend/**`, `tests/backend/**`, `scripts/**`<br>- `ai_engine/**`, `training/**`, `tests/ai/**`, `tests/fixtures/**`, `tests/e2e/**`, `docs/ai_benchmark.md`<br>- `plan-v2/README.md`, `plan-v2/plan.md`, `plan-v2/AGENT_RULES.md`, `plan-v2/TASK_BOARD.md`, `plan-v2/v1-completed-handoff.md`, `README.md`, `docker-compose.yml`, `docs/known_limitations.md`<br>- `plan-v2/report/YYYY-MM-DD/agent-1.md`, `agent-3.md`, `daily-summary.md` |
+| **`agent-3`**<br>*(AI Developer 3 — Backend Dev & **Integration Owner**)* | **Backend FastAPI + PostgreSQL 16 + Alembic, Contracts & Integration Owner (`T01`, `T05`, `T06`, `T09`, `T12`, `T16`, `T17` — 70h):**<br>Chốt contract/split/fixture (`T01`), PostgreSQL migration `0002` & khóa `v0`/`IN_REVIEW`, API `/al/rounds` + worker chọn ảnh, Review Web/CVAT `409`/`422`/idempotency, Worker học lại + snapshot loại `test` + `CriticVersion`/rollback, E2E ≥30 ảnh 2 vòng & bàn giao nghiệm thu `N01`–`N10` | - `contracts/**`<br>- `backend/**` *(gồm `backend/migrations/**`, `backend/db/schema.sql`)*<br>- `tests/backend/**`, `tests/e2e/**`<br>- `scripts/**`, `docker-compose.yml`, `README.md`, `.gitignore`, `docs/known_limitations.md`<br>- `plan-v2/README.md`, `plan-v2/plan.md`, `plan-v2/AGENT_RULES.md`, `plan-v2/TASK_BOARD.md`, `plan-v2/v1-completed-handoff.md`<br>- `plan-v2/report/README.md`, `plan-v2/report/templates/**`<br>- `plan-v2/report/YYYY-MM-DD/agent-3.md`, `daily-summary.md` | - `docs/**`, `docs2/**` *(READ-ONLY)*<br>- Thư mục lịch sử bản v1: `plan-v1/**` *(READ-ONLY)*<br>- `source-tool/**` *(bản sao cũ, cấm đụng)*<br>- `ai_engine/**`, `training/**`, `tests/ai/**`, `tests/fixtures/**`, `docs/ai_benchmark.md`<br>- `frontend/**`, `tests/frontend/**`, `docs/demo_script.md`<br>- `plan-v2/report/YYYY-MM-DD/agent-1.md`, `agent-2.md` |
 
 ### 3.2. Nhiệm vụ của Integration Owner (`agent-3` — Backend Dev)
 1. Khóa bộ hợp đồng v2 trong `contracts/` (`active_learning_contract.md`, `active_learning_interface.py`, `json_schemas/al_*.json`) tại `T01` trên nền `contracts/api_contract.md` và `contracts/class_map.json` hiện có.
 2. Tiếp nhận, đánh giá tác động và phê duyệt mọi **Change Request** đụng tới `contracts/` hoặc schema PostgreSQL 16 trước khi triển khai.
 3. Điều phối tích hợp qua 5 cổng `AL-M0`, `AL-IC1`, `AL-IC2`, `AL-IC3`, `AL-IC4`; bảo vệ tuyệt đối không gây hồi quy v1 (26 route API, 2 trigger `v0`, 24/24 FE test).
-4. Review PR, xử lý conflict theo quy trình 6 bước trong `v2/AGENT_RULES.md`, cập nhật `v2/TASK_BOARD.md`, tổng hợp `v2/report/YYYY-MM-DD/daily-summary.md` cuối mỗi ngày và lập Báo cáo Nghiệm thu Cuối v2 (`N01`–`N10`).
+4. Review PR, xử lý conflict theo quy trình 6 bước trong `plan-v2/AGENT_RULES.md`, cập nhật `plan-v2/TASK_BOARD.md`, tổng hợp `plan-v2/report/YYYY-MM-DD/daily-summary.md` cuối mỗi ngày và lập Báo cáo Nghiệm thu Cuối v2 (`N01`–`N10`).
 
 ### 3.3. Lệnh khởi động nhanh (Quick Start) cho từng Agent
-- **`agent-3` (Chạy đầu tiên ở `D1` — `AL-M0`):** Đọc `v2/v1-completed-handoff.md`, `docs/`, `docs2/`, `v2/plan.md`, `v2/AGENT_RULES.md` → Thực hiện **`T01`** (chốt contract v2, JSON fixture, manifest `train/cal/test` theo `source_group`, ngưỡng khởi tạo, tách 3 `git worktree` v2) → Làm **`T05`** (`D2`, migration `0002_active_learning.py`) → **`T09`** (`D3–D4`, Review Web/CVAT `409`/`422`/idempotency) → **`T06`** (`D5–D6`, API vòng & worker chọn ảnh) → **`T12`** (`D7–D8`, worker học lại & versioning/rollback) → **`T16`** (`D11`) → **`T17`** (`D12`).
-- **`agent-1` (Ngay sau `T01` — bắt đầu `D2`):** Đọc `v2/v1-completed-handoff.md`, `docs/`, `docs2/`, `contracts/active_learning_interface.py`, `contracts/class_map.json` → Làm tuần tự **`T02`** (`D2`, features `v0`) → **`T03`** (`D3`, heuristic `0–100` & lý do) → **`T04`** (`D4`, sampler `top-risk + audit` mở khóa `T06` cho `agent-3`) → **`T10`** (`D5–D6`, ghép box `1–1` tạo nhãn lỗi `y` mở khóa `T12` & `T13`) → **`T13`** (`D7–D8`, Logistic Regression + gate `train/cal`) → **`T14`** (`D9–D10`, benchmark `random 5 seed / heuristic / Critic học lại`).
-- **`agent-2` (Ngay sau `T01` — bắt đầu `D2`):** Đọc `v2/v1-completed-handoff.md`, `docs/`, `docs2/`, `contracts/active_learning_contract.md`, `contracts/api_contract.md` → Làm song song bằng fixture từ `T01`: **`T07`** (`D2–D3`, màn danh sách chọn ảnh vòng học) → **`T08`** (`D4–D5`, màn review & đối chiếu `v0`/candidate/`VERIFIED` trên nền SVG `1:1` sắc nét) → **`T11`** (`D7`, tắt fixture, nối 100% API `/al/*` thật + xử lý `409`/`422`/retry) → **`T15`** (`D9–D10`, màn kết quả các vòng, version Critic & benchmark).
+- **`agent-3` (Chạy đầu tiên ở `D1` — `AL-M0`):** Đọc `plan-v2/v1-completed-handoff.md`, `docs/`, `docs2/`, `plan-v2/plan.md`, `plan-v2/AGENT_RULES.md` → Thực hiện **`T01`** (chốt contract v2, JSON fixture, manifest `train/cal/test` theo `source_group`, ngưỡng khởi tạo, tách 3 `git worktree` v2) → Làm **`T05`** (`D2`, migration `0002_active_learning.py`) → **`T09`** (`D3–D4`, Review Web/CVAT `409`/`422`/idempotency) → **`T06`** (`D5–D6`, API vòng & worker chọn ảnh) → **`T12`** (`D7–D8`, worker học lại & versioning/rollback) → **`T16`** (`D11`) → **`T17`** (`D12`).
+- **`agent-1` (Ngay sau `T01` — bắt đầu `D2`):** Đọc `plan-v2/v1-completed-handoff.md`, `docs/`, `docs2/`, `contracts/active_learning_interface.py`, `contracts/class_map.json` → Làm tuần tự **`T02`** (`D2`, features `v0`) → **`T03`** (`D3`, heuristic `0–100` & lý do) → **`T04`** (`D4`, sampler `top-risk + audit` mở khóa `T06` cho `agent-3`) → **`T10`** (`D5–D6`, ghép box `1–1` tạo nhãn lỗi `y` mở khóa `T12` & `T13`) → **`T13`** (`D7–D8`, Logistic Regression + gate `train/cal`) → **`T14`** (`D9–D10`, benchmark `random 5 seed / heuristic / Critic học lại`).
+- **`agent-2` (Ngay sau `T01` — bắt đầu `D2`):** Đọc `plan-v2/v1-completed-handoff.md`, `docs/`, `docs2/`, `contracts/active_learning_contract.md`, `contracts/api_contract.md` → Làm song song bằng fixture từ `T01`: **`T07`** (`D2–D3`, màn danh sách chọn ảnh vòng học) → **`T08`** (`D4–D5`, màn review & đối chiếu `v0`/candidate/`VERIFIED` trên nền SVG `1:1` sắc nét) → **`T11`** (`D7`, tắt fixture, nối 100% API `/al/*` thật + xử lý `409`/`422`/retry) → **`T15`** (`D9–D10`, màn kết quả các vòng, version Critic & benchmark).
 
 ---
 
@@ -452,7 +451,7 @@ YOLO-pretrain-for-auto-labeling/
     - `contracts/active_learning_interface.py`: Python Protocol/Dataclasses giữa Backend (`agent-3`) và AI Engine (`agent-1`) cho `FeatureVector`, `CriticScoreResult`, `SelectionResult`, `ErrorLabelResult`, `TrainGateResult`, `BenchmarkResult`.
     - `contracts/json_schemas/al_*.json` & JSON fixtures mẫu (`round`, `queue`, `review_409`, `critic_versions`, `benchmark`) để `agent-2` phát triển song song ngay `D2`.
   - Chốt quy ước chia `train`/`cal`/`test` theo `source_group` + SHA-256 manifest chống leakage; chuẩn bị 3 `git worktree` v2 trên nhánh `develop`.
-- **File được phép chỉnh sửa:** `contracts/active_learning_contract.md`, `contracts/active_learning_interface.py`, `contracts/json_schemas/**`, `v2/TASK_BOARD.md`
+- **File được phép chỉnh sửa:** `contracts/active_learning_contract.md`, `contracts/active_learning_interface.py`, `contracts/json_schemas/**`, `plan-v2/TASK_BOARD.md`
 - **Kết quả đầu ra:** Bộ contract v2 + JSON fixtures + quy ước split/config khóa cứng tại mốc `AL-M0`.
 - **Tiêu chí nghiệm thu:** `N01`, `N02`, `N06`; `agent-1` import `contracts/active_learning_interface.py` sạch và `agent-2` ánh xạ đủ types.
 - **Phương pháp kiểm thử:** Chạy `python -m py_compile contracts/active_learning_interface.py`, kiểm tra JSON hợp lệ cho toàn bộ `contracts/json_schemas/al_*.json`, xác nhận ký duyệt mốc `AL-M0` từ cả 3 agent.
@@ -540,7 +539,7 @@ YOLO-pretrain-for-auto-labeling/
     3. **Vòng 2:** `POST /al/rounds` (xác minh không chọn trùng ảnh đã duyệt hoặc `test`) → xuất COCO đưa qua quy trình **CVAT** (`import-review`, thử lỗi `422` rồi bản hợp lệ xác nhận toàn ảnh) → kiểm tra `VERIFIED` + `y`.
     4. Kích hoạt `POST /al/train`: chạy thực tế (nếu chưa đủ `100/30` ảnh thật xác minh fallback giữ `heuristic_v0` + ghi log rõ; đồng thời chạy test gate đạt & `rollback` trên fixture có ghi nhãn rõ) → xác minh `v0` còn nguyên vẹn 100% hash.
     5. **Kiểm thử hồi quy v1 (Regression):** Xác nhận 26 endpoint v1, `MemoryStat`, `Orchestrator`, `tests/ai`, và `24/24` test Vue 3 v1 + `build` không bị vỡ.
-- **File được phép chỉnh sửa:** `tests/e2e/test_al_e2e.py`, `backend/app/**` (bugfix P0 tích hợp), `v2/report/YYYY-MM-DD/agent-3.md`, `v2/report/YYYY-MM-DD/daily-summary.md`
+- **File được phép chỉnh sửa:** `tests/e2e/test_al_e2e.py`, `backend/app/**` (bugfix P0 tích hợp), `plan-v2/report/YYYY-MM-DD/agent-3.md`, `plan-v2/report/YYYY-MM-DD/daily-summary.md`
 - **Kết quả đầu ra:** Log chạy E2E thật ≥30 ảnh qua 2 vòng (Web & CVAT), log retry/rollback, log regression v1 sạch và danh sách blocker (nếu có).
 - **Tiêu chí nghiệm thu:** `N03`, `N05`, `N07`, `N08`, `N10`.
 - **Phương pháp kiểm thử:** Chạy trọn bộ `pytest tests/ai tests/backend tests/e2e -v` và `cd frontend; npm run lint; npx vue-tsc --noEmit; npm test; npm run build`; đính kèm log thật vào báo cáo ngày.
@@ -552,8 +551,8 @@ YOLO-pretrain-for-auto-labeling/
 - **Mô tả chi tiết:**
   - Hoàn thiện tài liệu chạy lại từ đầu (`README.md`, `scripts/run_docker.ps1`, xuất snapshot OpenAPI mới nhất có `/al/*`, xác minh `alembic upgrade head`, cấu hình cố định và manifest).
   - Cập nhật trung thực **`docs/known_limitations.md`** ghi rõ các hạng mục ngoài phạm vi MVP v2 (đa dạng mẫu/lớp hiếm, hiệu chỉnh xác suất, fine-tune YOLO, CVAT REST tự động) và các giới hạn dữ liệu thực tế (VD: trường hợp chưa đủ `100/30` mẫu `VERIFIED` thật nên dùng fallback + test gate trên fixture).
-  - Cập nhật 100% trạng thái thực tế vào `v2/TASK_BOARD.md` và lập **Báo cáo Nghiệm thu Cuối v2** theo `v2/report/templates/final-acceptance-template.md` đối chiếu đủ **10 tiêu chí `N01`–`N10`** kèm bằng chứng thực tế (hoặc lý do trung thực nếu hạng mục nào chưa đạt), merge `develop` → `main` sau khi vượt Gate `AL-IC4`.
-- **File được phép chỉnh sửa:** `README.md`, `scripts/**`, `docs/known_limitations.md`, `v2/TASK_BOARD.md`, `v2/report/YYYY-MM-DD/agent-3.md`, `v2/report/YYYY-MM-DD/daily-summary.md`, `v2/report/YYYY-MM-DD/final-acceptance.md`
+  - Cập nhật 100% trạng thái thực tế vào `plan-v2/TASK_BOARD.md` và lập **Báo cáo Nghiệm thu Cuối v2** theo `plan-v2/report/templates/final-acceptance-template.md` đối chiếu đủ **10 tiêu chí `N01`–`N10`** kèm bằng chứng thực tế (hoặc lý do trung thực nếu hạng mục nào chưa đạt), merge `develop` → `main` sau khi vượt Gate `AL-IC4`.
+- **File được phép chỉnh sửa:** `README.md`, `scripts/**`, `docs/known_limitations.md`, `plan-v2/TASK_BOARD.md`, `plan-v2/report/YYYY-MM-DD/agent-3.md`, `plan-v2/report/YYYY-MM-DD/daily-summary.md`, `plan-v2/report/YYYY-MM-DD/final-acceptance.md`
 - **Kết quả đầu ra:** Gói bàn giao v2 tái lập được 100% (code, migration, OpenAPI, config/manifest, logs) + Báo cáo Nghiệm thu Cuối v2 (`N01`–`N10`).
 - **Tiêu chí nghiệm thu:** `N10` (và tổng hợp xác nhận `N01`–`N10`).
 - **Phương pháp kiểm thử:** Thực hiện clean run trên môi trường sạch theo đúng `README.md` (Docker 1 lệnh + `alembic upgrade head` + kiểm tra `/docs` OpenAPI + smoke test giao diện Vue 3).
@@ -566,7 +565,7 @@ YOLO-pretrain-for-auto-labeling/
 
 ```mermaid
 flowchart TD
-    DOCS["BẮT BUỘC: Cả 3 Agent đọc v2/v1-completed-handoff.md, docs/ và docs2/"]
+    DOCS["BẮT BUỘC: Cả 3 Agent đọc plan-v2/v1-completed-handoff.md, docs/ và docs2/"]
     T01["T01 [AL-M0 D1] (agent-3 IO): Chốt contract v2, split, config & fixture (6h)"]
 
     subgraph G1["D2–D4 — Gate AL-IC1: AI Core, PostgreSQL Migration, Review Web/CVAT & UI Fixture"]
@@ -651,7 +650,7 @@ flowchart TD
 ## 6. QUY TRÌNH GIT, WORKTREE VÀ QUẢN LÝ CODE (GIAI ĐOẠN v2)
 
 ### 6.1. Cấu trúc nhánh
-- `main`: Nhánh ổn định đang giữ v1 (`d00ba8b`), chỉ merge v2 từ `develop` sau khi vượt Gate `AL-IC4` (hoặc commit khởi tạo `v2/` & `AL-M0` bởi Integration Owner `agent-3`).
+- `main`: Nhánh ổn định đang giữ v1 (`d00ba8b`), chỉ merge v2 từ `develop` sau khi vượt Gate `AL-IC4` (hoặc commit khởi tạo `plan-v2/` & `AL-M0` bởi Integration Owner `agent-3`).
 - `develop`: Nhánh tích hợp trung gian giai đoạn v2.
 - Nhánh riêng của từng Agent:
   - `agent-1` (AI): `feature/agent-1-v2-<task-id>-<short-slug>` *(VD: `feature/agent-1-v2-t02-v0-features`)*
@@ -673,30 +672,30 @@ git worktree list
   - `feat(ai): [T03] implement 0-100 heuristic critic scorer and reasons`
   - `feat(fe): [T11] wire active learning queue and 409/422 error handling`
   - `feat(be): [T05] add postgresql migration 0002 for active learning`
-- **Kiểm tra phạm vi trước khi commit:** Bắt buộc chạy `git diff --name-only --cached` xác nhận 100% file thuộc quyền chỉnh sửa trong `v2/AGENT_RULES.md`; tuyệt đối không sửa `docs/`, `docs2/`, tài liệu bản v1 ở thư mục gốc (`plan.md`, `AGENT_RULES.md`, `TASK_BOARD.md`, `report/`), không đụng `source-tool/`, và không commit weights nặng hay ảnh raw.
-- **Quy trình merge về `develop`:** Rebase/merge mới nhất từ `develop` → chạy đủ test/lint/type-check/build → nộp báo cáo ngày tại `v2/report/YYYY-MM-DD/agent-X.md` → **Integration Owner (`agent-3`)** rà soát phạm vi & contract rồi mới merge. Cấm `git push --force` trên `main`/`develop`.
+- **Kiểm tra phạm vi trước khi commit:** Bắt buộc chạy `git diff --name-only --cached` xác nhận 100% file thuộc quyền chỉnh sửa trong `plan-v2/AGENT_RULES.md`; tuyệt đối không sửa `docs/`, `docs2/`, thư mục lịch sử bản v1 (`plan-v1/**`), không đụng `source-tool/`, và không commit weights nặng hay ảnh raw.
+- **Quy trình merge về `develop`:** Rebase/merge mới nhất từ `develop` → chạy đủ test/lint/type-check/build → nộp báo cáo ngày tại `plan-v2/report/YYYY-MM-DD/agent-X.md` → **Integration Owner (`agent-3`)** rà soát phạm vi & contract rồi mới merge. Cấm `git push --force` trên `main`/`develop`.
 
 ---
 
 ## 7. QUY TRÌNH ĐỒNG BỘ VÀ TÍCH HỢP TRUNG GIAN
 
-1. **`AL-M0` (Cuối `D1`):** Cả 3 agent xác nhận đã đọc `v2/v1-completed-handoff.md`, `docs/`, `docs2/`; `agent-3` khóa cứng `contracts/active_learning_contract.md`, `active_learning_interface.py`, JSON fixtures, manifest `train/cal/test` và ngưỡng khởi tạo (`T01`).
+1. **`AL-M0` (Cuối `D1`):** Cả 3 agent xác nhận đã đọc `plan-v2/v1-completed-handoff.md`, `docs/`, `docs2/`; `agent-3` khóa cứng `contracts/active_learning_contract.md`, `active_learning_interface.py`, JSON fixtures, manifest `train/cal/test` và ngưỡng khởi tạo (`T01`).
 2. **`AL-IC1` (Cuối `D4`):** Merge `T02`–`T05`, `T07`–`T09` → kiểm chứng AI tính đúng features/heuristic/sampler, PostgreSQL chạy sạch `0002`, API review Web/CVAT bắt đúng `409`/`422` & tạo `VERIFIED`, FE chạy trọn vẹn luồng fixture.
 3. **`AL-IC2` (Cuối `D8`):** Merge `T06`, `T10`–`T13` → kiểm chứng FE tắt fixture nối 100% API thật, worker chọn ảnh retry không trùng & tách khỏi `SAHI`/`DINO`, tạo nhãn lỗi `y` từ `VERIFIED`, worker học lại có cổng dữ liệu/`cal`, versioning & rollback.
 4. **`AL-IC3` (Cuối `D10`):** Merge `T14`, `T15` → kiểm chứng benchmark offline trên `test` frozen (CSV + JSON + `docs/ai_benchmark.md`) và màn kết quả vòng/version/benchmark trên Vue 3.
-5. **`AL-IC4` (Cuối `D12`):** Chạy trọn bộ E2E ≥30 ảnh qua 2 vòng (Web & CVAT), xác nhận 0 regression v1, chốt đủ `N01`–`N10` trong `v2/TASK_BOARD.md`, lập Báo cáo Nghiệm thu Cuối v2 và merge `develop` → `main`.
+5. **`AL-IC4` (Cuối `D12`):** Chạy trọn bộ E2E ≥30 ảnh qua 2 vòng (Web & CVAT), xác nhận 0 regression v1, chốt đủ `N01`–`N10` trong `plan-v2/TASK_BOARD.md`, lập Báo cáo Nghiệm thu Cuối v2 và merge `develop` → `main`.
 
 ---
 
 ## 8. QUY ĐỊNH BẮT BUỘC VỀ KIỂM THỬ & BÁO CÁO HẰNG NGÀY
 
-Chi tiết vận hành đồng bộ trong `v2/AGENT_RULES.md` và `v2/report/README.md`:
+Chi tiết vận hành đồng bộ trong `plan-v2/AGENT_RULES.md` và `plan-v2/report/README.md`:
 - **6 trạng thái task duy nhất:** `TODO` | `IN_PROGRESS` | `BLOCKED` | `REVIEW` | `TESTING` | `DONE`.
 - **9 điều kiện DoD bắt buộc trước khi đánh dấu `DONE`:** hoàn thành chức năng, rà soát đủ edge case (`B=0/1`, `N<B`, ảnh rỗng, `409`/`422`, retry, thiếu dữ liệu, rollback), đã chạy test thực tế, xử lý hết lỗi phát sinh, đánh giá ảnh hưởng module liên quan, **xác nhận 0 regression cho v1**, chạy lint/type-check/build đạt `exit 0`, self-review `git diff`, và ghi bằng chứng thật vào báo cáo ngày.
 - **Zero Fabrication Rule:** Chưa test ghi **`CHƯA TEST`** / **`Chưa kiểm tra`**; lỗi ghi **`FAILED`** + log lỗi; mẫu số 0 ghi **`N/A`**; thiếu GT không tự bịa số; không coi fixture/mock là đạt nghiệm thu.
-- **Báo cáo hằng ngày bắt buộc tại `v2/report/YYYY-MM-DD/`** *(không chạm vào `report/` lịch sử của v1)*:
-  - Mỗi ngày làm việc từng agent nộp file của mình (`agent-1.md`, `agent-2.md`, `agent-3.md` đủ mục A–E & 9 câu kiểm thử theo `v2/report/templates/agent-report-template.md`).
-  - **`agent-3` (Integration Owner)** tổng hợp `v2/report/YYYY-MM-DD/daily-summary.md` (agent nào chưa nộp ghi nguyên văn `"Chưa nhận được báo cáo"`). Không ghi đè lịch sử ngày cũ.
+- **Báo cáo hằng ngày bắt buộc tại `plan-v2/report/YYYY-MM-DD/`** *(không chạm vào `plan-v1/report/` lịch sử của v1)*:
+  - Mỗi ngày làm việc từng agent nộp file của mình (`agent-1.md`, `agent-2.md`, `agent-3.md` đủ mục A–E & 9 câu kiểm thử theo `plan-v2/report/templates/agent-report-template.md`).
+  - **`agent-3` (Integration Owner)** tổng hợp `plan-v2/report/YYYY-MM-DD/daily-summary.md` (agent nào chưa nộp ghi nguyên văn `"Chưa nhận được báo cáo"`). Không ghi đè lịch sử ngày cũ.
 
 ---
 
@@ -710,7 +709,7 @@ Chi tiết vận hành đồng bộ trong `v2/AGENT_RULES.md` và `v2/report/REA
 | **R16** | Lệch quy tắc tạo nhãn `y` giữa Web Review và CVAT COCO `import-review` | High | Cùng 1 ảnh sửa giống nhau nhưng ra nhãn `y` khác nhau | Gom cả Web Review & CVAT `import-review` qua cùng service `T09` + cùng hàm `compute_error_label` (`T10`); test round-trip bắt buộc ở `T09` & `T16` | `agent-3` + `agent-1` |
 | **R17** | Nhầm lẫn luồng Active Learning với Orchestrator gọi `SAHI`/`DINO` của v1 | Medium | Chọn ảnh vào vòng review tự kích hoạt chạy `SAHI`/`DINO` làm tăng latency/OOM | Tách biệt hoàn toàn `al_round_service.py` khỏi `orchestrator.py`; test tích hợp ở `T06` assert `0` lượt gọi `SAHI`/`DINO` | `agent-3` |
 | **R18** | Phá vỡ 26 API, 2 trigger `v0` hoặc 5 màn hình Vue 3 của bản v1 | High | Lỗi `422`/`500` ở màn v1 hoặc rớt 24/24 Vitest v1 | Chỉ mở rộng additive qua migration `0002` và prefix `/al/*`; chạy bắt buộc regression suite v1 tại `AL-IC2` và `T16` | Cả 3 agent (`agent-3` chốt) |
-| **R19** | Sửa nhầm code trong thư mục bản sao cũ `source-tool/backend/` hoặc ghi đè tài liệu bản v1 ở gốc repo | Medium | `git status` báo file trong `source-tool/`, `docs/`, `docs2/`, `plan.md` gốc bị sửa | Khóa cấm đụng `source-tool/**` và bộ tài liệu v1 gốc trong `v2/AGENT_RULES.md`; kiểm `git diff --name-only --cached` trước mọi commit | Cả 3 agent |
+| **R19** | Sửa nhầm code trong thư mục bản sao cũ `source-tool/backend/` hoặc ghi đè tài liệu bản v1 ở gốc repo | Medium | `git status` báo file trong `source-tool/`, `docs/`, `docs2/`, `plan-v1/plan.md` bị sửa | Khóa cấm đụng `source-tool/**` và bộ thư mục `plan-v1/` trong `plan-v2/AGENT_RULES.md`; kiểm `git diff --name-only --cached` trước mọi commit | Cả 3 agent |
 | **R20** | Không có nhãn GT thật trên tập `test` đóng băng để tính `yield@B`/`recall@B` | Medium | Tập `test` không có file nhãn GT xác minh đầy đủ | Benchmark trên fixture có ghi chú rõ; với bộ dữ liệu thật ghi minh bạch **`Chưa kiểm tra (thiếu GT thật)`** và **`N/A`** khi mẫu số bằng `0`, cấm bịa số | `agent-1` + `agent-2` |
 
 ---
@@ -718,11 +717,11 @@ Chi tiết vận hành đồng bộ trong `v2/AGENT_RULES.md` và `v2/report/REA
 ## 10. KẾ HOẠCH NGHIỆM THU CUỐI CÙNG v2 & CHECKLIST HỒI QUY v1
 
 Tại mốc **`AL-IC4` (Cuối `D12` — `T16`, `T17`)**:
-1. Xác minh đủ **10 tiêu chí nghiệm thu v2 (`N01`–`N10`)** trong `v2/TASK_BOARD.md` trên hệ thống thật (**PostgreSQL 16 + FastAPI + AI Engine + Vue.js 3**).
+1. Xác minh đủ **10 tiêu chí nghiệm thu v2 (`N01`–`N10`)** trong `plan-v2/TASK_BOARD.md` trên hệ thống thật (**PostgreSQL 16 + FastAPI + AI Engine + Vue.js 3**).
 2. Xác minh đủ **5/5 Checklist tích hợp & không phá vỡ hồi quy v1 (`H-v2-1`..`H-v2-5`)**:
    - `[ ]` **`H-v2-1`:** Toàn bộ **26 endpoint v1**, 10 bảng PostgreSQL v1 và **2 trigger khóa bất biến `v0`** chạy bình thường sau `alembic upgrade head` (`0002_active_learning.py`).
    - `[ ]` **`H-v2-2`:** Toàn bộ 5 màn hình Vue 3 v1 (gồm Zoom/Pan SVG `1:1` sắc nét) + **24/24 Vitest v1** + toàn bộ test Active Learning v2 + `eslint`/`vue-tsc`/`vite build` đạt `PASSED`.
    - `[ ]` **`H-v2-3`:** E2E thật chạy trọn **≥30 ảnh qua 2 vòng** (vòng 1 Web UI, vòng 2 CVAT COCO `import-review`), kiểm chứng `409`/`422`, retry worker không trùng, tách rời `SAHI`/`DINO` và `v0` bất biến 100%.
    - `[ ]` **`H-v2-4`:** Cơ chế học lại Critic kiểm chứng rõ chống rò rỉ `test`, cổng dữ liệu/`cal`, fallback giữ bản cũ, lưu `artifact_hash` và **rollback** có log kiểm toán.
-   - `[ ]` **`H-v2-5`:** Đủ tài liệu bàn giao tái lập (`README.md`, Docker 1 lệnh, OpenAPI, migration `0002`, manifest/config, `docs/known_limitations.md`, `docs/ai_benchmark.md`, `docs/demo_script.md`) và không chỉnh sửa file nào trong `docs/`, `docs2/`, `source-tool/` hay tài liệu gốc bản v1.
-3. **`agent-3` (Integration Owner)** hoàn thiện **Báo cáo Nghiệm thu Cuối v2** theo `v2/report/templates/final-acceptance-template.md`. Không tuyên bố hoàn thành 100% nếu còn lỗi P0, còn tiêu chí `N01`–`N10` nào chưa đạt hoặc còn hồi quy v1.
+   - `[ ]` **`H-v2-5`:** Đủ tài liệu bàn giao tái lập (`README.md`, Docker 1 lệnh, OpenAPI, migration `0002`, manifest/config, `docs/known_limitations.md`, `docs/ai_benchmark.md`, `docs/demo_script.md`) và không chỉnh sửa file nào trong `docs/`, `docs2/`, `source-tool/` hay thư mục `plan-v1/` của bản v1.
+3. **`agent-3` (Integration Owner)** hoàn thiện **Báo cáo Nghiệm thu Cuối v2** theo `plan-v2/report/templates/final-acceptance-template.md`. Không tuyên bố hoàn thành 100% nếu còn lỗi P0, còn tiêu chí `N01`–`N10` nào chưa đạt hoặc còn hồi quy v1.

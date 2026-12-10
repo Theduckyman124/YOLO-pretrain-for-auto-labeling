@@ -1,7 +1,7 @@
-# v2/AGENT_RULES.MD — QUY ĐỊNH BẮT BUỘC CHO 3 AI AGENT (GIAI ĐOẠN v2 ACTIVE LEARNING)
+# plan-v2/AGENT_RULES.MD — QUY ĐỊNH BẮT BUỘC CHO 3 AI AGENT (GIAI ĐOẠN v2 ACTIVE LEARNING)
 
 > Áp dụng cho toàn bộ thành viên và AI Agent tham gia **Giai đoạn v2 (Update Active Learning cho Critic)** của dự án **M24: Memory-Augmented Agentic AI for Self-Correcting Object Detection Annotation** trên nền **Giai đoạn v1 (MVP Baseline — đã hoàn tất)**.
-> Tài liệu này đặt tách biệt trong thư mục `v2/` (giữ nguyên toàn bộ tài liệu bản v1 ở gốc repo) và thống nhất tuyệt đối với `v2/plan.md`, `v2/TASK_BOARD.md` và `v2/v1-completed-handoff.md`.
+> Tài liệu này đặt tách biệt trong thư mục `plan-v2/` (giữ nguyên toàn bộ tài liệu bản v1 trong `plan-v1/`) và thống nhất tuyệt đối với `plan-v2/plan.md`, `plan-v2/TASK_BOARD.md` và `plan-v2/v1-completed-handoff.md`.
 
 > [!IMPORTANT]
 > **QUY ĐỊNH #0 — BẮT BUỘC ĐỌC ĐẦY ĐỦ `docs/`, `docs2/` & BÁO CÁO BÀN GIAO v1 TRƯỚC KHI CODE**
@@ -13,10 +13,10 @@
 >    - `docs2/M24_Active_Learning_Dac_ta.docx` — Đặc tả triển khai **Active Learning cho Critic** (công thức điểm heuristic `0–100`, chọn `top-risk + audit` theo ngân sách `B` & `seed`, ghép box `v0` vs `VERIFIED` tạo nhãn `y`, học lại Logistic Regression có gate `cal`, quản lý phiên bản/rollback, benchmark `yield@B`/`recall@B`).
 >    - `docs2/M24_Active_Learning_Phan_cong.xlsx` — Bảng 17 task `T01`–`T17` (166 giờ, lịch `D1`–`D12`, tối đa 8h/agent/ngày) và 10 tiêu chí nghiệm thu `N01`–`N10`.
 > 3. **Báo cáo bàn giao hiện trạng v1 & Tài liệu điều phối v2:**
->    - `v2/v1-completed-handoff.md` — Danh sách đầy đủ những gì 3 agent đã hoàn thành ở v1, cấu trúc 10 bảng PostgreSQL 16, 26 endpoint OpenAPI và các lưu ý chống xung đột.
->    - `contracts/api_contract.md`, `contracts/class_map.json`, `v2/README.md`, `v2/plan.md`, `v2/AGENT_RULES.md`, `v2/TASK_BOARD.md`.
+>    - `plan-v2/v1-completed-handoff.md` — Danh sách đầy đủ những gì 3 agent đã hoàn thành ở v1, cấu trúc 10 bảng PostgreSQL 16, 26 endpoint OpenAPI và các lưu ý chống xung đột.
+>    - `contracts/api_contract.md`, `contracts/class_map.json`, `plan-v2/README.md`, `plan-v2/plan.md`, `plan-v2/AGENT_RULES.md`, `plan-v2/TASK_BOARD.md`.
 >
-> **Cấm tuyệt đối** việc sửa, ghi đè, di chuyển hoặc xóa các file đặc tả nguồn trong `docs/`, `docs2/` và bộ tài liệu lịch sử của bản v1 ở thư mục gốc (`plan.md`, `AGENT_RULES.md`, `TASK_BOARD.md`, `report/`).
+> **Cấm tuyệt đối** việc sửa, ghi đè, di chuyển hoặc xóa các file đặc tả nguồn trong `docs/`, `docs2/` và bộ tài liệu lịch sử của bản v1 trong `plan-v1/` (`plan-v1/plan.md`, `plan-v1/AGENT_RULES.md`, `plan-v1/TASK_BOARD.md`, `plan-v1/report/`).
 
 ---
 
@@ -37,7 +37,7 @@
 - Sở hữu và bảo vệ tính nhất quán của `contracts/` (`api_contract.md`, `class_map.json`, `active_learning_contract.md`, `ai_interface.py`, `json_schemas/`).
 - Duyệt mọi **Change Request** liên quan tới contract/schema hoặc file dùng chung.
 - Kiểm tra tính tương thích, chạy regression/E2E tổng thể và điều phối merge tại các mốc `AL-M0`, `AL-IC1`, `AL-IC2`, `AL-IC3`, `AL-IC4`.
-- Điều phối xử lý mọi xung đột code và tổng hợp `v2/report/YYYY-MM-DD/daily-summary.md` cuối mỗi ngày.
+- Điều phối xử lý mọi xung đột code và tổng hợp `plan-v2/report/YYYY-MM-DD/daily-summary.md` cuối mỗi ngày.
 
 ---
 
@@ -45,9 +45,9 @@
 
 | Agent | Đường dẫn ĐƯỢC PHÉP tạo / sửa / xóa | Đường dẫn TUYỆT ĐỐI KHÔNG tự ý sửa |
 |---|---|---|
-| **`agent-1`**<br>*(AI Engineer)* | `ai_engine/**` *(gồm `ai_engine/active_learning/**`)*, `training/**`, `tests/ai/**`, `tests/fixtures/**`, `tests/e2e/**`, `docs/ai_benchmark.md`, `v2/report/YYYY-MM-DD/agent-1.md` | `docs/M24 - MVP.docx`, `docs/M24_MVP_2_ngay_BE_FE.xlsx`, `docs2/**` *(READ-ONLY)*, bộ tài liệu bản v1 ở gốc (`plan.md`, `AGENT_RULES.md`, `TASK_BOARD.md`, `report/**` — *READ-ONLY*), `source-tool/**` *(bản sao cũ, cấm đụng)*, `contracts/**`, `backend/**`, `tests/backend/**`, `scripts/**`, `frontend/**`, `tests/frontend/**`, `docs/demo_script.md`, `v2/README.md`, `v2/plan.md`, `v2/AGENT_RULES.md`, `v2/TASK_BOARD.md`, `v2/v1-completed-handoff.md`, `README.md`, `.gitignore`, `docker-compose.yml`, `docs/known_limitations.md`, `v2/report/YYYY-MM-DD/agent-2.md`, `agent-3.md`, `daily-summary.md` |
-| **`agent-2`**<br>*(Frontend Dev)* | `frontend/**`, `tests/frontend/**`, `docs/demo_script.md`, `v2/report/YYYY-MM-DD/agent-2.md` | `docs/M24 - MVP.docx`, `docs/M24_MVP_2_ngay_BE_FE.xlsx`, `docs2/**` *(READ-ONLY)*, bộ tài liệu bản v1 ở gốc (`plan.md`, `AGENT_RULES.md`, `TASK_BOARD.md`, `report/**` — *READ-ONLY*), `source-tool/**` *(bản sao cũ, cấm đụng)*, `contracts/**`, `backend/**`, `tests/backend/**`, `scripts/**`, `ai_engine/**`, `training/**`, `tests/ai/**`, `tests/fixtures/**`, `tests/e2e/**`, `docs/ai_benchmark.md`, `v2/README.md`, `v2/plan.md`, `v2/AGENT_RULES.md`, `v2/TASK_BOARD.md`, `v2/v1-completed-handoff.md`, `README.md`, `.gitignore`, `docker-compose.yml`, `docs/known_limitations.md`, `v2/report/YYYY-MM-DD/agent-1.md`, `agent-3.md`, `daily-summary.md` |
-| **`agent-3`**<br>*(Backend Dev & **Integration Owner**)* | `contracts/**`, `backend/**` *(gồm `backend/migrations/**`, `backend/db/schema.sql`)*, `tests/backend/**`, `scripts/**`, `docker-compose.yml`, `README.md`, `.gitignore`, `docs/known_limitations.md`, `v2/README.md`, `v2/plan.md`, `v2/AGENT_RULES.md`, `v2/TASK_BOARD.md`, `v2/v1-completed-handoff.md`, `v2/report/README.md`, `v2/report/templates/**`, `v2/report/YYYY-MM-DD/agent-3.md`, `v2/report/YYYY-MM-DD/daily-summary.md` | `docs/M24 - MVP.docx`, `docs/M24_MVP_2_ngay_BE_FE.xlsx`, `docs2/**` *(READ-ONLY)*, bộ tài liệu bản v1 ở gốc (`plan.md`, `AGENT_RULES.md`, `TASK_BOARD.md`, `report/**` — *READ-ONLY*), `source-tool/**` *(bản sao cũ, cấm đụng)*, `ai_engine/**`, `training/**`, `tests/ai/**`, `tests/fixtures/**`, `tests/e2e/**`, `docs/ai_benchmark.md`, `frontend/**`, `tests/frontend/**`, `docs/demo_script.md`, `v2/report/YYYY-MM-DD/agent-1.md`, `agent-2.md` |
+| **`agent-1`**<br>*(AI Engineer)* | `ai_engine/**` *(gồm `ai_engine/active_learning/**`)*, `training/**`, `tests/ai/**`, `tests/fixtures/**`, `tests/e2e/**`, `docs/ai_benchmark.md`, `plan-v2/report/YYYY-MM-DD/agent-1.md` | `docs/M24 - MVP.docx`, `docs/M24_MVP_2_ngay_BE_FE.xlsx`, `docs2/**` *(READ-ONLY)*, thư mục lịch sử bản v1 (`plan-v1/**` — *READ-ONLY*), `source-tool/**` *(bản sao cũ, cấm đụng)*, `contracts/**`, `backend/**`, `tests/backend/**`, `scripts/**`, `frontend/**`, `tests/frontend/**`, `docs/demo_script.md`, `plan-v2/README.md`, `plan-v2/plan.md`, `plan-v2/AGENT_RULES.md`, `plan-v2/TASK_BOARD.md`, `plan-v2/v1-completed-handoff.md`, `README.md`, `.gitignore`, `docker-compose.yml`, `docs/known_limitations.md`, `plan-v2/report/YYYY-MM-DD/agent-2.md`, `agent-3.md`, `daily-summary.md` |
+| **`agent-2`**<br>*(Frontend Dev)* | `frontend/**`, `tests/frontend/**`, `docs/demo_script.md`, `plan-v2/report/YYYY-MM-DD/agent-2.md` | `docs/M24 - MVP.docx`, `docs/M24_MVP_2_ngay_BE_FE.xlsx`, `docs2/**` *(READ-ONLY)*, thư mục lịch sử bản v1 (`plan-v1/**` — *READ-ONLY*), `source-tool/**` *(bản sao cũ, cấm đụng)*, `contracts/**`, `backend/**`, `tests/backend/**`, `scripts/**`, `ai_engine/**`, `training/**`, `tests/ai/**`, `tests/fixtures/**`, `tests/e2e/**`, `docs/ai_benchmark.md`, `plan-v2/README.md`, `plan-v2/plan.md`, `plan-v2/AGENT_RULES.md`, `plan-v2/TASK_BOARD.md`, `plan-v2/v1-completed-handoff.md`, `README.md`, `.gitignore`, `docker-compose.yml`, `docs/known_limitations.md`, `plan-v2/report/YYYY-MM-DD/agent-1.md`, `agent-3.md`, `daily-summary.md` |
+| **`agent-3`**<br>*(Backend Dev & **Integration Owner**)* | `contracts/**`, `backend/**` *(gồm `backend/migrations/**`, `backend/db/schema.sql`)*, `tests/backend/**`, `scripts/**`, `docker-compose.yml`, `README.md`, `.gitignore`, `docs/known_limitations.md`, `plan-v2/README.md`, `plan-v2/plan.md`, `plan-v2/AGENT_RULES.md`, `plan-v2/TASK_BOARD.md`, `plan-v2/v1-completed-handoff.md`, `plan-v2/report/README.md`, `plan-v2/report/templates/**`, `plan-v2/report/YYYY-MM-DD/agent-3.md`, `plan-v2/report/YYYY-MM-DD/daily-summary.md` | `docs/M24 - MVP.docx`, `docs/M24_MVP_2_ngay_BE_FE.xlsx`, `docs2/**` *(READ-ONLY)*, thư mục lịch sử bản v1 (`plan-v1/**` — *READ-ONLY*), `source-tool/**` *(bản sao cũ, cấm đụng)*, `ai_engine/**`, `training/**`, `tests/ai/**`, `tests/fixtures/**`, `tests/e2e/**`, `docs/ai_benchmark.md`, `frontend/**`, `tests/frontend/**`, `docs/demo_script.md`, `plan-v2/report/YYYY-MM-DD/agent-1.md`, `agent-2.md` |
 
 **Quy tắc cứng về file & kiến trúc:**
 1. **Không bao giờ để 2 agent cùng tự ý sửa một file.**
@@ -72,16 +72,16 @@
 ## 4. QUY TRÌNH PHỐI HỢP, CHANGE REQUEST & BUG HANDOFF
 
 ### 4.1. 10 Quy định giám sát bắt buộc
-1. Đọc kỹ `docs/`, `docs2/`, `v2/v1-completed-handoff.md`, `contracts/api_contract.md`, `v2/plan.md` và `v2/TASK_BOARD.md` trước khi code.
+1. Đọc kỹ `docs/`, `docs2/`, `plan-v2/v1-completed-handoff.md`, `contracts/api_contract.md`, `plan-v2/plan.md` và `plan-v2/TASK_BOARD.md` trước khi code.
 2. Chỉ thực hiện các task mang quyền sở hữu của mình (`T02/T03/T04/T10/T13/T14` cho `agent-1`; `T07/T08/T11/T15` cho `agent-2`; `T01/T05/T06/T09/T12/T16/T17` cho `agent-3`).
 3. Không tự ý mở rộng sang phạm vi Sau MVP (đa dạng mẫu/lớp hiếm, hiệu chỉnh xác suất, fine-tune YOLO tự động, CVAT REST tự động, tối ưu routing/Memory).
 4. Mọi đề xuất sửa `contracts/` hoặc file thuộc agent khác phải lập **Change Request (CR)** gửi `agent-3` duyệt trước khi sửa.
 5. Phát hiện lỗi ở module của agent khác → lập **Bug Handoff** kèm bước tái hiện & log thật, không tự ý sửa chéo.
 6. Bị chặn dependency/dữ liệu → chuyển ngay trạng thái sang `BLOCKED`, ghi rõ lý do trong báo cáo ngày và báo `agent-3`.
-7. Mọi thay đổi API/DB phải cập nhật đồng bộ trong `contracts/api_contract.md` + `contracts/active_learning_contract.md` + `v2/plan.md`.
+7. Mọi thay đổi API/DB phải cập nhật đồng bộ trong `contracts/api_contract.md` + `contracts/active_learning_contract.md` + `plan-v2/plan.md`.
 8. Không âm thầm bỏ qua task, không ẩn lỗi, không thay đổi công thức heuristic/ngưỡng gate mà chưa chốt ở `T01`/CR.
 9. Không bao giờ tự bịa số liệu benchmark `yield@B`, `recall@B`, thời gian review hay giả vờ vượt gate học lại khi thiếu feedback thật — dùng fixture test có ghi nhãn rõ hoặc ghi `"Chưa kiểm tra"` / `"N/A"`.
-10. Mọi bằng chứng kiểm thử và thay đổi đều phải lưu dấu vết đầy đủ trong `v2/report/YYYY-MM-DD/`.
+10. Mọi bằng chứng kiểm thử và thay đổi đều phải lưu dấu vết đầy đủ trong `plan-v2/report/YYYY-MM-DD/`.
 
 ### 4.2. Mẫu Change Request (CR) & Bug Handoff
 ```markdown
@@ -126,7 +126,7 @@
 `TODO` | `IN_PROGRESS` | `BLOCKED` | `REVIEW` | `TESTING` | `DONE`
 
 ### 6.2. 9 Điều kiện bắt buộc trước khi đánh dấu `DONE`
-1. Hoàn thành đủ chức năng đúng mô tả trong `docs2/`, `v2/plan.md` và `contracts/`.
+1. Hoàn thành đủ chức năng đúng mô tả trong `docs2/`, `plan-v2/plan.md` và `contracts/`.
 2. Rà soát đủ trường hợp biên (`B=0`, `B=1`, `N<B`, ảnh rỗng, thiếu dữ liệu, `409` stale version, `422` lỗi box, retry worker, gate thiếu dữ liệu, rollback).
 3. Chạy đầy đủ kiểm thử đơn vị / tích hợp / UI tương ứng.
 4. Xử lý triệt để các lỗi phát sinh.
@@ -134,7 +134,7 @@
 6. **Xác nhận không gây regression cho tính năng v1** (`24/24` test FE cũ, `tests/ai`, API v1 26 routes).
 7. Chạy lint, type-check (`vue-tsc`) và build (khi phân hệ hỗ trợ) đạt `exit 0`.
 8. Self-review toàn bộ `git diff` trước khi bàn giao.
-9. Ghi rõ lệnh thực thi, output thực tế và bằng chứng vào `v2/report/YYYY-MM-DD/agent-X.md`.
+9. Ghi rõ lệnh thực thi, output thực tế và bằng chứng vào `plan-v2/report/YYYY-MM-DD/agent-X.md`.
 
 ### 6.3. Quy định trung thực về kiểm thử (Zero Fabrication Rule)
 - Chưa chạy test → bắt buộc ghi **`CHƯA TEST`** / **`Chưa kiểm tra`**.
@@ -145,9 +145,9 @@
 
 ## 7. QUY ĐỊNH BÁO CÁO HẰNG NGÀY & XỬ LÝ XUNG ĐỘT
 
-- Mỗi ngày làm việc v2 tạo thư mục `v2/report/YYYY-MM-DD/` (không ghi đè ngày cũ và không chạm vào `report/` của bản v1):
-  - `agent-1` → `v2/report/YYYY-MM-DD/agent-1.md`
-  - `agent-2` → `v2/report/YYYY-MM-DD/agent-2.md`
-  - `agent-3` → `v2/report/YYYY-MM-DD/agent-3.md` + `v2/report/YYYY-MM-DD/daily-summary.md`
-- Tuân thủ đủ 5 mục **A, B, C, D, E** của `v2/report/templates/agent-report-template.md` (xác nhận đã đọc `docs/`, `docs2/` và `v2/v1-completed-handoff.md` ở mục A; trả lời đủ 9 câu kiểm thử ở mục E).
+- Mỗi ngày làm việc v2 tạo thư mục `plan-v2/report/YYYY-MM-DD/` (không ghi đè ngày cũ và không chạm vào `plan-v1/report/` của bản v1):
+  - `agent-1` → `plan-v2/report/YYYY-MM-DD/agent-1.md`
+  - `agent-2` → `plan-v2/report/YYYY-MM-DD/agent-2.md`
+  - `agent-3` → `plan-v2/report/YYYY-MM-DD/agent-3.md` + `plan-v2/report/YYYY-MM-DD/daily-summary.md`
+- Tuân thủ đủ 5 mục **A, B, C, D, E** của `plan-v2/report/templates/agent-report-template.md` (xác nhận đã đọc `docs/`, `docs2/` và `plan-v2/v1-completed-handoff.md` ở mục A; trả lời đủ 9 câu kiểm thử ở mục E).
 - Khi có xung đột merge/schema/tích hợp, `agent-3` (Integration Owner) áp dụng quy trình 6 bước: *(1) Xác định nguyên nhân → (2) Xác định phạm vi ảnh hưởng → (3) Chỉ định agent sở hữu sửa → (4) Thống nhất phương án qua CR nếu đụng contract → (5) Chạy lại toàn bộ test/lint/build liên quan → (6) Ghi dấu vết vào `daily-summary.md`*.
