@@ -1,0 +1,638 @@
+[
+  {
+    "image_id": "synthetic-test-000",
+    "v0_id": "synthetic-test-000-v0",
+    "verified_version_id": "synthetic-test-000-verified",
+    "source_group": "synthetic-test-000-scene",
+    "sha256": "4c430d3b3cc5ed3873a4bacc95dd34735160b396ce8bf154f6e1c0eb32fd47df",
+    "split": "test",
+    "class_map": {
+      "0": "car"
+    },
+    "v0": {
+      "id": "synthetic-test-000-v0",
+      "version_tag": "v0",
+      "width": 100,
+      "height": 100,
+      "boxes": [
+        {
+          "id": "b",
+          "class_id": 0,
+          "xyxy": [
+            10,
+            10,
+            50,
+            50
+          ],
+          "confidence": 0.9
+        }
+      ]
+    },
+    "verified": {
+      "id": "synthetic-test-000-verified",
+      "status": "VERIFIED",
+      "complete": true,
+      "boxes": [
+        {
+          "id": "b",
+          "class_id": 0,
+          "xyxy": [
+            10,
+            10,
+            50,
+            50
+          ],
+          "confidence": 0.9
+        }
+      ]
+    }
+  },
+  {
+    "image_id": "synthetic-test-001",
+    "v0_id": "synthetic-test-001-v0",
+    "verified_version_id": "synthetic-test-001-verified",
+    "source_group": "synthetic-test-001-scene",
+    "sha256": "b494b6a84de664877b372f30b460a0a3e8d3f3c93b6de6847fa9debbef81cdea",
+    "split": "test",
+    "class_map": {
+      "0": "car"
+    },
+    "v0": {
+      "id": "synthetic-test-001-v0",
+      "version_tag": "v0",
+      "width": 100,
+      "height": 100,
+      "boxes": [
+        {
+          "id": "b",
+          "class_id": 0,
+          "xyxy": [
+            10,
+            10,
+            50,
+            50
+          ],
+          "confidence": 0.2
+        }
+      ]
+    },
+    "verified": {
+      "id": "synthetic-test-001-verified",
+      "status": "VERIFIED",
+      "complete": true,
+      "boxes": [
+        {
+          "id": "b",
+          "class_id": 0,
+          "xyxy": [
+            10,
+            10,
+            50,
+            50
+          ],
+          "confidence": 0.2
+        },
+        {
+          "id": "missed",
+          "class_id": 0,
+          "xyxy": [
+            60,
+            60,
+            90,
+            90
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "image_id": "synthetic-test-002",
+    "v0_id": "synthetic-test-002-v0",
+    "verified_version_id": "synthetic-test-002-verified",
+    "source_group": "synthetic-test-002-scene",
+    "sha256": "d4a89ba65be8eb996628cff4c7f5682107f21a52ace37389a4c169e13004317b",
+    "split": "test",
+    "class_map": {
+      "0": "car"
+    },
+    "v0": {
+      "id": "synthetic-test-002-v0",
+      "version_tag": "v0",
+      "width": 100,
+      "height": 100,
+      "boxes": [
+        {
+          "id": "b",
+          "class_id": 0,
+          "xyxy": [
+            10,
+            10,
+            50,
+            50
+          ],
+          "confidence": 0.9
+        }
+      ]
+    },
+    "verified": {
+      "id": "synthetic-test-002-verified",
+      "status": "VERIFIED",
+      "complete": true,
+      "boxes": [
+        {
+          "id": "b",
+          "class_id": 0,
+          "xyxy": [
+            10,
+            10,
+            50,
+            50
+          ],
+          "confidence": 0.9
+        }
+      ]
+    }
+  },
+  {
+    "image_id": "synthetic-test-003",
+    "v0_id": "synthetic-test-003-v0",
+    "verified_version_id": "synthetic-test-003-verified",
+    "source_group": "synthetic-test-003-scene",
+    "sha256": "ed8524f2d8fb661f6147da8d72e90db9a22589acdc4291269a5a21f4e050c901",
+    "split": "test",
+    "class_map": {
+      "0": "car"
+    },
+    "v0": {
+      "id": "synthetic-test-003-v0",
+      "version_tag": "v0",
+      "width": 100,
+      "height": 100,
+      "boxes": [
+        {
+          "id": "b",
+          "class_id": 0,
+          "xyxy": [
+            10,
+            10,
+            50,
+            50
+          ],
+          "confidence": 0.2
+        }
+      ]
+    },
+    "verified": {
+      "id": "synthetic-test-003-verified",
+      "status": "VERIFIED",
+      "complete": true,
+      "boxes": [
+        {
+          "id": "b",
+          "class_id": 0,
+          "xyxy": [
+            10,
+            10,
+            50,
+            50
+          ],
+          "confidence": 0.2
+        },
+        {
+          "id": "missed",
+          "class_id": 0,
+          "xyxy": [
+            60,
+            60,
+            90,
+            90
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "image_id": "synthetic-test-004",
+    "v0_id": "synthetic-test-004-v0",
+    "verified_version_id": "synthetic-test-004-verified",
+    "source_group": "synthetic-test-004-scene",
+    "sha256": "98ebd87eb9e2f43bf466c61fc95f81821a3f37f6e6605d2cbf86aa3b2b0ab0bb",
+    "split": "test",
+    "class_map": {
+      "0": "car"
+    },
+    "v0": {
+      "id": "synthetic-test-004-v0",
+      "version_tag": "v0",
+      "width": 100,
+      "height": 100,
+      "boxes": [
+        {
+          "id": "b",
+          "class_id": 0,
+          "xyxy": [
+            10,
+            10,
+            50,
+            50
+          ],
+          "confidence": 0.9
+        }
+      ]
+    },
+    "verified": {
+      "id": "synthetic-test-004-verified",
+      "status": "VERIFIED",
+      "complete": true,
+      "boxes": [
+        {
+          "id": "b",
+          "class_id": 0,
+          "xyxy": [
+            10,
+            10,
+            50,
+            50
+          ],
+          "confidence": 0.9
+        }
+      ]
+    }
+  },
+  {
+    "image_id": "synthetic-test-005",
+    "v0_id": "synthetic-test-005-v0",
+    "verified_version_id": "synthetic-test-005-verified",
+    "source_group": "synthetic-test-005-scene",
+    "sha256": "485f778b7b84a9ce777bef817010e6d21847f57a7b479a0c59d0dfce91e5360e",
+    "split": "test",
+    "class_map": {
+      "0": "car"
+    },
+    "v0": {
+      "id": "synthetic-test-005-v0",
+      "version_tag": "v0",
+      "width": 100,
+      "height": 100,
+      "boxes": [
+        {
+          "id": "b",
+          "class_id": 0,
+          "xyxy": [
+            10,
+            10,
+            50,
+            50
+          ],
+          "confidence": 0.2
+        }
+      ]
+    },
+    "verified": {
+      "id": "synthetic-test-005-verified",
+      "status": "VERIFIED",
+      "complete": true,
+      "boxes": [
+        {
+          "id": "b",
+          "class_id": 0,
+          "xyxy": [
+            10,
+            10,
+            50,
+            50
+          ],
+          "confidence": 0.2
+        },
+        {
+          "id": "missed",
+          "class_id": 0,
+          "xyxy": [
+            60,
+            60,
+            90,
+            90
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "image_id": "synthetic-test-006",
+    "v0_id": "synthetic-test-006-v0",
+    "verified_version_id": "synthetic-test-006-verified",
+    "source_group": "synthetic-test-006-scene",
+    "sha256": "3340ef12e860fb060adfb4f23065264227eaf592be474a90355eb9c15e7576ad",
+    "split": "test",
+    "class_map": {
+      "0": "car"
+    },
+    "v0": {
+      "id": "synthetic-test-006-v0",
+      "version_tag": "v0",
+      "width": 100,
+      "height": 100,
+      "boxes": [
+        {
+          "id": "b",
+          "class_id": 0,
+          "xyxy": [
+            10,
+            10,
+            50,
+            50
+          ],
+          "confidence": 0.9
+        }
+      ]
+    },
+    "verified": {
+      "id": "synthetic-test-006-verified",
+      "status": "VERIFIED",
+      "complete": true,
+      "boxes": [
+        {
+          "id": "b",
+          "class_id": 0,
+          "xyxy": [
+            10,
+            10,
+            50,
+            50
+          ],
+          "confidence": 0.9
+        }
+      ]
+    }
+  },
+  {
+    "image_id": "synthetic-test-007",
+    "v0_id": "synthetic-test-007-v0",
+    "verified_version_id": "synthetic-test-007-verified",
+    "source_group": "synthetic-test-007-scene",
+    "sha256": "2ee5c3d700a111f02f49a150aa6b41a141d8b1903fe3e3e2ba29200d06ea15cf",
+    "split": "test",
+    "class_map": {
+      "0": "car"
+    },
+    "v0": {
+      "id": "synthetic-test-007-v0",
+      "version_tag": "v0",
+      "width": 100,
+      "height": 100,
+      "boxes": [
+        {
+          "id": "b",
+          "class_id": 0,
+          "xyxy": [
+            10,
+            10,
+            50,
+            50
+          ],
+          "confidence": 0.2
+        }
+      ]
+    },
+    "verified": {
+      "id": "synthetic-test-007-verified",
+      "status": "VERIFIED",
+      "complete": true,
+      "boxes": [
+        {
+          "id": "b",
+          "class_id": 0,
+          "xyxy": [
+            10,
+            10,
+            50,
+            50
+          ],
+          "confidence": 0.2
+        },
+        {
+          "id": "missed",
+          "class_id": 0,
+          "xyxy": [
+            60,
+            60,
+            90,
+            90
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "image_id": "synthetic-test-008",
+    "v0_id": "synthetic-test-008-v0",
+    "verified_version_id": "synthetic-test-008-verified",
+    "source_group": "synthetic-test-008-scene",
+    "sha256": "4896bcd06425f1825f5b61eb2a01281a9dabd3170a80adf6a7e5aff057600952",
+    "split": "test",
+    "class_map": {
+      "0": "car"
+    },
+    "v0": {
+      "id": "synthetic-test-008-v0",
+      "version_tag": "v0",
+      "width": 100,
+      "height": 100,
+      "boxes": [
+        {
+          "id": "b",
+          "class_id": 0,
+          "xyxy": [
+            10,
+            10,
+            50,
+            50
+          ],
+          "confidence": 0.9
+        }
+      ]
+    },
+    "verified": {
+      "id": "synthetic-test-008-verified",
+      "status": "VERIFIED",
+      "complete": true,
+      "boxes": [
+        {
+          "id": "b",
+          "class_id": 0,
+          "xyxy": [
+            10,
+            10,
+            50,
+            50
+          ],
+          "confidence": 0.9
+        }
+      ]
+    }
+  },
+  {
+    "image_id": "synthetic-test-009",
+    "v0_id": "synthetic-test-009-v0",
+    "verified_version_id": "synthetic-test-009-verified",
+    "source_group": "synthetic-test-009-scene",
+    "sha256": "3985ce4ea51a702dfd67622314c2f521028ad593aaa3008cbec0c6536b407d4c",
+    "split": "test",
+    "class_map": {
+      "0": "car"
+    },
+    "v0": {
+      "id": "synthetic-test-009-v0",
+      "version_tag": "v0",
+      "width": 100,
+      "height": 100,
+      "boxes": [
+        {
+          "id": "b",
+          "class_id": 0,
+          "xyxy": [
+            10,
+            10,
+            50,
+            50
+          ],
+          "confidence": 0.2
+        }
+      ]
+    },
+    "verified": {
+      "id": "synthetic-test-009-verified",
+      "status": "VERIFIED",
+      "complete": true,
+      "boxes": [
+        {
+          "id": "b",
+          "class_id": 0,
+          "xyxy": [
+            10,
+            10,
+            50,
+            50
+          ],
+          "confidence": 0.2
+        },
+        {
+          "id": "missed",
+          "class_id": 0,
+          "xyxy": [
+            60,
+            60,
+            90,
+            90
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "image_id": "synthetic-test-010",
+    "v0_id": "synthetic-test-010-v0",
+    "verified_version_id": "synthetic-test-010-verified",
+    "source_group": "synthetic-test-010-scene",
+    "sha256": "e10c87faeb169693953e53f5b65601d21160351e20b936d54b24c1165faeb7a6",
+    "split": "test",
+    "class_map": {
+      "0": "car"
+    },
+    "v0": {
+      "id": "synthetic-test-010-v0",
+      "version_tag": "v0",
+      "width": 100,
+      "height": 100,
+      "boxes": [
+        {
+          "id": "b",
+          "class_id": 0,
+          "xyxy": [
+            10,
+            10,
+            50,
+            50
+          ],
+          "confidence": 0.9
+        }
+      ]
+    },
+    "verified": {
+      "id": "synthetic-test-010-verified",
+      "status": "VERIFIED",
+      "complete": true,
+      "boxes": [
+        {
+          "id": "b",
+          "class_id": 0,
+          "xyxy": [
+            10,
+            10,
+            50,
+            50
+          ],
+          "confidence": 0.9
+        }
+      ]
+    }
+  },
+  {
+    "image_id": "synthetic-test-011",
+    "v0_id": "synthetic-test-011-v0",
+    "verified_version_id": "synthetic-test-011-verified",
+    "source_group": "synthetic-test-011-scene",
+    "sha256": "93810690132f7cbf4061a99a9c542685d7d07e6130870e7934cba402f3c88af9",
+    "split": "test",
+    "class_map": {
+      "0": "car"
+    },
+    "v0": {
+      "id": "synthetic-test-011-v0",
+      "version_tag": "v0",
+      "width": 100,
+      "height": 100,
+      "boxes": [
+        {
+          "id": "b",
+          "class_id": 0,
+          "xyxy": [
+            10,
+            10,
+            50,
+            50
+          ],
+          "confidence": 0.2
+        }
+      ]
+    },
+    "verified": {
+      "id": "synthetic-test-011-verified",
+      "status": "VERIFIED",
+      "complete": true,
+      "boxes": [
+        {
+          "id": "b",
+          "class_id": 0,
+          "xyxy": [
+            10,
+            10,
+            50,
+            50
+          ],
+          "confidence": 0.2
+        },
+        {
+          "id": "missed",
+          "class_id": 0,
+          "xyxy": [
+            60,
+            60,
+            90,
+            90
+          ]
+        }
+      ]
+    }
+  }
+]
