@@ -8,7 +8,17 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from app.api import annotations, coco, datasets, health, jobs, memory, metrics, reviews
+from app.api import (
+    active_learning,
+    annotations,
+    coco,
+    datasets,
+    health,
+    jobs,
+    memory,
+    metrics,
+    reviews,
+)
 from app.config import settings
 from app.schemas.common import ErrorEnvelope
 
@@ -69,6 +79,13 @@ OPENAPI_TAGS = [
         "description": (
             "Tổng hợp chỉ số vận hành (status, risk bucket, edit_rate, latency) "
             "và lưu Benchmark GT độc lập."
+        ),
+    },
+    {
+        "name": "active-learning",
+        "description": (
+            "Active Learning cho Critic (v2): tạo vòng chọn mẫu top-risk + audit theo seed, "
+            "học lại Critic có Data Gate & cal Activation Gate, quản lý CriticVersion & rollback."
         ),
     },
 ]
@@ -140,6 +157,7 @@ def create_app() -> FastAPI:
     app.include_router(memory.router)
     app.include_router(coco.router)
     app.include_router(metrics.router)
+    app.include_router(active_learning.router)
 
     return app
 

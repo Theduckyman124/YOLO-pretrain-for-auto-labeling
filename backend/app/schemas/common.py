@@ -26,6 +26,7 @@ class ImageState(StrEnum):
     REPAIRING = "REPAIRING"
     PROVISIONAL = "PROVISIONAL"
     REVIEW_REQUIRED = "REVIEW_REQUIRED"
+    IN_REVIEW = "IN_REVIEW"
     VERIFIED = "VERIFIED"
     FAILED = "FAILED"
     CANCELLED = "CANCELLED"
@@ -60,7 +61,7 @@ def compute_quality_status(image_status: str, is_valid: bool = True) -> QualityS
         return QualityStatus.FAIL
     if image_status in (ImageState.PROVISIONAL.value, ImageState.VERIFIED.value):
         return QualityStatus.PASS
-    if image_status == ImageState.REVIEW_REQUIRED.value:
+    if image_status in (ImageState.REVIEW_REQUIRED.value, ImageState.IN_REVIEW.value):
         return QualityStatus.NEEDS_REVIEW
     return QualityStatus.PENDING
 
@@ -106,6 +107,8 @@ class HealthResponse(BaseModel):
     status: str
     database: str
     database_detail: str | None = None
+    storage: str | None = None
+    storage_detail: str | None = None
     timestamp: datetime
 
 
@@ -389,12 +392,29 @@ class ActionEventRead(BaseModel):
 # ---------------------------------------------------------------------------
 class ReviewCreate(BaseModel):
     review_id: uuid.UUID = Field(..., description="Client UUID for idempotency (AC09)")
+    idempotency_key: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=128,
+        description="Optional explicit idempotency key (defaults to str(review_id))",
+    )
+    reviewed_version_id: uuid.UUID | None = Field(
+        default=None,
+        description="Strict version ID being reviewed (returns 409 Conflict if stale/mismatched)",
+    )
     base_version_id: uuid.UUID | None = None
+    round_id: uuid.UUID | None = Field(
+        default=None,
+        description="Optional Active Learning round ID linked to this review",
+    )
     source: str = Field(default="web_ui", pattern="^(web_ui|cvat_import)$")
     reviewer: str = Field(default="anonymous", max_length=128)
     complete: bool = Field(
         default=False,
-        description="Only complete=true creates a VERIFIED version and updates MemoryStat.",
+        description=(
+            "Only complete=true creates a VERIFIED version, appends critic_feedbacks "
+            "and updates MemoryStat."
+        ),
     )
     boxes: list[BoxIn] = Field(default_factory=list)
     notes: str | None = None
@@ -405,9 +425,11 @@ class ReviewRead(BaseModel):
 
     id: uuid.UUID
     review_id: uuid.UUID
+    idempotency_key: str | None = None
     dataset_id: uuid.UUID
     image_id: uuid.UUID
     base_version_id: uuid.UUID | None
+    reviewed_version_id: uuid.UUID | None = None
     result_version_id: uuid.UUID | None
     source: str
     reviewer: str
@@ -420,6 +442,8 @@ class ReviewRead(BaseModel):
     new_fp_rate: float | None
     memory_updated: bool
     memory_skip_reason: str | None
+    feedback_id: uuid.UUID | None = None
+    error_label_y: int | None = None
     idempotent_replay: bool = False
     created_at: datetime
 

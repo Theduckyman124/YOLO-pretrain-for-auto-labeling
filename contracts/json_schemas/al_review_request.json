@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://m24.local/contracts/json_schemas/al_review_request.json",
+  "title": "ActiveLearningReviewRequest",
+  "type": "object",
+  "required": ["review_id", "complete", "boxes"],
+  "properties": {
+    "review_id": { "type": "string", "format": "uuid" },
+    "idempotency_key": { "type": ["string", "null"], "minLength": 1, "maxLength": 128 },
+    "reviewed_version_id": { "type": ["string", "null"], "format": "uuid" },
+    "base_version_id": { "type": ["string", "null"], "format": "uuid" },
+    "round_id": { "type": ["string", "null"], "format": "uuid" },
+    "source": { "type": "string", "enum": ["web_ui", "cvat_import"], "default": "web_ui" },
+    "reviewer": { "type": "string", "maxLength": 128, "default": "anonymous" },
+    "complete": { "type": "boolean" },
+    "notes": { "type": ["string", "null"] },
+    "boxes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["class_id", "class_name", "x1", "y1", "x2", "y2"],
+        "properties": {
+          "class_id": { "type": "integer", "minimum": 0 },
+          "class_name": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "x1": { "type": "number", "minimum": 0.0 },
+          "y1": { "type": "number", "minimum": 0.0 },
+          "x2": { "type": "number" },
+          "y2": { "type": "number" },
+          "confidence": { "type": ["number", "null"], "minimum": 0.0, "maximum": 1.0 },
+          "provenance": { "type": "string", "default": "human" },
+          "attributes": { "type": "object" }
+        }
+      }
+    }
+  }
+}

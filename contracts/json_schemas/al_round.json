@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://m24.local/contracts/json_schemas/al_round.json",
+  "title": "ActiveLearningRound",
+  "type": "object",
+  "required": [
+    "id",
+    "dataset_id",
+    "round_index",
+    "budget_b",
+    "seed",
+    "critic_version",
+    "config_hash",
+    "status",
+    "pool_size",
+    "selected_count",
+    "verified_count",
+    "error_count",
+    "created_at",
+    "updated_at"
+  ],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "dataset_id": { "type": "string", "format": "uuid" },
+    "round_index": { "type": "integer", "minimum": 1 },
+    "budget_b": { "type": "integer", "minimum": 0 },
+    "seed": { "type": "integer" },
+    "critic_version": { "type": "string", "minLength": 1 },
+    "config_hash": { "type": "string", "minLength": 64, "maxLength": 64 },
+    "status": {
+      "type": "string",
+      "enum": ["QUEUED", "SCORING", "SELECTING", "READY", "IN_PROGRESS", "COMPLETED", "COMPLETED_WITH_ERRORS", "FAILED"]
+    },
+    "pool_size": { "type": "integer", "minimum": 0 },
+    "selected_count": { "type": "integer", "minimum": 0 },
+    "top_risk_count": { "type": "integer", "minimum": 0 },
+    "audit_count": { "type": "integer", "minimum": 0 },
+    "verified_count": { "type": "integer", "minimum": 0 },
+    "error_count": { "type": "integer", "minimum": 0 },
+    "yield_rate": { "type": ["number", "null"], "minimum": 0.0, "maximum": 1.0 },
+    "pool_manifest": { "type": "object" },
+    "metrics_summary": { "type": "object" },
+    "error_message": { "type": ["string", "null"] },
+    "started_at": { "type": ["string", "null"], "format": "date-time" },
+    "finished_at": { "type": ["string", "null"], "format": "date-time" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "updated_at": { "type": "string", "format": "date-time" }
+  }
+}
