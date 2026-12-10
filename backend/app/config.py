@@ -33,7 +33,18 @@ class Settings(BaseSettings):
         "http://localhost:5173,http://127.0.0.1:5173,"
         "http://localhost:3000,http://127.0.0.1:3000"
     )
+    storage_backend: str = Field(
+        default="minio",
+        description="Image storage backend: 'minio' (S3 object storage) or 'local'.",
+    )
     storage_dir: Path = BACKEND_ROOT / "storage"
+
+    # MinIO Object Storage settings (S3-compatible)
+    minio_endpoint: str = "localhost:9000"
+    minio_access_key: str = "minioadmin"
+    minio_secret_key: str = "minioadmin123"
+    minio_bucket: str = "m24-images"
+    minio_secure: bool = False
 
     # AI Engine settings (agent-1 weights & runtime limits)
     yolo_weights_path: Path = REPO_ROOT / "best-mvp.pt"

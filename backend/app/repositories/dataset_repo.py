@@ -33,7 +33,7 @@ def apply_quality_status_filter(stmt, quality_status: str | None):
     if quality_status == QualityStatus.NEEDS_REVIEW.value:
         return stmt.where(
             Image.is_valid.is_(True),
-            Image.status == "REVIEW_REQUIRED",
+            Image.status.in_(["REVIEW_REQUIRED", "IN_REVIEW"]),
         )
     if quality_status == QualityStatus.FAIL.value:
         return stmt.where(

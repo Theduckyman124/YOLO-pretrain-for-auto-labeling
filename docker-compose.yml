@@ -1,0 +1,130 @@
+# =============================================================================
+# M24 FULL-STACK DOCKER COMPOSE (1 lệnh chạy trọn bộ: DB + MinIO + BE/AI + FE)
+#   docker compose up -d --build
+#
+# Truy cập sau khi khởi động:
+#   - Frontend Web App (Vue 3) : http://localhost:5173
+#   - Backend Swagger UI       : http://localhost:8000/docs
+#   - Backend Health Check     : http://localhost:8000/health
+#   - MinIO Console (xem ảnh)  : http://localhost:9001 (minioadmin / minioadmin123)
+#   - MinIO S3 API             : http://localhost:9000 (bucket: m24-images)
+#   - PostgreSQL 16            : localhost:5432 (m24_db / m24_user / m24_pass)
+#
+# Lưu ý:
+#   - Đặt file weights YOLO tại: ./best-mvp.pt
+#   - (Tùy chọn) Grounding DINO local tại: ./weights/grounding-dino-tiny
+#   - Nếu máy đã có PostgreSQL local chiếm cổng 5432, chạy:
+#       $env:POSTGRES_PORT='5433'; docker compose up -d --build
+# =============================================================================
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: m24_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-m24_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-m24_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-m24_db}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - m24_pgdata:/var/lib/postgresql/data
+      - ./backend/db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-m24_user} -d ${POSTGRES_DB:-m24_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    container_name: m24_minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin123}
+    ports:
+      - "${MINIO_API_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - m24_minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: m24_backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-m24_user}:${POSTGRES_PASSWORD:-m24_pass}@postgres:5432/${POSTGRES_DB:-m24_db}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000}
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-minio}
+      STORAGE_DIR: /app/backend/storage
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-minio:9000}
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin123}
+      MINIO_BUCKET: ${MINIO_BUCKET:-m24-images}
+      MINIO_SECURE: ${MINIO_SECURE:-false}
+      YOLO_WEIGHTS_PATH: ${YOLO_WEIGHTS_PATH:-/app/host_repo/best-mvp.pt}
+      YOLO_DEVICE: ${YOLO_DEVICE:-cpu}
+      DINO_MODEL_PATH: ${DINO_MODEL_PATH:-/app/host_repo/weights/grounding-dino-tiny}
+      DINO_DEVICE: ${DINO_DEVICE:-cpu}
+      SAHI_DEVICE: ${SAHI_DEVICE:-cpu}
+      TOOL_TIMEOUT_SEC: ${TOOL_TIMEOUT_SEC:-45.0}
+      DEFAULT_MAX_ACTIONS: ${DEFAULT_MAX_ACTIONS:-1}
+      DEFAULT_BUDGET_MS: ${DEFAULT_BUDGET_MS:-30000}
+      DEFAULT_AUDIT_SEED: ${DEFAULT_AUDIT_SEED:-42}
+      DEFAULT_AUDIT_RATIO: ${DEFAULT_AUDIT_RATIO:-0.05}
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    volumes:
+      - m24_storage:/app/backend/storage
+      - .:/app/host_repo:ro
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+
+  frontend:
+    build:
+      context: .
+      dockerfile: scripts/docker/Dockerfile.frontend
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
+        VITE_USE_MOCK: ${VITE_USE_MOCK:-false}
+    container_name: m24_frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-5173}:5173"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5173/ >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+volumes:
+  m24_pgdata:
+  m24_minio_data:
+  m24_storage:

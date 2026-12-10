@@ -1,4 +1,5 @@
 """Alembic migration environment for M24 Backend (PostgreSQL)."""
+import os
 from logging.config import fileConfig
 
 from alembic import context
@@ -13,7 +14,13 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-config.set_main_option("sqlalchemy.url", settings.database_url)
+effective_url = (
+    config.attributes.get("sqlalchemy.url")
+    or os.getenv("ALEMBIC_DATABASE_URL")
+    or os.getenv("DATABASE_URL")
+    or settings.database_url
+)
+config.set_main_option("sqlalchemy.url", effective_url)
 target_metadata = Base.metadata
 
 

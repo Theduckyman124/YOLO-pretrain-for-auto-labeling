@@ -92,7 +92,7 @@ def submit_review(
     if dataset is None:
         raise HTTPException(status_code=404, detail="Dataset not found")
 
-    review, is_replay = process_review_submission(
+    review, is_replay, feedback = process_review_submission(
         db=db,
         dataset=dataset,
         image=image,
@@ -102,8 +102,14 @@ def submit_review(
         source=payload.source,
         reviewer=payload.reviewer,
         base_version_id=payload.base_version_id,
+        reviewed_version_id=payload.reviewed_version_id,
+        idempotency_key=payload.idempotency_key,
+        round_id=payload.round_id,
         notes=payload.notes,
     )
     dto = ReviewRead.model_validate(review)
     dto.idempotent_replay = is_replay
+    if feedback is not None:
+        dto.feedback_id = feedback.id
+        dto.error_label_y = int(feedback.y)
     return dto

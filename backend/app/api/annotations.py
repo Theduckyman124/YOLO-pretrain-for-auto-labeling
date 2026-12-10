@@ -2,10 +2,9 @@
 from __future__ import annotations
 
 import uuid
-from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.db.models import AnnotationVersion, Box
@@ -20,6 +19,7 @@ from app.schemas.common import (
     AnnotationVersionRead,
     ImageRead,
 )
+from app.services.storage_service import read_image_bytes
 
 router = APIRouter(prefix="/images", tags=["annotations"])
 
@@ -34,19 +34,32 @@ def get_image(image_id: uuid.UUID, db: Session = Depends(get_db)) -> ImageRead:
 
 @router.get(
     "/{image_id}/file",
-    summary="Trả file ảnh gốc cho FE Annotation Inspector (<canvas>)",
+    summary="Trả file ảnh gốc từ MinIO / local storage cho FE Annotation Inspector (<canvas>)",
 )
-def get_image_file(image_id: uuid.UUID, db: Session = Depends(get_db)) -> FileResponse:
+def get_image_file(image_id: uuid.UUID, db: Session = Depends(get_db)) -> Response:
     image = DatasetRepository(db).get_image(image_id)
     if image is None:
         raise HTTPException(status_code=404, detail="Image not found")
-    file_path = Path(image.file_path)
-    if not image.file_path or not file_path.is_file():
+    try:
+        data, content_type = read_image_bytes(image.file_path, image.filename)
+    except FileNotFoundError as exc:
         raise HTTPException(
             status_code=404,
-            detail="Image binary file not found on backend storage.",
-        )
-    return FileResponse(path=str(file_path), filename=image.filename)
+            detail="Image binary file not found on object storage.",
+        ) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Unable to read image from object storage: {exc}",
+        ) from exc
+    return Response(
+        content=data,
+        media_type=content_type,
+        headers={
+            "Content-Disposition": f'inline; filename="{image.filename}"',
+            "Cache-Control": "private, max-age=3600",
+        },
+    )
 
 
 @router.get(
