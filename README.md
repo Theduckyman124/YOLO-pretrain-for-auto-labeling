@@ -44,4 +44,6 @@ Sau khi cả 4 container (`m24_postgres`, `m24_minio`, `m24_backend`, `m24_front
 - Hợp đồng API cho FE & QA (22 endpoints, `quality_status` `PASS`/`NEEDS_REVIEW`, CVAT COCO): [`contracts/api_contract.md`](contracts/api_contract.md) & [`contracts/class_map.json`](contracts/class_map.json)
 - Thiết kế Database PostgreSQL & ERD: [`backend/db/erd.md`](backend/db/erd.md) & [`backend/db/schema.sql`](backend/db/schema.sql)
 - Hướng dẫn chạy riêng Backend local (`.venv`): [`backend/README.md`](backend/README.md)
-- Kế hoạch điều phối 3 AI Agent: [`plan.md`](plan.md), [`AGENT_RULES.md`](AGENT_RULES.md), [`TASK_BOARD.md`](TASK_BOARD.md)
+- Kế hoạch điều phối 3 AI Agent:
+  - Giai đoạn v1 (MVP Baseline — đã hoàn thành): [`plan-v1/plan.md`](plan-v1/plan.md), [`plan-v1/AGENT_RULES.md`](plan-v1/AGENT_RULES.md), [`plan-v1/TASK_BOARD.md`](plan-v1/TASK_BOARD.md), `plan-v1/report/`
+  - Giai đoạn v2 (Active Learning cho Critic): [`plan-v2/README.md`](plan-v2/README.md), [`plan-v2/v1-completed-handoff.md`](plan-v2/v1-completed-handoff.md), [`plan-v2/plan.md`](plan-v2/plan.md), [`plan-v2/AGENT_RULES.md`](plan-v2/AGENT_RULES.md), [`plan-v2/TASK_BOARD.md`](plan-v2/TASK_BOARD.md)
