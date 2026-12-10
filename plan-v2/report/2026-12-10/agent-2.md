@@ -20,6 +20,7 @@
     - Liên kết trực tiếp ngữ cảnh Active Learning qua `round_id` (hỗ trợ mở trực tiếp cả ảnh `audit` có `quality_status=PASS` không nằm trong bộ lọc `NEEDS_REVIEW` mặc định của v1).
     - Hiển thị thanh **Đối chiếu phiên bản** (`v0 bất biến`, candidate `v1`, `VERIFIED`) + nút **Đối chiếu lớp phủ v0** (vẽ khung nét đứt màu vàng của `v0` gốc trực tiếp lên lớp SVG `1:1` sắc nét mà không mutate `v0`).
     - Bắt buộc tích checkbox xác nhận kiểm tra toàn ảnh khi duyệt trong vòng Active Learning trước khi bật `complete=true`; hiển thị `reviewed_version_id`, `idempotency_key`, và kết quả `error_label_y` (`y=1` / `y=0`).
+    - Bổ sung thao tác chỉnh sửa trực tiếp box kiểu CVAT trên canvas SVG `1:1` sắc nét trong `ReviewQueueView.vue` & `BoxEditorToolbar.vue`: kéo thân box để di chuyển (giữ nguyên kích thước và giới hạn trong khung ảnh `[0, W] × [0, H]`), kéo 8 điểm neo góc/cạnh (`nw, n, ne, e, se, s, sw, w`) để co giãn (chặn đảo chiều `MIN_BOX_SIZE = 6px`), tự động đưa box đang chọn lên lớp trên cùng khi các box chồng lấp, tắt `pointer-events` trên box cũ khi ở chế độ vẽ mới, và phím tắt (`Delete`/`Backspace` xóa box, `Arrow`/`Shift+Arrow` tinh chỉnh `1px`/`5px`, `Esc` hoàn tác thao tác kéo hoặc bỏ chọn).
     - Nâng cấp `CocoImportExport.vue` theo đúng `N05` và PR #9: thêm checkbox `confirm_full_image` (mặc định `false` — chỉ lưu nháp `PROVISIONAL`, chỉ khi tích mới tạo `VERIFIED` & nhãn lỗi `y`), `strict_validation`, liên kết `round_id`, bộ lọc `quality_status` khi xuất, và đấu đủ 3 API xuất CVAT mới (`GET /datasets/{id}/export/cvat-bundle`, `GET /datasets/{id}/export/cvat-labels` kèm nút copy JSON cho CVAT Raw, `GET /datasets/{id}/export/classes?format=cvat_json|txt|map`).
   - **`T11` — Nối 100% API thật & Xử lý lỗi (`409` / `422` / Retry):**
     - Triển khai `frontend/src/api/activeLearning.ts` đấu đủ **9/9 endpoint `/al/*`** (`POST/GET /al/rounds`, `GET /al/rounds/{id}`, `GET /al/rounds/{id}/queue`, `POST /al/rounds/{id}/retry`, `POST /al/rounds/{id}/selections/{image_id}/claim`, `POST /al/train`, `GET /al/critic-versions`, `POST /al/critic-versions/{id}/rollback`, `GET /al/benchmarks`) với mặc định **`VITE_USE_MOCK=false`** (API thật).
@@ -36,15 +37,15 @@
   - `frontend/src/mocks/mockClient.ts`, `frontend/src/mocks/alFixtures.ts`
   - `frontend/src/router/index.ts`, `frontend/src/components/AppLayout.vue`
   - `frontend/src/components/ALRoundCreator.vue`, `frontend/src/components/ALQueueTable.vue`, `frontend/src/components/CriticVersionPanel.vue`, `frontend/src/components/ALBenchmarkPanel.vue`
-  - `frontend/src/components/ReviewSubmitBar.vue`, `frontend/src/components/CocoImportExport.vue`
+  - `frontend/src/components/ReviewSubmitBar.vue`, `frontend/src/components/CocoImportExport.vue`, `frontend/src/components/BoxEditorToolbar.vue`
   - `frontend/src/views/ActiveLearningQueueView.vue`, `frontend/src/views/ActiveLearningResultsView.vue`, `frontend/src/views/ReviewQueueView.vue`
   - `tests/frontend/ReviewFlow.spec.ts`, `tests/frontend/ActiveLearningQueue.spec.ts`, `tests/frontend/ActiveLearningReview.spec.ts`, `tests/frontend/ActiveLearningRealApi.spec.ts`, `tests/frontend/ActiveLearningResults.spec.ts`
   - `docs/demo_script.md`, `plan-v2/report/2026-12-10/agent-2.md`
 - **Kết quả thực tế đạt được:**
   - `eslint src`: `PASSED` (0 errors, 0 warnings)
   - `vue-tsc --noEmit`: `PASSED` (0 errors)
-  - `vitest run --pool=threads --no-file-parallelism`: `PASSED` — **9/9 test files, 36/36 test cases** (25 v1+CVAT + 11 v2)
-  - `vite build`: `PASSED` (103 modules, 3.59s)
+  - `vitest run --pool=threads --no-file-parallelism`: `PASSED` — **9/9 test files, 37/37 test cases** (26 v1+CVAT + 11 v2)
+  - `vite build`: `PASSED` (103 modules, 5.04s)
 
 ---
 
@@ -70,17 +71,17 @@
 ## E. Báo cáo kiểm thử (Bắt buộc — Không tự tạo kết quả)
 
 1. **Đã kiểm tra code (self-review `git diff`) chưa?** `ĐÃ KIỂM TRA` — Toàn bộ file sửa/tạo thuộc 100% phạm vi `agent-2` (`frontend/**`, `tests/frontend/**`, `docs/demo_script.md`, `plan-v2/report/2026-12-10/agent-2.md`), không dùng React, không tính điểm Critic ở client, không sửa `docs/M24*`, `docs2/**`, `plan-v1/**`, `backend/**`, `ai_engine/**`, `contracts/**`, `source-tool/**`.
-2. **Đã chạy unit test chưa?** `PASSED` — `.\node_modules\.bin\vitest.cmd run --pool=threads --no-file-parallelism`: **9/9 test files, 36/36 tests PASSED** trong 39.84s.
+2. **Đã chạy unit test chưa?** `PASSED` — `.\node_modules\.bin\vitest.cmd run --pool=threads --no-file-parallelism`: **9/9 test files, 37/37 tests PASSED** trong 33.54s.
 3. **Đã chạy integration test chưa?** `CHƯA TEST` (live browser ↔ FastAPI Docker thật chưa chạy); đã chạy adapter HTTP contract test (`ActiveLearningRealApi.spec.ts` 3/3 + `RealApiAdapter.spec.ts` 6/6 bằng mocked `fetch` đối chiếu toàn bộ 39/39 endpoint Backend gồm 10/10 `/al/*` và 3 API xuất CVAT mới).
-4. **Đã chạy build chưa?** `PASSED` — `.\node_modules\.bin\vite.cmd build` (`103 modules transformed`, `dist/assets/index-C-iS2vTB.js` `335.41 kB`, `BUILD_EXIT=0`).
+4. **Đã chạy build chưa?** `PASSED` — `.\node_modules\.bin\vite.cmd build` (`103 modules transformed`, `dist/assets/index-QMYq26aJ.js` `339.71 kB`, `BUILD_EXIT=0`).
 5. **Đã chạy lint và type-check chưa?** `PASSED` — `.\node_modules\.bin\eslint.cmd src` (`0 errors, 0 warnings`, `ESLINT_EXIT=0`) và `.\node_modules\.bin\vue-tsc.cmd --noEmit` (`0 errors`, `TSC_EXIT=0`).
 6. **Kết quả chi tiết từng bài test:**
    | Loại test | Lệnh thực thi | Kết quả (`CHƯA TEST`/`PASSED`/`FAILED`) | Bằng chứng / Output tóm tắt |
    |---|---|---|---|
    | Lint (ESLint Vue 3 + TS) | `Set-Location frontend; .\node_modules\.bin\eslint.cmd src` | `PASSED` | `ESLINT_EXIT=0` (0 errors, 0 warnings) |
    | Type-check (`vue-tsc`) | `Set-Location frontend; .\node_modules\.bin\vue-tsc.cmd --noEmit` | `PASSED` | `TSC_EXIT=0` (strict TypeScript clean) |
-   | Unit & Component Tests (v1 + v2) | `Set-Location frontend; .\node_modules\.bin\vitest.cmd run --pool=threads --no-file-parallelism` | `PASSED` | `9 passed (9)` files, `36 passed (36)` tests (`DatasetsJobs` 7, `AnnotationCanvas` 4, `ReviewFlow` 5, `Observability` 4, `RealApiAdapter` 6, `ActiveLearningQueue` 3, `ActiveLearningReview` 2, `ActiveLearningRealApi` 3, `ActiveLearningResults` 2) |
-   | Production Build (Vite 6) | `Set-Location frontend; .\node_modules\.bin\vite.cmd build` | `PASSED` | `103 modules transformed`, `built in 3.59s`, `BUILD_EXIT=0` |
+   | Unit & Component Tests (v1 + v2) | `Set-Location frontend; .\node_modules\.bin\vitest.cmd run --pool=threads --no-file-parallelism` | `PASSED` | `9 passed (9)` files, `37 passed (37)` tests (`DatasetsJobs` 7, `AnnotationCanvas` 4, `ReviewFlow` 6, `Observability` 4, `RealApiAdapter` 6, `ActiveLearningQueue` 3, `ActiveLearningReview` 2, `ActiveLearningRealApi` 3, `ActiveLearningResults` 2) |
+   | Production Build (Vite 6) | `Set-Location frontend; .\node_modules\.bin\vite.cmd build` | `PASSED` | `103 modules transformed`, `built in 5.04s`, `BUILD_EXIT=0` |
    | Live Browser E2E với Docker Backend thật | — | `CHƯA TEST` | Chờ `agent-3` rebuild Docker v2 và chạy phiên E2E `T16` |
 7. **Có lỗi nào phát sinh không?**
    - Trong quá trình chạy test đã phát hiện và sửa triệt để 4 lỗi thực tế:

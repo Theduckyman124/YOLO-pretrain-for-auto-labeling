@@ -200,6 +200,20 @@ const selectedBox = computed<BoxXYXY | null>(
   () => draftBoxes.value.find((b) => b.id === selectedBoxId.value) ?? null,
 )
 
+const orderedDraftBoxes = computed<BoxXYXY[]>(() => {
+  if (!selectedBoxId.value) return draftBoxes.value
+  const others: BoxXYXY[] = []
+  let active: BoxXYXY | null = null
+  for (const box of draftBoxes.value) {
+    if (box.id === selectedBoxId.value) {
+      active = box
+    } else {
+      others.push(box)
+    }
+  }
+  return active ? [...others, active] : draftBoxes.value
+})
+
 const isDirty = computed(() => JSON.stringify(draftBoxes.value) !== originalBoxesSnapshot.value)
 
 const previewDraftRect = computed(() => {
@@ -211,7 +225,51 @@ const previewDraftRect = computed(() => {
   return projectEditorBox({ x1, y1, x2, y2 })
 })
 
-function pointerToImageCoords(event: MouseEvent): { x: number; y: number } | null {
+const MIN_BOX_SIZE = 6
+
+type ResizeHandleKey = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w'
+
+interface BoxDragState {
+  type: 'move' | 'resize'
+  boxId: string
+  handle?: ResizeHandleKey
+  startPt: { x: number; y: number }
+  initial: { x1: number; y1: number; x2: number; y2: number }
+  moved: boolean
+}
+
+const dragAction = ref<BoxDragState | null>(null)
+
+interface ResizeHandleSpec {
+  key: ResizeHandleKey
+  x: number
+  y: number
+  cursor: string
+}
+
+const selectedResizeHandles = computed<ResizeHandleSpec[]>(() => {
+  if (editorMode.value !== 'select' || !selectedBox.value) return []
+  const rect = projectEditorBox(selectedBox.value)
+  const midX = rect.x + rect.width / 2
+  const midY = rect.y + rect.height / 2
+  const right = rect.x + rect.width
+  const bottom = rect.y + rect.height
+  return [
+    { key: 'nw', x: rect.x, y: rect.y, cursor: 'nwse-resize' },
+    { key: 'n', x: midX, y: rect.y, cursor: 'ns-resize' },
+    { key: 'ne', x: right, y: rect.y, cursor: 'nesw-resize' },
+    { key: 'e', x: right, y: midY, cursor: 'ew-resize' },
+    { key: 'se', x: right, y: bottom, cursor: 'nwse-resize' },
+    { key: 's', x: midX, y: bottom, cursor: 'ns-resize' },
+    { key: 'sw', x: rect.x, y: bottom, cursor: 'nesw-resize' },
+    { key: 'w', x: rect.x, y: midY, cursor: 'ew-resize' },
+  ]
+})
+
+function pointerToImageCoords(
+  event: MouseEvent,
+  clamp = true,
+): { x: number; y: number } | null {
   const svg = svgRef.value
   const img = activeImage.value
   if (!svg || !img) return null
@@ -219,34 +277,87 @@ function pointerToImageCoords(event: MouseEvent): { x: number; y: number } | nul
   if (rect.width <= 0 || rect.height <= 0) return null
   const dispX = (event.clientX - rect.left - editorPanX.value) / editorZoom.value
   const dispY = (event.clientY - rect.top - editorPanY.value) / editorZoom.value
-  const x = (dispX / rect.width) * img.width
-  const y = (dispY / rect.height) * img.height
+  const x = Math.round((dispX / rect.width) * img.width)
+  const y = Math.round((dispY / rect.height) * img.height)
+  if (!clamp) {
+    return { x, y }
+  }
   return {
-    x: Math.max(0, Math.min(img.width, Math.round(x))),
-    y: Math.max(0, Math.min(img.height, Math.round(y))),
+    x: Math.max(0, Math.min(img.width, x)),
+    y: Math.max(0, Math.min(img.height, y)),
   }
 }
 
-function onSvgMouseDown(event: MouseEvent): void {
-  if (editorMode.value === 'draw') {
-    const pt = pointerToImageCoords(event)
-    if (!pt) return
-    drawingOrigin.value = pt
-    drawingCurrent.value = pt
-    return
-  }
-  if (event.button === 0 && editorZoom.value > 1) {
-    isPanning.value = true
-    panStart.value = {
-      x: event.clientX,
-      y: event.clientY,
-      originX: editorPanX.value,
-      originY: editorPanY.value,
+function applyBoxDrag(pt: { x: number; y: number }): void {
+  const action = dragAction.value
+  const img = activeImage.value
+  if (!action || !img) return
+
+  const dx = pt.x - action.startPt.x
+  const dy = pt.y - action.startPt.y
+  if (dx === 0 && dy === 0 && !action.moved) return
+  action.moved = true
+
+  let { x1, y1, x2, y2 } = action.initial
+
+  if (action.type === 'move') {
+    const w = x2 - x1
+    const h = y2 - y1
+    const nextX1 = Math.max(0, Math.min(img.width - w, Math.round(x1 + dx)))
+    const nextY1 = Math.max(0, Math.min(img.height - h, Math.round(y1 + dy)))
+    x1 = nextX1
+    y1 = nextY1
+    x2 = nextX1 + w
+    y2 = nextY1 + h
+  } else if (action.type === 'resize' && action.handle) {
+    const h = action.handle
+    if (h.includes('w')) {
+      x1 = Math.max(0, Math.min(x2 - MIN_BOX_SIZE, Math.round(action.initial.x1 + dx)))
+    }
+    if (h.includes('e')) {
+      x2 = Math.min(img.width, Math.max(x1 + MIN_BOX_SIZE, Math.round(action.initial.x2 + dx)))
+    }
+    if (h.includes('n')) {
+      y1 = Math.max(0, Math.min(y2 - MIN_BOX_SIZE, Math.round(action.initial.y1 + dy)))
+    }
+    if (h.includes('s')) {
+      y2 = Math.min(img.height, Math.max(y1 + MIN_BOX_SIZE, Math.round(action.initial.y2 + dy)))
     }
   }
+
+  draftBoxes.value = draftBoxes.value.map((b) =>
+    b.id === action.boxId
+      ? {
+          ...b,
+          x1,
+          y1,
+          x2,
+          y2,
+          provenance: 'human',
+          diff_status: b.diff_status === 'added' ? 'added' : 'modified',
+        }
+      : b,
+  )
 }
 
-function onSvgMouseMove(event: MouseEvent): void {
+function attachWindowDragListeners(): void {
+  window.addEventListener('mousemove', onWindowMouseMove)
+  window.addEventListener('mouseup', onWindowMouseUp)
+}
+
+function detachWindowDragListeners(): void {
+  window.removeEventListener('mousemove', onWindowMouseMove)
+  window.removeEventListener('mouseup', onWindowMouseUp)
+}
+
+function handlePointerMove(event: MouseEvent): void {
+  if (dragAction.value) {
+    const pt = pointerToImageCoords(event, false)
+    if (pt) {
+      applyBoxDrag(pt)
+    }
+    return
+  }
   if (isPanning.value && panStart.value) {
     const clamped = clampEditorPan(
       panStart.value.originX + (event.clientX - panStart.value.x),
@@ -258,25 +369,35 @@ function onSvgMouseMove(event: MouseEvent): void {
     return
   }
   if (!drawingOrigin.value) return
-  const pt = pointerToImageCoords(event)
+  const pt = pointerToImageCoords(event, true)
   if (pt) {
     drawingCurrent.value = pt
   }
 }
 
-function onSvgMouseUp(): void {
+function finishPointerInteraction(): void {
+  if (dragAction.value) {
+    dragAction.value = null
+    detachWindowDragListeners()
+    return
+  }
   if (isPanning.value) {
     isPanning.value = false
     panStart.value = null
+    detachWindowDragListeners()
     return
   }
-  if (!drawingOrigin.value || !drawingCurrent.value) return
+  if (!drawingOrigin.value || !drawingCurrent.value) {
+    detachWindowDragListeners()
+    return
+  }
   const x1 = Math.min(drawingOrigin.value.x, drawingCurrent.value.x)
   const y1 = Math.min(drawingOrigin.value.y, drawingCurrent.value.y)
   const x2 = Math.max(drawingOrigin.value.x, drawingCurrent.value.x)
   const y2 = Math.max(drawingOrigin.value.y, drawingCurrent.value.y)
   drawingOrigin.value = null
   drawingCurrent.value = null
+  detachWindowDragListeners()
 
   if (x2 - x1 < 8 || y2 - y1 < 8) return
   const className = activeClassMap.value[String(activeClassId.value)] ?? `class_${activeClassId.value}`
@@ -294,6 +415,151 @@ function onSvgMouseUp(): void {
   }
   draftBoxes.value = [...draftBoxes.value, created]
   selectedBoxId.value = created.id
+}
+
+function onWindowMouseMove(event: MouseEvent): void {
+  handlePointerMove(event)
+}
+
+function onWindowMouseUp(): void {
+  finishPointerInteraction()
+}
+
+function onBoxMouseDown(event: MouseEvent, box: BoxXYXY): void {
+  if (editorMode.value !== 'select' || event.button !== 0) return
+  selectedBoxId.value = box.id
+  const pt = pointerToImageCoords(event, false)
+  if (!pt) return
+  dragAction.value = {
+    type: 'move',
+    boxId: box.id,
+    startPt: pt,
+    initial: { x1: box.x1, y1: box.y1, x2: box.x2, y2: box.y2 },
+    moved: false,
+  }
+  attachWindowDragListeners()
+}
+
+function onResizeHandleMouseDown(event: MouseEvent, handle: ResizeHandleKey): void {
+  if (editorMode.value !== 'select' || event.button !== 0 || !selectedBox.value) return
+  const pt = pointerToImageCoords(event, false)
+  if (!pt) return
+  const box = selectedBox.value
+  dragAction.value = {
+    type: 'resize',
+    boxId: box.id,
+    handle,
+    startPt: pt,
+    initial: { x1: box.x1, y1: box.y1, x2: box.x2, y2: box.y2 },
+    moved: false,
+  }
+  attachWindowDragListeners()
+}
+
+function onSvgMouseDown(event: MouseEvent): void {
+  if (editorMode.value === 'draw') {
+    const pt = pointerToImageCoords(event, true)
+    if (!pt) return
+    drawingOrigin.value = pt
+    drawingCurrent.value = pt
+    attachWindowDragListeners()
+    return
+  }
+  // Clicked empty background in select mode -> deselect box, and pan if zoomed in
+  selectedBoxId.value = null
+  if (event.button === 0 && editorZoom.value > 1) {
+    isPanning.value = true
+    panStart.value = {
+      x: event.clientX,
+      y: event.clientY,
+      originX: editorPanX.value,
+      originY: editorPanY.value,
+    }
+    attachWindowDragListeners()
+  }
+}
+
+function onSvgMouseMove(event: MouseEvent): void {
+  handlePointerMove(event)
+}
+
+function onSvgMouseUp(): void {
+  finishPointerInteraction()
+}
+
+function onEditorKeyDown(event: KeyboardEvent): void {
+  const target = event.target as HTMLElement | null
+  if (
+    target &&
+    (target.tagName === 'INPUT' ||
+      target.tagName === 'TEXTAREA' ||
+      target.tagName === 'SELECT' ||
+      target.isContentEditable)
+  ) {
+    return
+  }
+
+  if (event.key === 'Escape') {
+    if (dragAction.value) {
+      const action = dragAction.value
+      draftBoxes.value = draftBoxes.value.map((b) =>
+        b.id === action.boxId
+          ? { ...b, x1: action.initial.x1, y1: action.initial.y1, x2: action.initial.x2, y2: action.initial.y2 }
+          : b,
+      )
+      dragAction.value = null
+      detachWindowDragListeners()
+      return
+    }
+    if (drawingOrigin.value || isPanning.value) {
+      drawingOrigin.value = null
+      drawingCurrent.value = null
+      isPanning.value = false
+      panStart.value = null
+      detachWindowDragListeners()
+      return
+    }
+    if (editorMode.value === 'draw') {
+      editorMode.value = 'select'
+      return
+    }
+    selectedBoxId.value = null
+    return
+  }
+
+  if (!selectedBox.value || !activeImage.value) return
+
+  if (event.key === 'Delete' || event.key === 'Backspace') {
+    event.preventDefault()
+    handleDeleteBox(selectedBox.value.id)
+    return
+  }
+
+  const step = event.shiftKey ? 5 : 1
+  let dx = 0
+  let dy = 0
+  if (event.key === 'ArrowLeft') dx = -step
+  else if (event.key === 'ArrowRight') dx = step
+  else if (event.key === 'ArrowUp') dy = -step
+  else if (event.key === 'ArrowDown') dy = step
+  else return
+
+  event.preventDefault()
+  const box = selectedBox.value
+  const img = activeImage.value
+  const w = box.x2 - box.x1
+  const h = box.y2 - box.y1
+  const nextX1 = Math.max(0, Math.min(img.width - w, Math.round(box.x1 + dx)))
+  const nextY1 = Math.max(0, Math.min(img.height - h, Math.round(box.y1 + dy)))
+  handleUpdateBox({
+    ...box,
+    x1: nextX1,
+    y1: nextY1,
+    x2: nextX1 + w,
+    y2: nextY1 + h,
+    provenance: 'human',
+    diff_status: box.diff_status === 'added' ? 'added' : 'modified',
+  })
 }
 
 function handleUpdateBox(updated: BoxXYXY): void {
@@ -487,11 +753,14 @@ watch(imgRef, (el) => {
 
 onMounted(() => {
   void init()
+  window.addEventListener('keydown', onEditorKeyDown)
 })
 
 onUnmounted(() => {
   stageObserver?.disconnect()
   stageObserver = null
+  detachWindowDragListeners()
+  window.removeEventListener('keydown', onEditorKeyDown)
 })
 </script>
 
@@ -778,13 +1047,16 @@ onUnmounted(() => {
               @mousedown="onSvgMouseDown"
               @mousemove="onSvgMouseMove"
               @mouseup="onSvgMouseUp"
-              @mouseleave="onSvgMouseUp"
             >
               <g
-                v-for="box in draftBoxes"
+                v-for="box in orderedDraftBoxes"
                 :key="box.id"
                 :data-testid="`editor-box-${box.id}`"
-                style="cursor: pointer"
+                :style="{
+                  cursor: editorMode === 'select' ? 'move' : 'crosshair',
+                  pointerEvents: editorMode === 'draw' ? 'none' : 'auto',
+                }"
+                @mousedown.stop.prevent="onBoxMouseDown($event, box)"
                 @click.stop="selectedBoxId = box.id"
               >
                 <rect
@@ -835,6 +1107,24 @@ onUnmounted(() => {
                   stroke-dasharray="5 3"
                   fill="none"
                   pointer-events="none"
+                />
+              </template>
+
+              <template v-if="selectedResizeHandles.length > 0">
+                <rect
+                  v-for="handle in selectedResizeHandles"
+                  :key="`handle-${handle.key}`"
+                  :data-testid="`resize-handle-${handle.key}`"
+                  :x="handle.x - 5"
+                  :y="handle.y - 5"
+                  width="10"
+                  height="10"
+                  rx="1.5"
+                  fill="#ffffff"
+                  stroke="#09090b"
+                  stroke-width="1.5"
+                  :style="{ cursor: handle.cursor }"
+                  @mousedown.stop.prevent="onResizeHandleMouseDown($event, handle.key)"
                 />
               </template>
 

@@ -128,8 +128,11 @@ function onCoordChange(field: 'x1' | 'y1' | 'x2' | 'y2', event: Event): void {
         data-testid="delete-box-btn"
         @click="emit('delete-box', selectedBox.id)"
       >
-        Xóa box
+        Xóa box (Del)
       </button>
+      <span class="muted" style="font-size: 11.5px; margin-left: auto">
+        Kéo thân box để di chuyển • Kéo 8 điểm neo để co giãn • Phím mũi tên tinh chỉnh
+      </span>
     </div>
   </div>
 </template>

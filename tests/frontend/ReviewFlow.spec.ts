@@ -208,5 +208,151 @@ describe('A2-04: Review Queue, Box Editor, Idempotency & CVAT COCO Round-Trip', 
     await flushPromises()
     expect(wrapper.find('[data-testid="export-extra-summary"]').text()).toContain('classes.txt')
   })
+
+  it('supports CVAT-style drag-to-move, 8-handle resize with min-size clamp, and keyboard shortcuts', async () => {
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push('/review-queue')
+    await router.isReady()
+
+    const wrapper = mount(ReviewQueueView, {
+      attachTo: document.body,
+      global: { plugins: [router] },
+    })
+    try {
+      await flushPromises()
+
+      const svgEl = wrapper.find('svg').element as SVGSVGElement
+      vi.spyOn(svgEl, 'getBoundingClientRect').mockReturnValue({
+        left: 0,
+        top: 0,
+        width: 1280,
+        height: 720,
+        right: 1280,
+        bottom: 720,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      } as DOMRect)
+
+      const initialBoxCount = wrapper.findAll('svg g').length
+      expect(initialBoxCount).toBeGreaterThan(1)
+
+      const firstBox = wrapper.findAll('svg g')[0]
+      await firstBox.trigger('click')
+      await flushPromises()
+
+      // All 8 CVAT resize handles render without adding extra <g> nodes
+      for (const key of ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']) {
+        expect(wrapper.find(`[data-testid="resize-handle-${key}"]`).exists()).toBe(true)
+      }
+      expect(wrapper.findAll('svg g')).toHaveLength(initialBoxCount)
+
+      const readCoords = () => {
+        const inputs = wrapper.findAll('[data-testid="selected-box-editor"] input[type="number"]')
+        return inputs.map((i) => Number((i.element as HTMLInputElement).value))
+      }
+
+      const [origX1, origY1, origX2, origY2] = readCoords()
+      const origWidth = origX2 - origX1
+      const origHeight = origY2 - origY1
+
+      // 1. Drag box body by (+50, +30) -> translates box while preserving width & height
+      const selectedG = wrapper.findAll('svg g')[initialBoxCount - 1]
+      await selectedG.trigger('mousedown', {
+        button: 0,
+        clientX: origX1 + 10,
+        clientY: origY1 + 10,
+      })
+      window.dispatchEvent(
+        new MouseEvent('mousemove', { clientX: origX1 + 60, clientY: origY1 + 40 }),
+      )
+      window.dispatchEvent(new MouseEvent('mouseup'))
+      await flushPromises()
+
+      const [movedX1, movedY1, movedX2, movedY2] = readCoords()
+      expect(movedX1).toBe(origX1 + 50)
+      expect(movedY1).toBe(origY1 + 30)
+      expect(movedX2 - movedX1).toBe(origWidth)
+      expect(movedY2 - movedY1).toBe(origHeight)
+      expect(wrapper.find('[data-testid="box-editor-toolbar"]').text()).toContain(
+        'Chưa lưu thay đổi',
+      )
+
+      // 2. Resize via SE handle (+40, +20) -> expands right/bottom while keeping x1/y1 fixed
+      const seHandle = wrapper.find('[data-testid="resize-handle-se"]')
+      await seHandle.trigger('mousedown', {
+        button: 0,
+        clientX: movedX2,
+        clientY: movedY2,
+      })
+      window.dispatchEvent(
+        new MouseEvent('mousemove', { clientX: movedX2 + 40, clientY: movedY2 + 20 }),
+      )
+      window.dispatchEvent(new MouseEvent('mouseup'))
+      await flushPromises()
+
+      const [resizedX1, resizedY1, resizedX2, resizedY2] = readCoords()
+      expect(resizedX1).toBe(movedX1)
+      expect(resizedY1).toBe(movedY1)
+      expect(resizedX2).toBe(movedX2 + 40)
+      expect(resizedY2).toBe(movedY2 + 20)
+
+      // 3. Resize via NW handle past SE corner -> clamps cleanly to MIN_BOX_SIZE (6px)
+      const nwHandle = wrapper.find('[data-testid="resize-handle-nw"]')
+      await nwHandle.trigger('mousedown', {
+        button: 0,
+        clientX: resizedX1,
+        clientY: resizedY1,
+      })
+      window.dispatchEvent(
+        new MouseEvent('mousemove', { clientX: resizedX2 + 100, clientY: resizedY2 + 100 }),
+      )
+      window.dispatchEvent(new MouseEvent('mouseup'))
+      await flushPromises()
+
+      const [clampedX1, clampedY1, clampedX2, clampedY2] = readCoords()
+      expect(clampedX2 - clampedX1).toBe(6)
+      expect(clampedY2 - clampedY1).toBe(6)
+
+      // 4. Keyboard nudge (ArrowRight = +1px, Shift+ArrowDown = +5px)
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', shiftKey: true }))
+      await flushPromises()
+
+      const [nudgedX1, nudgedY1, nudgedX2, nudgedY2] = readCoords()
+      expect(nudgedX1).toBe(clampedX1 + 1)
+      expect(nudgedX2).toBe(clampedX2 + 1)
+      expect(nudgedY1).toBe(clampedY1 + 5)
+      expect(nudgedY2).toBe(clampedY2 + 5)
+
+      // 5. Pressing Delete while typing inside an <input> must NOT delete the box
+      const coordInput = wrapper.find('[data-testid="selected-box-editor"] input[type="number"]')
+      coordInput.element.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }),
+      )
+      await flushPromises()
+      expect(wrapper.findAll('svg g')).toHaveLength(initialBoxCount)
+
+      // 6. Pressing Delete on window deletes the selected box
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete' }))
+      await flushPromises()
+      expect(wrapper.findAll('svg g')).toHaveLength(initialBoxCount - 1)
+      expect(wrapper.find('[data-testid="selected-box-editor"]').exists()).toBe(false)
+
+      // 7. Draw mode sets pointer-events: none on existing boxes and commits box on window mouseup
+      await wrapper.find('[data-testid="tool-draw-btn"]').trigger('click')
+      await flushPromises()
+      expect((wrapper.findAll('svg g')[0].element as SVGGElement).style.pointerEvents).toBe('none')
+
+      await wrapper.find('svg').trigger('mousedown', { button: 0, clientX: 100, clientY: 120 })
+      window.dispatchEvent(new MouseEvent('mousemove', { clientX: 260, clientY: 280 }))
+      window.dispatchEvent(new MouseEvent('mouseup'))
+      await flushPromises()
+
+      expect(wrapper.findAll('svg g')).toHaveLength(initialBoxCount)
+    } finally {
+      wrapper.unmount()
+    }
+  })
 })
 
