@@ -47,9 +47,9 @@ class Settings(BaseSettings):
     minio_secure: bool = False
 
     # AI Engine settings (agent-1 weights & runtime limits)
-    yolo_weights_path: Path = REPO_ROOT / "best-mvp.pt"
+    yolo_weights_path: Path = REPO_ROOT / "best_yolov26x.pt"
     yolo_device: str = "auto"
-    yolo_conf: float = 0.25
+    yolo_conf: float = 0.4
     yolo_iou: float = 0.7
     yolo_imgsz: int = 640
     dino_model_path: str = str(REPO_ROOT / "weights" / "grounding-dino-tiny")
