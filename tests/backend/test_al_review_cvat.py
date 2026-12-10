@@ -1,8 +1,10 @@
 """T09 Tests: Unified Web & CVAT Review (409/422/Idempotency/VERIFIED/CriticFeedback — N03/N05)."""
 from __future__ import annotations
 
+import io
 import json
 import uuid
+import zipfile
 
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -251,3 +253,105 @@ def test_cvat_coco_roundtrip_confirm_flag_422_and_same_y_rule(
     assert replay_import.status_code == 200
     assert replay_import.json()["idempotent_replays"] == 2
     assert len(db_session.scalars(select(ReviewEvent)).all()) == 4  # 2 draft + 2 verified
+
+
+def test_cvat_export_1based_category_id_labels_json_and_zip_bundle(
+    api_client: TestClient, db_session: Session
+) -> None:
+    """Verify class_id=0 ('bike') exports as 1-based category_id=1 for CVAT & includes labels JSON."""
+    ds, items = seed_dataset_with_v0_images(
+        db_session,
+        image_specs=[
+            {
+                "filename": "night_rain_05.jpg",
+                "width": 1280,
+                "height": 720,
+                "boxes": [
+                    {"class_id": 0, "x1": 10, "y1": 20, "x2": 110, "y2": 120},  # bike (class_id=0!)
+                    {"class_id": 2, "x1": 200, "y1": 150, "x2": 450, "y2": 360},  # car (class_id=2)
+                ],
+            }
+        ],
+    )
+    img, _ = items[0]
+
+    # 1. COCO export uses strictly 1-based category_id (>= 1, NEVER 0)
+    coco = api_client.get(f"/datasets/{ds.id}/export/coco?scope=provisional").json()
+    assert all(cat["id"] >= 1 for cat in coco["categories"])
+    assert all(ann["category_id"] >= 1 for ann in coco["annotations"])
+    assert all("segmentation" in ann for ann in coco["annotations"])
+    cat_name_by_id = {cat["id"]: cat["name"] for cat in coco["categories"]}
+    exported_names = [cat_name_by_id[ann["category_id"]] for ann in coco["annotations"]]
+    assert exported_names == ["bike", "car"]
+
+    # 2. CVAT Raw Labels JSON endpoint returns all 10 BDD100K classes ready for CVAT Task creation
+    labels_resp = api_client.get(f"/datasets/{ds.id}/export/cvat-labels")
+    assert labels_resp.status_code == 200
+    labels = labels_resp.json()
+    assert len(labels) == 10
+    assert labels[0]["name"] == "bike"
+    assert labels[0]["type"] == "rectangle"
+    assert "color" in labels[0] and "attributes" in labels[0]
+
+    # 3. CVAT ZIP bundle contains annotations + cvat_labels.json + class_map.json + README
+    zip_resp = api_client.get(f"/datasets/{ds.id}/export/cvat-bundle?scope=provisional")
+    assert zip_resp.status_code == 200
+    assert zip_resp.headers["content-type"] == "application/zip"
+    with zipfile.ZipFile(io.BytesIO(zip_resp.content)) as zf:
+        names = set(zf.namelist())
+        assert {
+            "annotations/instances_default.json",
+            "cvat_labels.json",
+            "classes.txt",
+            "class_map.json",
+            "README_CVAT.txt",
+        }.issubset(names)
+        bundled_coco = json.loads(zf.read("annotations/instances_default.json"))
+        assert all(ann["category_id"] >= 1 for ann in bundled_coco["annotations"])
+
+    # 3b. Dedicated /export/classes supports cvat_json, txt & map
+    cls_txt = api_client.get(f"/datasets/{ds.id}/export/classes?format=txt")
+    assert cls_txt.status_code == 200
+    assert cls_txt.text.splitlines()[0] == "bike"
+    assert len(cls_txt.text.splitlines()) == 10
+
+    # 4. Simulate CVAT re-exporting with reordered 1-based category IDs (bike=7, car=2)
+    cvat_reordered = {
+        "categories": [
+            {"id": 7, "name": "bike", "supercategory": ""},
+            {"id": 2, "name": "car", "supercategory": ""},
+        ],
+        "images": [
+            {
+                "id": 1,
+                "file_name": "images/night_rain_05.jpg",
+                "width": 1280,
+                "height": 720,
+            }
+        ],
+        "annotations": [
+            {"id": 1, "image_id": 1, "category_id": 7, "bbox": [10, 20, 100, 100]},
+            {"id": 2, "image_id": 1, "category_id": 2, "bbox": [200, 150, 250, 210]},
+        ],
+    }
+    imp = api_client.post(
+        f"/datasets/{ds.id}/import-review",
+        files={
+            "file": (
+                "instances_default.json",
+                json.dumps(cvat_reordered).encode("utf-8"),
+                "application/json",
+            )
+        },
+        data={"confirm_full_image": "true", "import_batch_id": "cvat_reordered_ok"},
+    )
+    assert imp.status_code == 200, imp.text
+    body = imp.json()
+    assert body["verified_created"] == 1
+    # Exact match with v0 (bike=0 and car=2 restored accurately) -> y == 0!
+    assert body["reviews"][0]["error_label_y"] == 0
+
+    ver_id = body["reviews"][0]["result_version_id"]
+    ver = db_session.get(AnnotationVersion, uuid.UUID(ver_id))
+    assert ver is not None
+    assert sorted((b.class_id, b.class_name) for b in ver.boxes) == [(0, "bike"), (2, "car")]
