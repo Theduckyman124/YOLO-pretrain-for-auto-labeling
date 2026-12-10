@@ -8,10 +8,28 @@ from typing import Any
 
 
 class SAHIAdapter:
-    def __init__(self, weights: str | Path, *, confidence: float = 0.25, device: str = "cpu") -> None:
+    def __init__(
+        self,
+        weights: str | Path,
+        *,
+        confidence: float = 0.25,
+        device: str = "cpu",
+        postprocess_match_metric: str = "IOS",
+        postprocess_match_threshold: float = 0.5,
+        overlap_ratio: float = 0.2,
+    ) -> None:
+        if postprocess_match_metric not in {"IOU", "IOS"}:
+            raise ValueError("postprocess_match_metric must be 'IOU' or 'IOS'")
+        if not 0.0 <= postprocess_match_threshold <= 1.0:
+            raise ValueError("postprocess_match_threshold must be in [0, 1]")
+        if not 0.0 <= overlap_ratio < 1.0:
+            raise ValueError("overlap_ratio must be in [0, 1)")
         self.weights = str(weights)
         self.confidence = confidence
         self.device = device
+        self.postprocess_match_metric = postprocess_match_metric
+        self.postprocess_match_threshold = postprocess_match_threshold
+        self.overlap_ratio = overlap_ratio
 
     def predict(self, image_path: str | Path) -> dict[str, Any]:
         started = time.perf_counter()
@@ -25,7 +43,12 @@ class SAHIAdapter:
             result = get_sliced_prediction(
                 str(image_path), model,
                 slice_height=512, slice_width=512,
-                overlap_height_ratio=0.2, overlap_width_ratio=0.2,
+                overlap_height_ratio=self.overlap_ratio,
+                overlap_width_ratio=self.overlap_ratio,
+                postprocess_type="NMS",
+                postprocess_match_metric=self.postprocess_match_metric,
+                postprocess_match_threshold=self.postprocess_match_threshold,
+                postprocess_class_agnostic=False,
             )
             boxes = []
             for item in result.object_prediction_list:
