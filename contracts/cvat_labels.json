@@ -1,0 +1,62 @@
+[
+  {
+    "name": "bike",
+    "color": "#e6194b",
+    "type": "rectangle",
+    "attributes": []
+  },
+  {
+    "name": "bus",
+    "color": "#3cb44b",
+    "type": "rectangle",
+    "attributes": []
+  },
+  {
+    "name": "car",
+    "color": "#4363d8",
+    "type": "rectangle",
+    "attributes": []
+  },
+  {
+    "name": "motor",
+    "color": "#f58231",
+    "type": "rectangle",
+    "attributes": []
+  },
+  {
+    "name": "person",
+    "color": "#911eb4",
+    "type": "rectangle",
+    "attributes": []
+  },
+  {
+    "name": "rider",
+    "color": "#42d4f4",
+    "type": "rectangle",
+    "attributes": []
+  },
+  {
+    "name": "traffic light",
+    "color": "#f032e6",
+    "type": "rectangle",
+    "attributes": []
+  },
+  {
+    "name": "traffic sign",
+    "color": "#bfef45",
+    "type": "rectangle",
+    "attributes": []
+  },
+  {
+    "name": "train",
+    "color": "#fabed4",
+    "type": "rectangle",
+    "attributes": []
+  },
+  {
+    "name": "truck",
+    "color": "#469990",
+    "type": "rectangle",
+    "attributes": []
+  }
+]

@@ -1,10 +1,13 @@
-"""CVAT-compatible COCO JSON export & v2 unified import-review service (T09 / AC10 / N05)."""
+"""CVAT-compatible COCO 1.0 JSON/ZIP export, CVAT labels JSON & v2 import-review (T09)."""
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import uuid
+import zipfile
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from fastapi import HTTPException, status
@@ -15,6 +18,22 @@ from app.db.models import AnnotationVersion, Dataset, Image
 from app.repositories.dataset_repo import apply_quality_status_filter
 from app.schemas.common import BoxIn, compute_quality_status
 from app.services.review_service import process_review_submission
+
+# Distinct high-contrast colors for CVAT Raw Labels JSON
+CVAT_LABEL_PALETTE: tuple[str, ...] = (
+    "#e6194b",
+    "#3cb44b",
+    "#4363d8",
+    "#f58231",
+    "#911eb4",
+    "#42d4f4",
+    "#f032e6",
+    "#bfef45",
+    "#fabed4",
+    "#469990",
+    "#dcbeff",
+    "#9a6324",
+)
 
 
 def _parse_class_map(class_map: dict[str, Any]) -> dict[int, str]:
@@ -27,18 +46,63 @@ def _parse_class_map(class_map: dict[str, Any]) -> dict[int, str]:
     return parsed
 
 
+def build_cvat_labels_json(dataset: Dataset) -> list[dict[str, Any]]:
+    """Build CVAT-native Raw Labels JSON array for Task/Project creation.
+
+    Paste directly into CVAT UI -> Create Task/Project -> Labels -> Raw tab,
+    so CVAT recognizes every BDD100K label before uploading COCO 1.0 annotations.
+    """
+    class_map = _parse_class_map(dataset.class_map)
+    labels: list[dict[str, Any]] = []
+    for idx, (_cid, cname) in enumerate(sorted(class_map.items())):
+        labels.append(
+            {
+                "name": cname,
+                "color": CVAT_LABEL_PALETTE[idx % len(CVAT_LABEL_PALETTE)],
+                "type": "rectangle",
+                "attributes": [],
+            }
+        )
+    return labels
+
+
+def build_classes_txt(dataset: Dataset) -> str:
+    """Build newline-delimited classes.txt (1 class name per line, sorted by class_id)."""
+    class_map = _parse_class_map(dataset.class_map)
+    return "\n".join(cname for _cid, cname in sorted(class_map.items())) + "\n"
+
+
 def build_coco_export(
     db: Session,
     dataset: Dataset,
     scope: str = "provisional",
     quality_status: str | None = None,
 ) -> dict[str, Any]:
-    """Export dataset annotations in CVAT-compatible COCO 1.0 JSON format with version mapping."""
+    """Export dataset annotations in strict CVAT-compatible COCO 1.0 JSON format.
+
+    CRITICAL CVAT / Datumaro compliance:
+      - COCO category_id MUST be 1-based (>= 1). Exporting category_id=0 (e.g. 'bike')
+        causes Datumaro to treat the label as missing and CVAT throws:
+        'CvatImportError: can't import annotation #N (bbox): annotation has no label'.
+      - Every box class_id is mapped to a positive 1-based category_id and registered
+        in categories[] so zero annotations are ever emitted without a valid label.
+    """
     class_map = _parse_class_map(dataset.class_map)
-    categories = [
-        {"id": cid, "name": cname, "supercategory": "bdd100k"}
-        for cid, cname in sorted(class_map.items())
-    ]
+    sorted_classes = sorted(class_map.items())
+
+    # Map M24 0-based class_id -> strict 1-based COCO category_id (1..N)
+    class_id_to_coco_id: dict[int, int] = {}
+    categories: list[dict[str, Any]] = []
+    for coco_cat_id, (cid, cname) in enumerate(sorted_classes, start=1):
+        class_id_to_coco_id[cid] = coco_cat_id
+        categories.append(
+            {
+                "id": coco_cat_id,
+                "name": cname,
+                "supercategory": "bdd100k",
+            }
+        )
+    next_coco_cat_id = len(categories) + 1
 
     stmt = (
         select(Image)
@@ -96,18 +160,33 @@ def build_coco_export(
             continue
 
         for box in selected_version.boxes:
+            coco_cat_id = class_id_to_coco_id.get(box.class_id)
+            if coco_cat_id is None:
+                # Defensive guard: never emit an annotation referencing an undefined category_id
+                coco_cat_id = next_coco_cat_id
+                next_coco_cat_id += 1
+                class_id_to_coco_id[box.class_id] = coco_cat_id
+                categories.append(
+                    {
+                        "id": coco_cat_id,
+                        "name": (box.class_name or f"class_{box.class_id}").strip(),
+                        "supercategory": "bdd100k",
+                    }
+                )
+
             w = round(box.x2 - box.x1, 4)
             h = round(box.y2 - box.y1, 4)
             coco_annotations.append(
                 {
                     "id": ann_id,
                     "image_id": img.external_image_id,
-                    "category_id": box.class_id,
+                    "category_id": coco_cat_id,
+                    "segmentation": [],
                     "bbox": [round(box.x1, 4), round(box.y1, 4), w, h],
                     "area": round(w * h, 4),
                     "iscrowd": 0,
-                    "score": box.confidence,
                     "attributes": {
+                        "occluded": False,
                         "version_id": str(selected_version.id),
                         "version_tag": selected_version.version_tag,
                         "status": selected_version.status,
@@ -119,18 +198,72 @@ def build_coco_export(
 
     return {
         "info": {
-            "description": f"M24 COCO Export ({dataset.name}) - scope={scope}",
-            "version": "1.1",
+            "description": f"M24 COCO 1.0 Export ({dataset.name}) - scope={scope}",
+            "version": "1.2",
             "date_created": datetime.now(UTC).isoformat(),
             "dataset_id": str(dataset.id),
             "scope": scope,
             "quality_status_filter": quality_status,
+            "category_id_indexing": "1-based (CVAT COCO 1.0 compliant)",
         },
         "licenses": [],
         "categories": categories,
         "images": coco_images,
         "annotations": coco_annotations,
     }
+
+
+def build_cvat_export_zip(
+    db: Session,
+    dataset: Dataset,
+    scope: str = "provisional",
+    quality_status: str | None = None,
+) -> bytes:
+    """Build a ZIP bundle with COCO 1.0 annotations + CVAT labels JSON + class_map.json."""
+    coco_payload = build_coco_export(
+        db=db,
+        dataset=dataset,
+        scope=scope,
+        quality_status=quality_status,
+    )
+    cvat_labels = build_cvat_labels_json(dataset)
+    classes_txt = build_classes_txt(dataset)
+    class_map = {str(k): v for k, v in sorted(_parse_class_map(dataset.class_map).items())}
+
+    readme_text = (
+        "HUONG DAN IMPORT VAO CVAT (COCO 1.0)\n"
+        "====================================\n"
+        "1. Tao Project/Task moi tren CVAT:\n"
+        "   - Tai cac anh cua dataset len Task.\n"
+        "   - Tai muc Labels, chon tab 'Raw', dan toan bo noi dung file `cvat_labels.json`\n"
+        "     (hoac dung `classes.txt` neu dung dinh dang YOLO).\n"
+        "     Buoc nay dam bao CVAT co du 10 nhan BDD100K khop ten voi file COCO.\n"
+        "2. Upload nhan tu dong (auto-label) vao Task CVAT:\n"
+        "   - Mo Task -> Actions -> Upload annotations -> chon format 'COCO 1.0'.\n"
+        "   - Chon file `annotations/instances_default.json` (da chuan hoa category_id 1..N).\n"
+        "3. Sau khi review xong tren CVAT:\n"
+        "   - Export Task/Job -> format 'COCO 1.0' -> lay file `instances_default.json`.\n"
+        "   - Import nguoc vao M24 qua POST /datasets/{dataset_id}/import-review\n"
+        "     (bat confirm_full_image=true sau khi da kiem tra toan anh).\n"
+    )
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(
+            "annotations/instances_default.json",
+            json.dumps(coco_payload, ensure_ascii=False, indent=2),
+        )
+        zf.writestr(
+            "cvat_labels.json",
+            json.dumps(cvat_labels, ensure_ascii=False, indent=2),
+        )
+        zf.writestr("classes.txt", classes_txt)
+        zf.writestr(
+            "class_map.json",
+            json.dumps(class_map, ensure_ascii=False, indent=2),
+        )
+        zf.writestr("README_CVAT.txt", readme_text)
+    return buf.getvalue()
 
 
 def _parse_optional_uuid(
@@ -145,6 +278,36 @@ def _parse_optional_uuid(
         return None
 
 
+def _build_coco_category_resolver(
+    coco_categories: Any,
+    class_map: dict[int, str],
+) -> tuple[dict[int, int], bool]:
+    """Map incoming COCO category_id -> M24 class_id using category name (works for 1-based CVAT).
+
+    Returns (coco_cat_id_to_m24_class_id, has_explicit_categories).
+    """
+    name_to_m24: dict[str, int] = {
+        cname.strip().lower(): cid for cid, cname in class_map.items()
+    }
+    if not isinstance(coco_categories, list) or not coco_categories:
+        # Legacy COCO JSON without categories[]: map directly to 0-based M24 class_id
+        return {cid: cid for cid in class_map}, False
+
+    resolved: dict[int, int] = {}
+    for entry in coco_categories:
+        if not isinstance(entry, dict):
+            continue
+        raw_id = entry.get("id")
+        raw_name = entry.get("name")
+        if not isinstance(raw_id, int):
+            continue
+        if isinstance(raw_name, str) and raw_name.strip().lower() in name_to_m24:
+            resolved[raw_id] = name_to_m24[raw_name.strip().lower()]
+        elif raw_id in class_map and raw_name is None:
+            resolved[raw_id] = raw_id
+    return resolved, True
+
+
 def import_cvat_coco_review(
     db: Session,
     dataset: Dataset,
@@ -157,6 +320,8 @@ def import_cvat_coco_review(
 ) -> dict[str, Any]:
     """Import reviewed COCO JSON from CVAT using the exact same rules as Web Review (T09 / N05).
 
+    - Supports 1-based CVAT COCO categories (resolved by category name -> dataset.class_map)
+      as well as legacy 0-based COCO payloads without categories[].
     - confirm_full_image=False: saves PROVISIONAL drafts only (no VERIFIED/feedbacks).
     - confirm_full_image=True: creates VERIFIED + critic_feedbacks + updates MemoryStat.
     - strict_validation=True: invalid image/category/bbox mapping raises HTTP 422 before committing.
@@ -183,11 +348,14 @@ def import_cvat_coco_review(
         )
 
     class_map = _parse_class_map(dataset.class_map)
+    coco_cat_to_m24, _ = _build_coco_category_resolver(coco.get("categories"), class_map)
+
     db_images = db.scalars(
         select(Image).where(Image.dataset_id == dataset.id, Image.is_valid.is_(True))
     ).all()
     by_external_id: dict[int, Image] = {img.external_image_id: img for img in db_images}
     by_filename: dict[str, Image] = {img.filename: img for img in db_images}
+    by_basename: dict[str, Image] = {Path(img.filename).name: img for img in db_images}
     by_uuid: dict[str, Image] = {str(img.id): img for img in db_images}
 
     # Resolve COCO image_id -> DB Image & optional reviewed_version_id mapping
@@ -204,8 +372,9 @@ def import_cvat_coco_review(
         img_uuid = entry.get("m24_image_uuid")
         matched = (
             (by_uuid.get(str(img_uuid)) if img_uuid else None)
-            or by_external_id.get(coco_id)
             or (by_filename.get(file_name) if isinstance(file_name, str) else None)
+            or (by_basename.get(Path(file_name).name) if isinstance(file_name, str) else None)
+            or by_external_id.get(coco_id)
         )
         if matched is None:
             errors.append(
@@ -235,7 +404,7 @@ def import_cvat_coco_review(
             errors.append({"type": "invalid_annotation", "index": idx})
             continue
         coco_img_id = ann.get("image_id")
-        cat_id = ann.get("category_id")
+        raw_cat_id = ann.get("category_id")
         bbox = ann.get("bbox")
         if coco_img_id not in coco_img_to_db:
             errors.append(
@@ -246,15 +415,16 @@ def import_cvat_coco_review(
                 }
             )
             continue
-        if not isinstance(cat_id, int) or cat_id not in class_map:
+        if not isinstance(raw_cat_id, int) or raw_cat_id not in coco_cat_to_m24:
             errors.append(
                 {
                     "type": "unknown_category_id",
                     "index": idx,
-                    "category_id": cat_id,
+                    "category_id": raw_cat_id,
                 }
             )
             continue
+        m24_class_id = coco_cat_to_m24[raw_cat_id]
         if not isinstance(bbox, list) or len(bbox) != 4:
             errors.append({"type": "invalid_bbox", "index": idx, "bbox": bbox})
             continue
@@ -301,8 +471,8 @@ def import_cvat_coco_review(
 
         boxes_by_image[target_img.id].append(
             BoxIn(
-                class_id=cat_id,
-                class_name=class_map[cat_id],
+                class_id=m24_class_id,
+                class_name=class_map[m24_class_id],
                 x1=x,
                 y1=y,
                 x2=x + w,
