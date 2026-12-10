@@ -58,7 +58,7 @@ services:
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin123}
       MINIO_BUCKET: ${MINIO_BUCKET:-m24-images}
       MINIO_SECURE: ${MINIO_SECURE:-false}
-      YOLO_WEIGHTS_PATH: ${YOLO_WEIGHTS_PATH:-/app/host_repo/best-mvp.pt}
+      YOLO_WEIGHTS_PATH: ${YOLO_WEIGHTS_PATH:-/app/host_repo/best_yolov26x.pt}
       YOLO_DEVICE: ${YOLO_DEVICE:-cpu}
       DINO_MODEL_PATH: ${DINO_MODEL_PATH:-/app/host_repo/weights/grounding-dino-tiny}
       DINO_DEVICE: ${DINO_DEVICE:-cpu}
