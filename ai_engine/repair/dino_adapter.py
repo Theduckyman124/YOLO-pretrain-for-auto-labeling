@@ -38,8 +38,11 @@ class GroundingDINOAdapter:
             with torch.inference_mode():
                 outputs = model(**inputs)
             target_sizes = torch.tensor([image.size[::-1]], device=self.device)
+            # Transformers releases use ``threshold`` (not ``box_threshold``)
+            # for the score cutoff. Keep the call compatible with the installed
+            # processor API while retaining the adapter's 0.25 box threshold.
             parsed = processor.post_process_grounded_object_detection(
-                outputs, inputs.input_ids, box_threshold=0.25, text_threshold=0.25,
+                outputs, inputs.input_ids, threshold=0.25, text_threshold=0.25,
                 target_sizes=target_sizes,
             )[0]
             boxes = []
