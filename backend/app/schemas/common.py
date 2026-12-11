@@ -226,7 +226,7 @@ class JobCreate(BaseModel):
             "example": {
                 "dataset_id": "00000000-0000-0000-0000-000000000000",
                 "max_actions": 1,
-                "budget_ms": 30000,
+                "budget_ms": 50000,
                 "audit_seed": 42,
                 "audit_ratio": 0.05,
                 "model_version": "best-mvp.pt",
@@ -236,7 +236,7 @@ class JobCreate(BaseModel):
 
     dataset_id: uuid.UUID
     max_actions: int = Field(default=1, ge=0, le=10)
-    budget_ms: int = Field(default=30000, ge=0)
+    budget_ms: int = Field(default=50000, ge=0)
     audit_seed: int = Field(default=42)
     audit_ratio: float = Field(default=0.05, ge=0.0, le=1.0)
     model_version: str | None = Field(default="best-mvp.pt")

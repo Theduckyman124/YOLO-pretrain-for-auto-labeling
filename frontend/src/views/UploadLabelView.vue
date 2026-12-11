@@ -1,4 +1,4 @@
-ạn có <script setup lang="ts">
+<script setup lang="ts">
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { apiClient } from '@/api/client'

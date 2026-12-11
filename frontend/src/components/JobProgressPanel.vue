@@ -34,12 +34,23 @@ const showItems = ref(false)
 const loadingItems = ref(false)
 const jobItems = ref<JobItemCheckpoint[]>([])
 let timerId: number | null = null
+let clockTimerId: number | null = null
+
+const liveElapsedMs = ref<number>(props.job.elapsed_ms)
+let clockBaseElapsedMs = props.job.elapsed_ms
+let clockAnchorMs = Date.now()
+let lastTrackedJobId = props.job.id
 
 const isTerminal = computed(() => TERMINAL_STATUSES.has(currentJob.value.status))
+const isRunning = computed(() => currentJob.value.status === 'RUNNING')
+
+const displayElapsedMs = computed(() =>
+  isRunning.value ? liveElapsedMs.value : currentJob.value.elapsed_ms,
+)
 
 const budgetUsedPct = computed(() => {
   if (currentJob.value.budget_ms <= 0) return 0
-  return Math.min(100, Math.round((currentJob.value.elapsed_ms / currentJob.value.budget_ms) * 100))
+  return Math.min(100, Math.round((displayElapsedMs.value / currentJob.value.budget_ms) * 100))
 })
 
 const pipelineStageIndex = computed(() => {
@@ -79,11 +90,62 @@ const statusBadgeClass = computed(() => {
   }
 })
 
+function stopClock(): void {
+  if (clockTimerId !== null) {
+    window.clearInterval(clockTimerId)
+    clockTimerId = null
+  }
+}
+
+function syncClockWithJob(job: Job, resetForNewJob = false): void {
+  const now = Date.now()
+  if (TERMINAL_STATUSES.has(job.status)) {
+    stopClock()
+    clockBaseElapsedMs = job.elapsed_ms
+    liveElapsedMs.value = job.elapsed_ms
+    clockAnchorMs = now
+    return
+  }
+
+  if (job.status !== 'RUNNING') {
+    stopClock()
+    clockBaseElapsedMs = job.elapsed_ms
+    liveElapsedMs.value = job.elapsed_ms
+    clockAnchorMs = now
+    return
+  }
+
+  // Derive realistic starting elapsed time when image #1 has not yet committed elapsed_ms
+  let serverElapsed = job.elapsed_ms
+  if (serverElapsed === 0 && job.started_at) {
+    const startedMs = Date.parse(job.started_at)
+    if (!Number.isNaN(startedMs)) {
+      const diff = now - startedMs
+      if (diff >= 0 && diff <= 3_600_000) {
+        serverElapsed = Math.round(diff)
+      }
+    }
+  }
+
+  // Keep ticker monotonic while RUNNING so polls returning 0ms mid-image never snap backwards
+  const nextBase = resetForNewJob ? serverElapsed : Math.max(liveElapsedMs.value, serverElapsed)
+  clockBaseElapsedMs = nextBase
+  liveElapsedMs.value = nextBase
+  clockAnchorMs = now
+
+  if (clockTimerId === null) {
+    clockTimerId = window.setInterval(() => {
+      liveElapsedMs.value = clockBaseElapsedMs + Math.max(0, Date.now() - clockAnchorMs)
+    }, 100)
+  }
+}
+
 function stopPolling(): void {
   if (timerId !== null) {
     window.clearInterval(timerId)
     timerId = null
   }
+  stopClock()
   polling.value = false
 }
 
@@ -92,6 +154,7 @@ async function pollOnce(): Promise<void> {
     pollError.value = null
     const fresh = await apiClient.getJob(currentJob.value.id)
     currentJob.value = fresh
+    syncClockWithJob(fresh, false)
     emit('updated', fresh)
     if (TERMINAL_STATUSES.has(fresh.status)) {
       stopPolling()
@@ -105,8 +168,10 @@ async function pollOnce(): Promise<void> {
 function startPolling(): void {
   stopPolling()
   if (TERMINAL_STATUSES.has(currentJob.value.status)) {
+    syncClockWithJob(currentJob.value, false)
     return
   }
+  syncClockWithJob(currentJob.value, false)
   polling.value = true
   timerId = window.setInterval(() => {
     void pollOnce()
@@ -119,6 +184,7 @@ async function handleCancel(): Promise<void> {
   try {
     const updated = await apiClient.cancelJob(currentJob.value.id)
     currentJob.value = updated
+    syncClockWithJob(updated, false)
     emit('updated', updated)
     stopPolling()
   } catch (err) {
@@ -134,6 +200,7 @@ async function handleRetry(): Promise<void> {
   try {
     const updated = await apiClient.retryJob(currentJob.value.id)
     currentJob.value = updated
+    syncClockWithJob(updated, true)
     emit('updated', updated)
     startPolling()
   } catch (err) {
@@ -159,15 +226,19 @@ async function toggleJobItems(): Promise<void> {
 watch(
   () => props.job,
   (next) => {
-    const jobChanged = next.id !== currentJob.value.id
+    const jobChanged = next.id !== lastTrackedJobId
+    lastTrackedJobId = next.id
     currentJob.value = { ...next }
     if (jobChanged) {
       showItems.value = false
       jobItems.value = []
+      liveElapsedMs.value = next.elapsed_ms
+      clockBaseElapsedMs = next.elapsed_ms
     }
+    syncClockWithJob(next, jobChanged)
     if (TERMINAL_STATUSES.has(next.status)) {
       stopPolling()
-    } else {
+    } else if (!polling.value || jobChanged) {
       startPolling()
     }
   },
@@ -191,7 +262,8 @@ onUnmounted(() => {
             {{ currentJob.status }}
           </span>
           <span v-if="polling" class="badge badge-info">
-            <span class="live-dot" /> Live Polling
+            <span class="spinner" aria-hidden="true" data-testid="job-loading-spinner" />
+            {{ isRunning ? 'Đang xử lý...' : 'Đang chờ...' }}
           </span>
         </div>
         <div class="muted" style="font-size: 12.5px; margin-top: 4px">
@@ -270,8 +342,15 @@ onUnmounted(() => {
       >
         <div
           class="progress-bar-fill"
-          :class="{ active: !isTerminal }"
-          :style="{ width: `${currentJob.progress_pct}%` }"
+          :class="{
+            active: !isTerminal,
+            indeterminate: isRunning && currentJob.progress_pct === 0,
+          }"
+          :style="
+            isRunning && currentJob.progress_pct === 0
+              ? undefined
+              : { width: `${currentJob.progress_pct}%` }
+          "
         />
       </div>
       <span class="progress-label mono" data-testid="job-progress-pct">
@@ -290,9 +369,19 @@ onUnmounted(() => {
           {{ currentJob.failed_count }}
         </strong>
       </div>
-      <div class="tele-tile">
-        <span class="tele-label">Ngân sách thời gian ({{ budgetUsedPct }}%)</span>
-        <strong class="mono">{{ currentJob.elapsed_ms }} / {{ currentJob.budget_ms }} ms</strong>
+      <div class="tele-tile" data-testid="job-budget-tile">
+        <span class="tele-label tele-label-row">
+          Ngân sách thời gian ({{ budgetUsedPct }}%)
+          <span
+            v-if="isRunning"
+            class="spinner spinner-sm"
+            aria-hidden="true"
+            data-testid="budget-loading-spinner"
+          />
+        </span>
+        <strong class="mono" data-testid="job-elapsed-ms">
+          {{ displayElapsedMs }} / {{ currentJob.budget_ms }} ms
+        </strong>
       </div>
       <div class="tele-tile">
         <span class="tele-label">max_actions</span>
@@ -494,6 +583,50 @@ onUnmounted(() => {
   background: var(--accent);
   border-radius: 999px;
   transition: width 0.25s ease;
+}
+
+.progress-bar-fill.indeterminate {
+  width: 32%;
+  animation: progress-slide 1.3s ease-in-out infinite;
+}
+
+@keyframes progress-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+
+.spinner {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+.spinner-sm {
+  width: 10px;
+  height: 10px;
+  border-width: 1.75px;
+  color: var(--accent);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.tele-label-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .progress-label {

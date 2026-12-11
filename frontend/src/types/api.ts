@@ -169,6 +169,8 @@ export interface Job {
   elapsed_ms: number
   error_message?: string | null
   item_errors: JobItemError[]
+  started_at?: string | null
+  finished_at?: string | null
   created_at: string
   updated_at: string
 }

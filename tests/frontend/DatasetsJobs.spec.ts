@@ -227,4 +227,53 @@ describe('A2-01 / A2-02: Layout Mock Banner, Dataset Upload & Job Polling', () =
     await vi.advanceTimersByTimeAsync(2000)
     expect(getJobSpy).toHaveBeenCalledTimes(callsAfterCancel)
   })
+
+  it('ticks elapsed time realtime with loading spinners while RUNNING and stops on completion', async () => {
+    vi.useFakeTimers()
+
+    const runningJob: Job = {
+      id: 'job-realtime-tick-001',
+      dataset_id: 'ds-bdd100k-demo-30',
+      status: 'RUNNING',
+      max_actions: 1,
+      budget_ms: 50000,
+      audit_seed: 42,
+      audit_ratio: 0.05,
+      total_count: 10,
+      processed_count: 0,
+      failed_count: 0,
+      progress_pct: 0,
+      elapsed_ms: 0,
+      item_errors: [],
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }
+
+    vi.spyOn(apiClient, 'getJob').mockResolvedValue(runningJob)
+
+    const wrapper = mount(JobProgressPanel, {
+      props: { job: runningJob, pollIntervalMs: 5000 },
+    })
+
+    expect(wrapper.find('[data-testid="job-loading-spinner"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="budget-loading-spinner"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="job-elapsed-ms"]').text()).toContain('0 / 50000 ms')
+
+    // Advance 1200ms -> realtime stopwatch increments smoothly before first image finishes
+    await vi.advanceTimersByTimeAsync(1200)
+    await flushPromises()
+    const elapsedText = wrapper.find('[data-testid="job-elapsed-ms"]').text()
+    const numericMs = Number(elapsedText.split('/')[0].trim())
+    expect(numericMs).toBeGreaterThanOrEqual(1100)
+
+    // Complete job -> hides spinners and snaps to authoritative elapsed_ms
+    await wrapper.setProps({
+      job: { ...runningJob, status: 'COMPLETED', progress_pct: 100, elapsed_ms: 4321 },
+    })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="budget-loading-spinner"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="job-elapsed-ms"]').text()).toContain('4321 / 50000 ms')
+
+    wrapper.unmount()
+  })
 })

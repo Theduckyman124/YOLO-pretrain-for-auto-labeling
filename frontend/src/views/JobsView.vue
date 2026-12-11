@@ -14,7 +14,7 @@ const activeJob = ref<Job | null>(null)
 
 const selectedDatasetId = ref('')
 const maxActions = ref(1)
-const budgetMs = ref(5000)
+const budgetMs = ref(50000)
 const auditSeed = ref(42)
 const auditRatio = ref(0.05)
 

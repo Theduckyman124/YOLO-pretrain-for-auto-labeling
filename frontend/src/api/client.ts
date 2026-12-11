@@ -112,6 +112,8 @@ interface RawJobRead {
   elapsed_ms: number
   progress_pct: number
   error_message?: string | null
+  started_at?: string | null
+  finished_at?: string | null
   created_at: string
   updated_at: string
 }
@@ -361,6 +363,8 @@ function mapJob(raw: RawJobRead, itemErrors: JobItemError[] = []): Job {
     elapsed_ms: raw.elapsed_ms,
     error_message: raw.error_message ?? null,
     item_errors: itemErrors,
+    started_at: raw.started_at ?? null,
+    finished_at: raw.finished_at ?? null,
     created_at: raw.created_at,
     updated_at: raw.updated_at,
   }

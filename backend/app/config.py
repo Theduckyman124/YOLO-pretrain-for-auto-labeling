@@ -58,7 +58,7 @@ class Settings(BaseSettings):
     tool_timeout_sec: float = 45.0
 
     default_max_actions: int = 1
-    default_budget_ms: int = 30000
+    default_budget_ms: int = 50000
     default_audit_seed: int = 42
     default_audit_ratio: float = 0.05
 

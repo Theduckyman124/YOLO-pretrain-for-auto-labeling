@@ -295,4 +295,48 @@ describe('A2-03: Annotation Inspector Coordinate Scaling & Before/After Diff', (
     const all16Colors = Array.from({ length: 16 }, (_, id) => getClassColor(id))
     expect(new Set(all16Colors).size).toBe(16)
   })
+
+  it('toggles prediction layers (yolo_baseline / sahi) in BoxListPanel synced 1:1 with Inspector canvas', async () => {
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push('/inspector')
+    await router.isReady()
+
+    const wrapper = mount(InspectorView, {
+      global: { plugins: [router] },
+    })
+    await flushPromises()
+
+    // Switch to single mode on v1 (which has yolo_baseline + sahi boxes)
+    await wrapper.find('[data-testid="mode-single-btn"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="source-layer-toggles"]').exists()).toBe(true)
+    const yoloToggle = wrapper.find('[data-testid="layer-toggle-yolo_baseline"] input')
+    const sahiToggle = wrapper.find('[data-testid="layer-toggle-sahi"] input')
+    expect(yoloToggle.exists()).toBe(true)
+    expect(sahiToggle.exists()).toBe(true)
+
+    const allGroupsBefore = wrapper.findAll('g.box-group').length
+    const allRowsBefore = wrapper.findAll('[data-testid="box-list-panel"] tbody tr').length
+    expect(allGroupsBefore).toBe(allRowsBefore)
+    expect(allGroupsBefore).toBeGreaterThan(2)
+
+    // Uncheck yolo_baseline -> only SAHI boxes remain on canvas and in table
+    await yoloToggle.trigger('change')
+    await flushPromises()
+
+    const sahiOnlyGroups = wrapper.findAll('g.box-group')
+    const sahiOnlyRows = wrapper.findAll('[data-testid="box-list-panel"] tbody tr')
+    expect(sahiOnlyGroups.length).toBe(2)
+    expect(sahiOnlyRows.length).toBe(2)
+    expect(sahiOnlyGroups.every((g) => g.text().includes('[sahi]'))).toBe(true)
+
+    // Re-check yolo_baseline -> restores all boxes
+    await yoloToggle.trigger('change')
+    await flushPromises()
+    expect(wrapper.findAll('g.box-group')).toHaveLength(allGroupsBefore)
+    expect(wrapper.findAll('[data-testid="box-list-panel"] tbody tr')).toHaveLength(allRowsBefore)
+
+    wrapper.unmount()
+  })
 })

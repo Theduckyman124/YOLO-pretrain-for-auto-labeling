@@ -8,6 +8,7 @@ import VersionDiffToggle, { type ViewMode } from '@/components/VersionDiffToggle
 import type {
   ActionEvent,
   AnnotationVersion,
+  BoxProvenance,
   BoxXYXY,
   Dataset,
   ImageItem,
@@ -28,6 +29,7 @@ const imageTrace = ref<ActionEvent[]>([])
 const selectedVersionId = ref('')
 const viewMode = ref<ViewMode>('diff_overlay')
 const selectedBoxId = ref<string | null>(null)
+const hiddenSources = ref<BoxProvenance[]>([])
 const sliderPos = ref<number>(50)
 
 const loading = ref(false)
@@ -70,6 +72,23 @@ const removedBaselineBoxes = computed<BoxXYXY[]>(() => {
   return baselineVersion.value.boxes.filter((b) => b.diff_status === 'removed')
 })
 
+const visibleActiveBoxes = computed<BoxXYXY[]>(() => {
+  const boxes = activeVersion.value?.boxes ?? []
+  if (hiddenSources.value.length === 0) return boxes
+  return boxes.filter((b) => !hiddenSources.value.includes(b.provenance))
+})
+
+function toggleSourceLayer(source: BoxProvenance): void {
+  if (hiddenSources.value.includes(source)) {
+    hiddenSources.value = hiddenSources.value.filter((s) => s !== source)
+  } else {
+    hiddenSources.value = [...hiddenSources.value, source]
+  }
+  if (selectedBoxId.value && !visibleActiveBoxes.value.some((b) => b.id === selectedBoxId.value)) {
+    selectedBoxId.value = null
+  }
+}
+
 function handleSelectBox(id: string): void {
   selectedBoxId.value = id ? id : null
 }
@@ -79,6 +98,7 @@ async function loadImageAnnotations(imageId: string): Promise<void> {
   loading.value = true
   errorMessage.value = null
   selectedBoxId.value = null
+  hiddenSources.value = []
   try {
     const [data, trace] = await Promise.all([
       apiClient.getImageAnnotations(imageId),
@@ -158,6 +178,10 @@ watch(selectedImageId, (next, prev) => {
   if (next && next !== prev) {
     void loadImageAnnotations(next)
   }
+})
+
+watch(selectedVersionId, () => {
+  hiddenSources.value = []
 })
 
 watch(riskFilter, () => {
@@ -287,7 +311,7 @@ onMounted(() => {
               :image-name="activeImage.file_name"
               :natural-width="activeImage.width"
               :natural-height="activeImage.height"
-              :boxes="activeVersion.boxes"
+              :boxes="visibleActiveBoxes"
               :selected-box-id="selectedBoxId"
               :highlight-diff="true"
               :title="`AFTER — ${activeVersion.version_tag} (${activeVersion.label_status})`"
@@ -324,7 +348,7 @@ onMounted(() => {
                   :image-name="activeImage.file_name"
                   :natural-width="activeImage.width"
                   :natural-height="activeImage.height"
-                  :boxes="activeVersion.boxes"
+                  :boxes="visibleActiveBoxes"
                   :selected-box-id="selectedBoxId"
                   :highlight-diff="true"
                   :compact="true"
@@ -358,7 +382,7 @@ onMounted(() => {
             :image-name="activeImage.file_name"
             :natural-width="activeImage.width"
             :natural-height="activeImage.height"
-            :boxes="activeVersion.boxes"
+            :boxes="visibleActiveBoxes"
             :removed-baseline-boxes="viewMode === 'diff_overlay' ? removedBaselineBoxes : []"
             :selected-box-id="selectedBoxId"
             :highlight-diff="viewMode === 'diff_overlay'"
@@ -372,7 +396,9 @@ onMounted(() => {
           :audit-selected="activeImage.audit_selected"
           :active-version="activeVersion"
           :selected-box-id="selectedBoxId"
+          :hidden-sources="hiddenSources"
           @select-box="handleSelectBox"
+          @toggle-source="toggleSourceLayer"
         />
       </div>
 

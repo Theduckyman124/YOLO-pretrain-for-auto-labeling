@@ -1,18 +1,46 @@
 <script setup lang="ts">
-import type { AnnotationVersion, BoxXYXY, CriticReport } from '@/types/api'
+import { computed } from 'vue'
+import type { AnnotationVersion, BoxProvenance, BoxXYXY, CriticReport } from '@/types/api'
 import { getClassColor } from '@/utils/classColors'
 import { formatConfidence } from '@/utils/geometry'
 
-defineProps<{
-  critic: CriticReport
-  auditSelected: boolean
-  activeVersion: AnnotationVersion | null
-  selectedBoxId: string | null
-}>()
+const props = withDefaults(
+  defineProps<{
+    critic: CriticReport
+    auditSelected: boolean
+    activeVersion: AnnotationVersion | null
+    selectedBoxId: string | null
+    hiddenSources?: BoxProvenance[]
+  }>(),
+  {
+    hiddenSources: () => [],
+  },
+)
 
 const emit = defineEmits<{
   (e: 'select-box', boxId: string): void
+  (e: 'toggle-source', source: BoxProvenance): void
 }>()
+
+const SOURCE_ORDER: BoxProvenance[] = ['yolo_baseline', 'sahi', 'dino', 'cvat_import', 'human']
+
+const sourceLayers = computed(() => {
+  const boxes = props.activeVersion?.boxes ?? []
+  const counts = new Map<BoxProvenance, number>()
+  for (const box of boxes) {
+    counts.set(box.provenance, (counts.get(box.provenance) ?? 0) + 1)
+  }
+  return SOURCE_ORDER.filter((src) => (counts.get(src) ?? 0) > 0).map((src) => ({
+    source: src,
+    count: counts.get(src) ?? 0,
+  }))
+})
+
+const visibleBoxes = computed<BoxXYXY[]>(() => {
+  const boxes = props.activeVersion?.boxes ?? []
+  if (props.hiddenSources.length === 0) return boxes
+  return boxes.filter((b) => !props.hiddenSources.includes(b.provenance))
+})
 
 function diffBadgeClass(box: BoxXYXY): string {
   switch (box.diff_status) {
@@ -58,7 +86,12 @@ function diffBadgeClass(box: BoxXYXY): string {
       <div class="card-header" style="margin-bottom: 10px">
         <div>
           <h3 style="margin: 0">
-            Boxes ({{ activeVersion.version_tag }} • {{ activeVersion.boxes.length }})
+            Boxes ({{ activeVersion.version_tag }} •
+            {{
+              hiddenSources.length > 0
+                ? `${visibleBoxes.length}/${activeVersion.boxes.length}`
+                : activeVersion.boxes.length
+            }})
           </h3>
           <span v-if="activeVersion.model_version" class="mono muted" style="font-size: 11.5px">
             {{ activeVersion.model_version }}
@@ -81,8 +114,31 @@ function diffBadgeClass(box: BoxXYXY): string {
         <span class="badge badge-danger">-{{ activeVersion.diff_summary.removed }} removed</span>
       </div>
 
+      <div v-if="sourceLayers.length > 0" class="layer-toggles" data-testid="source-layer-toggles">
+        <span class="layer-label">Nguồn</span>
+        <label
+          v-for="layer in sourceLayers"
+          :key="layer.source"
+          class="layer-chip"
+          :class="{ off: hiddenSources.includes(layer.source) }"
+          :data-testid="`layer-toggle-${layer.source}`"
+        >
+          <input
+            type="checkbox"
+            :checked="!hiddenSources.includes(layer.source)"
+            @change="emit('toggle-source', layer.source)"
+          />
+          <span class="mono">{{ layer.source }}</span>
+          <span class="layer-count mono">{{ layer.count }}</span>
+        </label>
+      </div>
+
       <div v-if="activeVersion.boxes.length === 0" class="muted" style="padding: 10px 0">
         Ảnh trống (0 bounding box).
+      </div>
+
+      <div v-else-if="visibleBoxes.length === 0" class="muted" style="padding: 10px 0">
+        Đang ẩn tất cả nguồn box — tích lại nguồn ở trên để hiển thị.
       </div>
 
       <div v-else class="table-wrap">
@@ -98,7 +154,7 @@ function diffBadgeClass(box: BoxXYXY): string {
           </thead>
           <tbody>
             <tr
-              v-for="box in activeVersion.boxes"
+              v-for="box in visibleBoxes"
               :key="box.id"
               :class="{ selected: selectedBoxId === box.id }"
               style="cursor: pointer"
@@ -176,5 +232,52 @@ tr.selected {
   height: 9px;
   border-radius: 3px;
   flex-shrink: 0;
+}
+
+.layer-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.layer-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  margin-right: 2px;
+}
+
+.layer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 11.5px;
+  cursor: pointer;
+  user-select: none;
+  transition: opacity 0.14s ease, background-color 0.14s ease;
+}
+
+.layer-chip input {
+  margin: 0;
+  width: 13px;
+  height: 13px;
+  accent-color: var(--text);
+}
+
+.layer-chip.off {
+  opacity: 0.48;
+  background: var(--surface-muted);
+}
+
+.layer-count {
+  font-size: 11px;
+  color: var(--text-muted);
 }
 </style>
