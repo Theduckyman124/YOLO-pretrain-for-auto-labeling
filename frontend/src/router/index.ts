@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import LandingView from '@/views/LandingView.vue'
 import UploadLabelView from '@/views/UploadLabelView.vue'
 import JobsView from '@/views/JobsView.vue'
 import InspectorView from '@/views/InspectorView.vue'
@@ -10,7 +11,13 @@ import ActiveLearningResultsView from '@/views/ActiveLearningResultsView.vue'
 export const routes: RouteRecordRaw[] = [
   {
     path: '/',
-    redirect: '/upload',
+    name: 'landing',
+    component: LandingView,
+    meta: { standalone: true },
+  },
+  {
+    path: '/landing',
+    redirect: '/',
   },
   {
     path: '/upload',

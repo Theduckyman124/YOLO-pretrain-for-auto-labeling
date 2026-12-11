@@ -57,7 +57,12 @@ function toggleMockMode(): void {
 }
 
 onMounted(() => {
-  applyTheme(theme.value)
+  const existing = document.documentElement.getAttribute('data-theme')
+  if (existing === 'dark' || existing === 'light') {
+    theme.value = existing
+  } else {
+    applyTheme(theme.value)
+  }
   void checkHealth()
 })
 </script>
@@ -66,7 +71,7 @@ onMounted(() => {
   <div class="app-shell">
     <aside class="sidebar" aria-label="Sidebar navigation">
       <div class="sidebar-top">
-        <div class="brand">
+        <RouterLink to="/" class="brand" title="Về trang giới thiệu M24">
           <div class="brand-mark" aria-hidden="true">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
               <path
@@ -82,7 +87,7 @@ onMounted(() => {
             <strong>M24 Pipeline</strong>
             <span>BDD100K Pre-Annotation</span>
           </div>
-        </div>
+        </RouterLink>
 
         <nav class="side-nav">
           <div class="nav-group-label">Pipeline</div>
@@ -233,6 +238,13 @@ onMounted(() => {
   padding: 2px 6px 14px;
   border-bottom: 1px solid var(--border);
   margin-bottom: 14px;
+  color: inherit;
+  text-decoration: none;
+  transition: opacity 0.14s ease;
+}
+
+.brand:hover {
+  opacity: 0.84;
 }
 
 .brand-mark {

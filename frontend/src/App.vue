@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import { RouterView } from 'vue-router'
+import { computed } from 'vue'
+import { RouterView, useRoute } from 'vue-router'
 import AppLayout from '@/components/AppLayout.vue'
+
+const route = useRoute()
+const isStandalone = computed(() => Boolean(route.meta?.standalone))
 </script>
 
 <template>
-  <AppLayout>
+  <RouterView v-if="isStandalone" />
+  <AppLayout v-else>
     <RouterView />
   </AppLayout>
 </template>
