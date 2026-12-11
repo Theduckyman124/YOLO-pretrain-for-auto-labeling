@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import type { BoxProvenance, BoxXYXY, DiffStatus } from '@/types/api'
+import type { BoxXYXY, DiffStatus } from '@/types/api'
+import { getClassColor, getClassTextColor } from '@/utils/classColors'
 import { formatConfidence, scaleBoxToDisplay, type ScaledRect } from '@/utils/geometry'
 
 const MIN_ZOOM = 1
@@ -215,14 +216,6 @@ function syncRenderedSize(): void {
   }
 }
 
-const PROVENANCE_COLORS: Record<BoxProvenance, string> = {
-  yolo_baseline: '#38bdf8',
-  sahi: '#c084fc',
-  dino: '#22d3ee',
-  cvat_import: '#34d399',
-  human: '#4ade80',
-}
-
 const DIFF_COLORS: Record<DiffStatus, string> = {
   kept: '#38bdf8',
   added: '#22c55e',
@@ -230,20 +223,49 @@ const DIFF_COLORS: Record<DiffStatus, string> = {
   removed: '#f87171',
 }
 
-function resolveColor(box: BoxXYXY): string {
+function resolveColor(box: BoxXYXY): { color: string; textColor: string } {
   if (props.highlightDiff && box.diff_status) {
-    return DIFF_COLORS[box.diff_status]
+    return { color: DIFF_COLORS[box.diff_status], textColor: '#09090b' }
   }
-  return PROVENANCE_COLORS[box.provenance] ?? '#38bdf8'
+  return {
+    color: getClassColor(box.class_id),
+    textColor: getClassTextColor(box.class_id),
+  }
 }
 
 interface RenderedBox {
   box: BoxXYXY
   rect: ScaledRect
   color: string
+  textColor: string
   label: string
   dashed: boolean
 }
+
+interface ClassLegendEntry {
+  classId: number
+  className: string
+  color: string
+  count: number
+}
+
+const classLegend = computed<ClassLegendEntry[]>(() => {
+  const map = new Map<number, ClassLegendEntry>()
+  for (const box of props.boxes) {
+    const existing = map.get(box.class_id)
+    if (existing) {
+      existing.count += 1
+    } else {
+      map.set(box.class_id, {
+        classId: box.class_id,
+        className: box.class_name,
+        color: getClassColor(box.class_id),
+        count: 1,
+      })
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => a.classId - b.classId)
+})
 
 function projectToScreen(box: BoxXYXY): ScaledRect {
   const base = scaleBoxToDisplay(
@@ -264,13 +286,17 @@ function projectToScreen(box: BoxXYXY): ScaledRect {
 }
 
 const renderedBoxes = computed<RenderedBox[]>(() => {
-  const active = props.boxes.map((box) => ({
-    box,
-    rect: projectToScreen(box),
-    color: resolveColor(box),
-    label: `${box.class_name} ${formatConfidence(box.confidence)} [${box.provenance}]`,
-    dashed: box.diff_status === 'removed',
-  }))
+  const active = props.boxes.map((box) => {
+    const style = resolveColor(box)
+    return {
+      box,
+      rect: projectToScreen(box),
+      color: style.color,
+      textColor: style.textColor,
+      label: `${box.class_name} ${formatConfidence(box.confidence)} [${box.provenance}]`,
+      dashed: box.diff_status === 'removed',
+    }
+  })
 
   if (!props.highlightDiff || props.removedBaselineBoxes.length === 0) {
     return active
@@ -280,6 +306,7 @@ const renderedBoxes = computed<RenderedBox[]>(() => {
     box: { ...box, diff_status: 'removed' as const },
     rect: projectToScreen(box),
     color: DIFF_COLORS.removed,
+    textColor: '#09090b',
     label: `REMOVED: ${box.class_name} [${box.provenance}]`,
     dashed: true,
   }))
@@ -462,7 +489,7 @@ onUnmounted(() => {
               <text
                 :x="item.rect.x + 5"
                 :y="Math.max(13, item.rect.y - 6)"
-                fill="#09090b"
+                :fill="item.textColor"
                 font-size="11"
                 font-family="'JetBrains Mono', monospace"
                 font-weight="600"
@@ -484,10 +511,16 @@ onUnmounted(() => {
           <span class="legend-item"><i style="background: #f87171" /> Removed (v0)</span>
         </template>
         <template v-else>
-          <span class="legend-item"><i style="background: #38bdf8" /> yolo_baseline</span>
-          <span class="legend-item"><i style="background: #c084fc" /> sahi</span>
-          <span class="legend-item"><i style="background: #22d3ee" /> dino</span>
-          <span class="legend-item"><i style="background: #34d399" /> cvat_import / human</span>
+          <span
+            v-for="entry in classLegend"
+            :key="entry.classId"
+            class="legend-item"
+            :data-testid="`class-legend-${entry.classId}`"
+          >
+            <i :style="{ background: entry.color }" />
+            {{ entry.className }} ({{ entry.count }})
+          </span>
+          <span v-if="classLegend.length === 0" class="legend-hint">Chưa có box nào trên ảnh</span>
         </template>
       </div>
       <span class="legend-hint">Cuộn chuột để Zoom • Kéo ảnh khi phóng to • Nhấp đúp để Zoom/Fit</span>

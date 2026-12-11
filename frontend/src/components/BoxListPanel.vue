@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AnnotationVersion, BoxXYXY, CriticReport } from '@/types/api'
+import { getClassColor } from '@/utils/classColors'
 import { formatConfidence } from '@/utils/geometry'
 
 defineProps<{
@@ -104,8 +105,11 @@ function diffBadgeClass(box: BoxXYXY): string {
               @click="emit('select-box', selectedBoxId === box.id ? '' : box.id)"
             >
               <td>
-                <strong>{{ box.class_name }}</strong>
-                <span class="muted" style="font-size: 11px"> #{{ box.class_id }}</span>
+                <span class="class-cell">
+                  <i class="class-swatch" :style="{ background: getClassColor(box.class_id) }" />
+                  <strong>{{ box.class_name }}</strong>
+                  <span class="muted" style="font-size: 11px">#{{ box.class_id }}</span>
+                </span>
               </td>
               <td class="mono">{{ formatConfidence(box.confidence) }}</td>
               <td class="mono" style="font-size: 11.5px">{{ box.provenance }}</td>
@@ -158,5 +162,19 @@ function diffBadgeClass(box: BoxXYXY): string {
 
 tr.selected {
   background: var(--primary-soft) !important;
+}
+
+.class-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.class-swatch {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  flex-shrink: 0;
 }
 </style>

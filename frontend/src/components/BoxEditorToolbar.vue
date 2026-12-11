@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { BoxXYXY, ClassMap } from '@/types/api'
+import { getClassColor } from '@/utils/classColors'
 
 export type EditorMode = 'select' | 'draw'
 
@@ -72,6 +73,7 @@ function onCoordChange(field: 'x1' | 'y1' | 'x2' | 'y2', event: Event): void {
 
       <div class="class-picker">
         <label for="draw-class-select" class="muted" style="font-size: 12px">Lớp vẽ mới:</label>
+        <i class="class-dot" :style="{ background: getClassColor(activeClassId) }" />
         <select
           id="draw-class-select"
           :value="activeClassId"
@@ -94,6 +96,7 @@ function onCoordChange(field: 'x1' | 'y1' | 'x2' | 'y2', event: Event): void {
 
     <div v-if="selectedBox" class="selected-editor" data-testid="selected-box-editor">
       <span class="muted" style="font-size: 12px; font-weight: 600">Đang chỉnh box <code>{{ selectedBox.id }}</code>:</span>
+      <i class="class-dot" :style="{ background: getClassColor(selectedBox.class_id) }" />
 
       <select
         aria-label="Đổi lớp box đang chọn"
@@ -188,6 +191,14 @@ function onCoordChange(field: 'x1' | 'y1' | 'x2' | 'y2', event: Event): void {
   padding: 4px 7px;
   font-family: 'JetBrains Mono', monospace;
   font-size: 12px;
+}
+
+.class-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
 }
 </style>
 

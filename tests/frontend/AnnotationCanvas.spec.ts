@@ -6,6 +6,7 @@ import { mockApiClient } from '@/mocks/mockClient'
 import AnnotationCanvas from '@/components/AnnotationCanvas.vue'
 import InspectorView from '@/views/InspectorView.vue'
 import { routes } from '@/router'
+import { getClassColor } from '@/utils/classColors'
 import { formatConfidence, scaleBoxToDisplay } from '@/utils/geometry'
 import type { BoxXYXY } from '@/types/api'
 
@@ -213,5 +214,85 @@ describe('A2-03: Annotation Inspector Coordinate Scaling & Before/After Diff', (
     expect(wrapper.find('[data-testid="annotation-canvas"]').classes()).not.toContain('fullscreen')
 
     wrapper.unmount()
+  })
+
+  it('assigns distinct per-class colors and renders class color legend in normal view', () => {
+    const boxes: BoxXYXY[] = [
+      {
+        id: 'c-car',
+        x1: 100,
+        y1: 200,
+        x2: 300,
+        y2: 400,
+        class_id: 2,
+        class_name: 'car',
+        confidence: 0.9,
+        provenance: 'yolo_baseline',
+      },
+      {
+        id: 'c-person',
+        x1: 320,
+        y1: 210,
+        x2: 380,
+        y2: 390,
+        class_id: 4,
+        class_name: 'person',
+        confidence: 0.82,
+        provenance: 'yolo_baseline',
+      },
+      {
+        id: 'c-rider',
+        x1: 420,
+        y1: 220,
+        x2: 500,
+        y2: 410,
+        class_id: 5,
+        class_name: 'rider',
+        confidence: 0.85,
+        provenance: 'yolo_baseline',
+      },
+      {
+        id: 'c-motor',
+        x1: 520,
+        y1: 240,
+        x2: 610,
+        y2: 420,
+        class_id: 3,
+        class_name: 'motor',
+        confidence: 0.78,
+        provenance: 'yolo_baseline',
+      },
+    ]
+
+    const wrapper = mount(AnnotationCanvas, {
+      props: {
+        imageUrl: 'data:image/svg+xml;utf8,<svg/>',
+        imageName: 'bdd_colors.jpg',
+        naturalWidth: 1280,
+        naturalHeight: 720,
+        displayWidthOverride: 640,
+        displayHeightOverride: 360,
+        boxes,
+        highlightDiff: false,
+      },
+    })
+
+    const strokes = ['c-car', 'c-person', 'c-rider', 'c-motor'].map((id) =>
+      wrapper.find(`g[data-box-id="${id}"] rect`).attributes('stroke'),
+    )
+    expect(new Set(strokes).size).toBe(4)
+    expect(strokes[0]).toBe(getClassColor(2))
+    expect(strokes[1]).toBe(getClassColor(4))
+    expect(strokes[2]).toBe(getClassColor(5))
+    expect(strokes[3]).toBe(getClassColor(3))
+
+    expect(wrapper.find('[data-testid="class-legend-2"]').text()).toContain('car (1)')
+    expect(wrapper.find('[data-testid="class-legend-4"]').text()).toContain('person (1)')
+    expect(wrapper.find('[data-testid="class-legend-5"]').text()).toContain('rider (1)')
+    expect(wrapper.find('[data-testid="class-legend-3"]').text()).toContain('motor (1)')
+
+    // All 10 BDD100K classes (0..9) and extended custom class IDs (10..15) must have unique colors
+    const all16Colors = Array.from({ length: 16 }, (_, id) => getClassColor(id))
+    expect(new Set(all16Colors).size).toBe(16)
   })
 })

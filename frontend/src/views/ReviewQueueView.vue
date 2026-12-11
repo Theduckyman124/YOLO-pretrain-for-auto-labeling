@@ -21,6 +21,7 @@ import type {
   ReviewEventResponse,
   RiskBucket,
 } from '@/types/api'
+import { getClassColor, getClassTextColor } from '@/utils/classColors'
 import { formatConfidence, scaleBoxToDisplay } from '@/utils/geometry'
 
 function createUuid(): string {
@@ -212,6 +213,24 @@ const orderedDraftBoxes = computed<BoxXYXY[]>(() => {
     }
   }
   return active ? [...others, active] : draftBoxes.value
+})
+
+const editorClassLegend = computed(() => {
+  const map = new Map<number, { classId: number; className: string; color: string; count: number }>()
+  for (const box of draftBoxes.value) {
+    const existing = map.get(box.class_id)
+    if (existing) {
+      existing.count += 1
+    } else {
+      map.set(box.class_id, {
+        classId: box.class_id,
+        className: box.class_name,
+        color: getClassColor(box.class_id),
+        count: 1,
+      })
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => a.classId - b.classId)
 })
 
 const isDirty = computed(() => JSON.stringify(draftBoxes.value) !== originalBoxesSnapshot.value)
@@ -1064,10 +1083,10 @@ onUnmounted(() => {
                   :y="projectEditorBox(box).y"
                   :width="projectEditorBox(box).width"
                   :height="projectEditorBox(box).height"
-                  :stroke="selectedBoxId === box.id ? '#facc15' : box.provenance === 'human' ? '#22c55e' : '#38bdf8'"
-                  :stroke-width="selectedBoxId === box.id ? 2.5 : 1.75"
-                  :fill="selectedBoxId === box.id ? '#facc15' : '#38bdf8'"
-                  :fill-opacity="selectedBoxId === box.id ? 0.22 : 0.08"
+                  :stroke="getClassColor(box.class_id)"
+                  :stroke-width="selectedBoxId === box.id ? 2.75 : 1.75"
+                  :fill="getClassColor(box.class_id)"
+                  :fill-opacity="selectedBoxId === box.id ? 0.24 : 0.08"
                   rx="2"
                 />
                 <template v-if="showEditorLabels">
@@ -1076,14 +1095,14 @@ onUnmounted(() => {
                     :y="Math.max(0, projectEditorBox(box).y - 19)"
                     :width="Math.max(58, (`${box.class_name} ${formatConfidence(box.confidence)}`).length * 6.5 + 10)"
                     height="18"
-                    :fill="selectedBoxId === box.id ? '#facc15' : box.provenance === 'human' ? '#22c55e' : '#38bdf8'"
+                    :fill="getClassColor(box.class_id)"
                     fill-opacity="0.95"
                     rx="3"
                   />
                   <text
                     :x="projectEditorBox(box).x + 5"
                     :y="Math.max(13, projectEditorBox(box).y - 6)"
-                    fill="#09090b"
+                    :fill="getClassTextColor(box.class_id)"
                     font-size="11"
                     font-family="'JetBrains Mono', monospace"
                     font-weight="600"
@@ -1134,13 +1153,30 @@ onUnmounted(() => {
                 :y="previewDraftRect.y"
                 :width="previewDraftRect.width"
                 :height="previewDraftRect.height"
-                stroke="#22c55e"
+                :stroke="getClassColor(activeClassId)"
                 stroke-width="2"
                 stroke-dasharray="6 4"
-                fill="#22c55e"
+                :fill="getClassColor(activeClassId)"
                 fill-opacity="0.18"
               />
             </svg>
+          </div>
+
+          <div class="editor-legend" data-testid="editor-class-legend">
+            <div class="editor-legend-group">
+              <span
+                v-for="entry in editorClassLegend"
+                :key="entry.classId"
+                class="editor-legend-item"
+              >
+                <i :style="{ background: entry.color }" />
+                {{ entry.className }} ({{ entry.count }})
+              </span>
+              <span v-if="editorClassLegend.length === 0" class="editor-legend-hint">
+                Chưa có box nào trên ảnh
+              </span>
+            </div>
+            <span class="editor-legend-hint">Cuộn chuột để Zoom • Kéo thân box / 8 điểm neo để chỉnh</span>
           </div>
         </div>
 
@@ -1417,5 +1453,42 @@ onUnmounted(() => {
   inset: 0;
   width: 100%;
   height: 100%;
+}
+
+.editor-legend {
+  background: #18181b;
+  border-top: 1px solid #27272a;
+  padding: 7px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+  color: #d4d4d8;
+}
+
+.editor-legend-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.editor-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.editor-legend-item i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.editor-legend-hint {
+  font-size: 11px;
+  color: #71717a;
 }
 </style>
