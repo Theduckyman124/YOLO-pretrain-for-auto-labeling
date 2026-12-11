@@ -300,9 +300,9 @@ onUnmounted(() => {
     />
 
     <section class="card" style="padding: 12px 16px" data-testid="al-round-selector-bar">
-      <div class="form-row" style="margin-bottom: 0; align-items: center">
-        <div class="field" style="flex: 1 1 320px">
-          <label for="al-round-select">Chọn vòng học đã tạo ({{ rounds.length }})</label>
+      <div class="field">
+        <label for="al-round-select">Chọn vòng học đã tạo ({{ rounds.length }})</label>
+        <div class="round-selector-controls">
           <select
             id="al-round-select"
             v-model="selectedRoundId"
@@ -318,16 +318,16 @@ onUnmounted(() => {
               VERIFIED {{ rnd.verified_count }}/{{ rnd.selected_count }} • {{ rnd.critic_version }}
             </option>
           </select>
-        </div>
 
-        <button
-          type="button"
-          class="btn btn-sm"
-          :disabled="loadingRounds"
-          @click="loadRoundsForDataset(selectedDatasetId, selectedRoundId)"
-        >
-          {{ loadingRounds ? 'Đang tải...' : 'Tải lại danh sách vòng' }}
-        </button>
+          <button
+            type="button"
+            class="btn"
+            :disabled="loadingRounds"
+            @click="loadRoundsForDataset(selectedDatasetId, selectedRoundId)"
+          >
+            {{ loadingRounds ? 'Đang tải...' : 'Tải lại danh sách vòng' }}
+          </button>
+        </div>
       </div>
     </section>
 
@@ -357,6 +357,17 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.round-selector-controls {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.round-selector-controls select {
+  flex: 1 1 320px;
+}
+
 .empty-rounds {
   padding: 28px 20px;
   text-align: center;

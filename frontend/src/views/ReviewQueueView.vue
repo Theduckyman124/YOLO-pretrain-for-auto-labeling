@@ -235,6 +235,57 @@ const editorClassLegend = computed(() => {
 
 const isDirty = computed(() => JSON.stringify(draftBoxes.value) !== originalBoxesSnapshot.value)
 
+const MAX_HISTORY = 80
+const undoStack = ref<string[]>([])
+const redoStack = ref<string[]>([])
+const canUndo = computed(() => undoStack.value.length > 0)
+const canRedo = computed(() => redoStack.value.length > 0)
+
+function clearHistory(): void {
+  undoStack.value = []
+  redoStack.value = []
+}
+
+function pushHistorySnapshot(snapshot?: string): void {
+  const snap = snapshot ?? JSON.stringify(draftBoxes.value)
+  if (undoStack.value[undoStack.value.length - 1] === snap) return
+  const next = [...undoStack.value, snap]
+  undoStack.value = next.length > MAX_HISTORY ? next.slice(next.length - MAX_HISTORY) : next
+  redoStack.value = []
+}
+
+function restoreBoxesSnapshot(snapshot: string): void {
+  dragAction.value = null
+  drawingOrigin.value = null
+  drawingCurrent.value = null
+  isPanning.value = false
+  panStart.value = null
+  detachWindowDragListeners()
+  const restored = JSON.parse(snapshot) as BoxXYXY[]
+  draftBoxes.value = restored
+  if (selectedBoxId.value && !restored.some((b) => b.id === selectedBoxId.value)) {
+    selectedBoxId.value = null
+  }
+}
+
+function handleUndo(): void {
+  if (undoStack.value.length === 0) return
+  const current = JSON.stringify(draftBoxes.value)
+  const prev = undoStack.value[undoStack.value.length - 1]
+  undoStack.value = undoStack.value.slice(0, -1)
+  redoStack.value = [...redoStack.value, current]
+  restoreBoxesSnapshot(prev)
+}
+
+function handleRedo(): void {
+  if (redoStack.value.length === 0) return
+  const current = JSON.stringify(draftBoxes.value)
+  const next = redoStack.value[redoStack.value.length - 1]
+  redoStack.value = redoStack.value.slice(0, -1)
+  undoStack.value = [...undoStack.value, current]
+  restoreBoxesSnapshot(next)
+}
+
 const previewDraftRect = computed(() => {
   if (!drawingOrigin.value || !drawingCurrent.value) return null
   const x1 = Math.min(drawingOrigin.value.x, drawingCurrent.value.x)
@@ -254,6 +305,7 @@ interface BoxDragState {
   handle?: ResizeHandleKey
   startPt: { x: number; y: number }
   initial: { x1: number; y1: number; x2: number; y2: number }
+  beforeSnapshot: string
   moved: boolean
 }
 
@@ -396,8 +448,12 @@ function handlePointerMove(event: MouseEvent): void {
 
 function finishPointerInteraction(): void {
   if (dragAction.value) {
+    const finished = dragAction.value
     dragAction.value = null
     detachWindowDragListeners()
+    if (finished.moved) {
+      pushHistorySnapshot(finished.beforeSnapshot)
+    }
     return
   }
   if (isPanning.value) {
@@ -419,6 +475,7 @@ function finishPointerInteraction(): void {
   detachWindowDragListeners()
 
   if (x2 - x1 < 8 || y2 - y1 < 8) return
+  pushHistorySnapshot()
   const className = activeClassMap.value[String(activeClassId.value)] ?? `class_${activeClassId.value}`
   const created: BoxXYXY = {
     id: `human-${Date.now()}`,
@@ -454,6 +511,7 @@ function onBoxMouseDown(event: MouseEvent, box: BoxXYXY): void {
     boxId: box.id,
     startPt: pt,
     initial: { x1: box.x1, y1: box.y1, x2: box.x2, y2: box.y2 },
+    beforeSnapshot: JSON.stringify(draftBoxes.value),
     moved: false,
   }
   attachWindowDragListeners()
@@ -470,6 +528,7 @@ function onResizeHandleMouseDown(event: MouseEvent, handle: ResizeHandleKey): vo
     handle,
     startPt: pt,
     initial: { x1: box.x1, y1: box.y1, x2: box.x2, y2: box.y2 },
+    beforeSnapshot: JSON.stringify(draftBoxes.value),
     moved: false,
   }
   attachWindowDragListeners()
@@ -506,6 +565,83 @@ function onSvgMouseUp(): void {
   finishPointerInteraction()
 }
 
+function findBoxAtPointer(event: MouseEvent): BoxXYXY | null {
+  const svg = svgRef.value
+  if (!svg || draftBoxes.value.length === 0) return null
+  const rect = svg.getBoundingClientRect()
+  if (rect.width <= 0 || rect.height <= 0) return null
+
+  const sx = ((event.clientX - rect.left) / rect.width) * editorWidth.value
+  const sy = ((event.clientY - rect.top) / rect.height) * editorHeight.value
+  const pad = 6
+
+  interface HitCandidate {
+    box: BoxXYXY
+    exact: boolean
+    area: number
+    order: number
+  }
+
+  const hits: HitCandidate[] = []
+  orderedDraftBoxes.value.forEach((box, idx) => {
+    const b = projectEditorBox(box)
+    const inExactBody = sx >= b.x && sx <= b.x + b.width && sy >= b.y && sy <= b.y + b.height
+    const labelText = `${box.class_name} ${formatConfidence(box.confidence)}`
+    const labelW = Math.max(58, labelText.length * 6.5 + 10)
+    const labelY = Math.max(0, b.y - 19)
+    const inLabel =
+      showEditorLabels.value &&
+      sx >= b.x &&
+      sx <= b.x + labelW &&
+      sy >= labelY &&
+      sy <= labelY + 18
+    const inPaddedBody =
+      sx >= b.x - pad &&
+      sx <= b.x + b.width + pad &&
+      sy >= b.y - pad &&
+      sy <= b.y + b.height + pad
+
+    if (inExactBody || inLabel || inPaddedBody) {
+      hits.push({
+        box,
+        exact: inExactBody || inLabel,
+        area: Math.max(1, b.width * b.height),
+        order: idx,
+      })
+    }
+  })
+
+  if (hits.length === 0) return null
+  hits.sort((a, b) => {
+    if (a.exact !== b.exact) return a.exact ? -1 : 1
+    if (a.area !== b.area) return a.area - b.area
+    return b.order - a.order
+  })
+  return hits[0].box
+}
+
+function activateBoxForEdit(boxId: string): void {
+  dragAction.value = null
+  drawingOrigin.value = null
+  drawingCurrent.value = null
+  isPanning.value = false
+  panStart.value = null
+  detachWindowDragListeners()
+  editorMode.value = 'select'
+  selectedBoxId.value = boxId
+}
+
+function onSvgDoubleClick(event: MouseEvent): void {
+  const hit = findBoxAtPointer(event)
+  if (!hit) return
+  activateBoxForEdit(hit.id)
+}
+
+function onBoxDoubleClick(event: MouseEvent, box: BoxXYXY): void {
+  const hit = findBoxAtPointer(event)
+  activateBoxForEdit(hit?.id ?? box.id)
+}
+
 function onEditorKeyDown(event: KeyboardEvent): void {
   const target = event.target as HTMLElement | null
   if (
@@ -518,14 +654,24 @@ function onEditorKeyDown(event: KeyboardEvent): void {
     return
   }
 
+  if ((event.ctrlKey || event.metaKey) && !event.altKey && activeImage.value) {
+    const keyLower = event.key.toLowerCase()
+    if (keyLower === 'z' && !event.shiftKey) {
+      event.preventDefault()
+      handleUndo()
+      return
+    }
+    if ((keyLower === 'y' && !event.shiftKey) || (keyLower === 'z' && event.shiftKey)) {
+      event.preventDefault()
+      handleRedo()
+      return
+    }
+  }
+
   if (event.key === 'Escape') {
     if (dragAction.value) {
       const action = dragAction.value
-      draftBoxes.value = draftBoxes.value.map((b) =>
-        b.id === action.boxId
-          ? { ...b, x1: action.initial.x1, y1: action.initial.y1, x2: action.initial.x2, y2: action.initial.y2 }
-          : b,
-      )
+      draftBoxes.value = JSON.parse(action.beforeSnapshot) as BoxXYXY[]
       dragAction.value = null
       detachWindowDragListeners()
       return
@@ -582,10 +728,42 @@ function onEditorKeyDown(event: KeyboardEvent): void {
 }
 
 function handleUpdateBox(updated: BoxXYXY): void {
+  pushHistorySnapshot()
   draftBoxes.value = draftBoxes.value.map((b) => (b.id === updated.id ? updated : b))
 }
 
+function formatHudCoord(value: number): number {
+  return Math.round(value * 10) / 10
+}
+
+function onSelectedBoxClassChange(event: Event): void {
+  if (!selectedBox.value) return
+  const nextId = Number((event.target as HTMLSelectElement).value)
+  const nextName = activeClassMap.value[String(nextId)] ?? `class_${nextId}`
+  handleUpdateBox({
+    ...selectedBox.value,
+    class_id: nextId,
+    class_name: nextName,
+    provenance: 'human',
+    diff_status: selectedBox.value.diff_status === 'added' ? 'added' : 'modified',
+  })
+}
+
+function onSelectedBoxCoordChange(field: 'x1' | 'y1' | 'x2' | 'y2', event: Event): void {
+  if (!selectedBox.value) return
+  const val = Number((event.target as HTMLInputElement).value)
+  if (Number.isNaN(val)) return
+  handleUpdateBox({
+    ...selectedBox.value,
+    [field]: val,
+    provenance: 'human',
+    diff_status: selectedBox.value.diff_status === 'added' ? 'added' : 'modified',
+  })
+}
+
 function handleDeleteBox(boxId: string): void {
+  if (!draftBoxes.value.some((b) => b.id === boxId)) return
+  pushHistorySnapshot()
   draftBoxes.value = draftBoxes.value.filter((b) => b.id !== boxId)
   if (selectedBoxId.value === boxId) {
     selectedBoxId.value = null
@@ -593,6 +771,9 @@ function handleDeleteBox(boxId: string): void {
 }
 
 function handleResetBoxes(): void {
+  if (isDirty.value) {
+    pushHistorySnapshot()
+  }
   draftBoxes.value = JSON.parse(originalBoxesSnapshot.value) as BoxXYXY[]
   selectedBoxId.value = null
 }
@@ -624,6 +805,7 @@ async function selectImage(imageId: string): Promise<void> {
     baseVersion.value = latest
     draftBoxes.value = latest ? (JSON.parse(JSON.stringify(latest.boxes)) as BoxXYXY[]) : []
     originalBoxesSnapshot.value = JSON.stringify(draftBoxes.value)
+    clearHistory()
   } catch (err) {
     reviewApiError.value = formatActiveLearningError(err, 'Không thể tải ảnh để review.')
     errorMessage.value = reviewApiError.value.message
@@ -633,6 +815,7 @@ async function selectImage(imageId: string): Promise<void> {
 function loadVersionIntoDraft(version: AnnotationVersion): void {
   // Always keep reviewed_version_id locked to latest version to honor Backend optimistic concurrency,
   // while letting the reviewer inspect/copy boxes from v0/candidate without mutating v0.
+  pushHistorySnapshot()
   draftBoxes.value = JSON.parse(JSON.stringify(version.boxes)) as BoxXYXY[]
   selectedBoxId.value = null
 }
@@ -663,6 +846,7 @@ async function loadQueue(datasetId: string, preferredImageId?: string): Promise<
       allVersions.value = []
       baseVersion.value = null
       draftBoxes.value = []
+      clearHistory()
     }
   } catch (err) {
     reviewApiError.value = formatActiveLearningError(err, 'Không thể tải hàng đợi review.')
@@ -967,18 +1151,23 @@ onUnmounted(() => {
           v-model:mode="editorMode"
           v-model:active-class-id="activeClassId"
           :class-map="activeClassMap"
-          :selected-box="selectedBox"
           :box-count="draftBoxes.length"
           :dirty="isDirty"
-          @update-box="handleUpdateBox"
-          @delete-box="handleDeleteBox"
+          :can-undo="canUndo"
+          :can-redo="canRedo"
+          :undo-count="undoStack.length"
+          :redo-count="redoStack.length"
           @reset-boxes="handleResetBoxes"
+          @undo="handleUndo"
+          @redo="handleRedo"
         />
 
         <div class="canvas-shell">
           <div class="canvas-top">
-            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
-              <span class="mono">{{ activeImage.file_name }}</span>
+            <div class="canvas-top-meta">
+              <span class="mono canvas-filename" :title="activeImage.file_name">
+                {{ activeImage.file_name }}
+              </span>
               <span
                 class="badge"
                 :class="activeImage.label_status === 'VERIFIED' ? 'badge-verified' : 'badge-provisional'"
@@ -986,6 +1175,75 @@ onUnmounted(() => {
               >
                 {{ activeImage.label_status }}
               </span>
+            </div>
+
+            <div
+              v-if="selectedBox"
+              class="hud-box-editor"
+              data-testid="selected-box-editor"
+              :title="`Box ID: ${selectedBox.id}`"
+            >
+              <i
+                class="hud-class-dot"
+                :style="{ background: getClassColor(selectedBox.class_id) }"
+              />
+              <select
+                aria-label="Đổi lớp box đang chọn"
+                class="hud-select"
+                :value="selectedBox.class_id"
+                @change="onSelectedBoxClassChange"
+              >
+                <option v-for="(label, cid) in activeClassMap" :key="cid" :value="Number(cid)">
+                  #{{ cid }} {{ label }}
+                </option>
+              </select>
+
+              <label class="hud-coord">
+                <span>x1</span>
+                <input
+                  type="number"
+                  step="any"
+                  :value="formatHudCoord(selectedBox.x1)"
+                  @change="onSelectedBoxCoordChange('x1', $event)"
+                />
+              </label>
+              <label class="hud-coord">
+                <span>y1</span>
+                <input
+                  type="number"
+                  step="any"
+                  :value="formatHudCoord(selectedBox.y1)"
+                  @change="onSelectedBoxCoordChange('y1', $event)"
+                />
+              </label>
+              <label class="hud-coord">
+                <span>x2</span>
+                <input
+                  type="number"
+                  step="any"
+                  :value="formatHudCoord(selectedBox.x2)"
+                  @change="onSelectedBoxCoordChange('x2', $event)"
+                />
+              </label>
+              <label class="hud-coord">
+                <span>y2</span>
+                <input
+                  type="number"
+                  step="any"
+                  :value="formatHudCoord(selectedBox.y2)"
+                  @change="onSelectedBoxCoordChange('y2', $event)"
+                />
+              </label>
+
+              <button
+                type="button"
+                class="hud-btn hud-btn-danger"
+                data-testid="delete-box-btn"
+                title="Xóa box đang chọn (Del)"
+                @click="handleDeleteBox(selectedBox.id)"
+              >
+                Xóa
+              </button>
             </div>
 
             <div class="editor-hud-controls">
@@ -1066,6 +1324,7 @@ onUnmounted(() => {
               @mousedown="onSvgMouseDown"
               @mousemove="onSvgMouseMove"
               @mouseup="onSvgMouseUp"
+              @dblclick="onSvgDoubleClick"
             >
               <g
                 v-for="box in orderedDraftBoxes"
@@ -1077,6 +1336,7 @@ onUnmounted(() => {
                 }"
                 @mousedown.stop.prevent="onBoxMouseDown($event, box)"
                 @click.stop="selectedBoxId = box.id"
+                @dblclick.stop="onBoxDoubleClick($event, box)"
               >
                 <rect
                   :x="projectEditorBox(box).x"
@@ -1176,7 +1436,7 @@ onUnmounted(() => {
                 Chưa có box nào trên ảnh
               </span>
             </div>
-            <span class="editor-legend-hint">Cuộn chuột để Zoom • Kéo thân box / 8 điểm neo để chỉnh</span>
+            <span class="editor-legend-hint">Nhấp đúp vào box để sửa nhanh • Kéo thân box / 8 điểm neo • Cuộn để Zoom</span>
           </div>
         </div>
 
@@ -1369,27 +1629,115 @@ onUnmounted(() => {
 .canvas-top {
   background: #18181b;
   color: #f4f4f5;
-  padding: 8px 12px;
+  padding: 6px 10px;
+  min-height: 40px;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
+  overflow-x: auto;
   border-bottom: 1px solid #27272a;
-  font-size: 12px;
+  font-size: 11.5px;
+}
+
+.canvas-top-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.canvas-filename {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-box-editor {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+.hud-class-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.hud-select {
+  height: 25px;
+  max-width: 108px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  border: 1px solid #3f3f46;
+  background: #27272a;
+  color: #f4f4f5;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.hud-select:hover,
+.hud-select:focus {
+  border-color: #71717a;
+}
+
+.hud-coord {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 10.5px;
+  color: #a1a1aa;
+  white-space: nowrap;
+}
+
+.hud-coord input {
+  width: 45px;
+  height: 25px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  border: 1px solid #3f3f46;
+  background: #121215;
+  color: #f4f4f5;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  text-align: right;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.hud-coord input::-webkit-inner-spin-button,
+.hud-coord input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.hud-coord input:focus {
+  border-color: #60a5fa;
 }
 
 .editor-hud-controls {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 5px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
 }
 
 .zoom-group {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   padding: 2px;
   border-radius: 6px;
   background: #121215;
@@ -1397,13 +1745,15 @@ onUnmounted(() => {
 }
 
 .hud-btn {
-  padding: 3px 8px;
+  padding: 2px 7px;
+  height: 25px;
   border-radius: 5px;
   border: 1px solid #3f3f46;
   background: #27272a;
   color: #e4e4e7;
   font-size: 11px;
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .hud-btn:hover:not(:disabled) {
@@ -1416,6 +1766,19 @@ onUnmounted(() => {
   background: #fafafa;
   border-color: #fafafa;
   color: #09090b;
+}
+
+.hud-btn.hud-btn-danger {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+  padding: 2px 8px;
+}
+
+.hud-btn.hud-btn-danger:hover:not(:disabled) {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  color: #ffffff;
 }
 
 .editor-stage {

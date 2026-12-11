@@ -1,50 +1,36 @@
 <script setup lang="ts">
-import type { BoxXYXY, ClassMap } from '@/types/api'
+import type { ClassMap } from '@/types/api'
 import { getClassColor } from '@/utils/classColors'
 
 export type EditorMode = 'select' | 'draw'
 
-const props = defineProps<{
-  mode: EditorMode
-  activeClassId: number
-  classMap: ClassMap
-  selectedBox: BoxXYXY | null
-  boxCount: number
-  dirty: boolean
-}>()
+withDefaults(
+  defineProps<{
+    mode: EditorMode
+    activeClassId: number
+    classMap: ClassMap
+    boxCount: number
+    dirty: boolean
+    canUndo?: boolean
+    canRedo?: boolean
+    undoCount?: number
+    redoCount?: number
+  }>(),
+  {
+    canUndo: false,
+    canRedo: false,
+    undoCount: 0,
+    redoCount: 0,
+  },
+)
 
 const emit = defineEmits<{
   (e: 'update:mode', mode: EditorMode): void
   (e: 'update:activeClassId', classId: number): void
-  (e: 'update-box', box: BoxXYXY): void
-  (e: 'delete-box', boxId: string): void
   (e: 'reset-boxes'): void
+  (e: 'undo'): void
+  (e: 'redo'): void
 }>()
-
-function onClassChangeForSelected(event: Event): void {
-  if (!props.selectedBox) return
-  const nextId = Number((event.target as HTMLSelectElement).value)
-  const nextName = props.classMap[String(nextId)] ?? `class_${nextId}`
-  emit('update-box', {
-    ...props.selectedBox,
-    class_id: nextId,
-    class_name: nextName,
-    provenance: 'human',
-    diff_status: 'modified',
-  })
-}
-
-function onCoordChange(field: 'x1' | 'y1' | 'x2' | 'y2', event: Event): void {
-  if (!props.selectedBox) return
-  const val = Number((event.target as HTMLInputElement).value)
-  if (Number.isNaN(val)) return
-  emit('update-box', {
-    ...props.selectedBox,
-    [field]: val,
-    provenance: 'human',
-    diff_status: 'modified',
-  })
-}
 </script>
 
 <template>
@@ -88,54 +74,39 @@ function onCoordChange(field: 'x1' | 'y1' | 'x2' | 'y2', event: Event): void {
       <div class="toolbar-right">
         <span class="badge badge-neutral mono">{{ boxCount }} box</span>
         <span v-if="dirty" class="badge badge-provisional">Chưa lưu thay đổi</span>
-        <button type="button" class="btn btn-sm" :disabled="!dirty" @click="emit('reset-boxes')">
-          Hoàn tác
+        <div class="history-group" role="group" aria-label="Hoàn tác và làm lại">
+          <button
+            type="button"
+            class="btn btn-sm"
+            data-testid="undo-btn"
+            title="Hoàn tác (Ctrl+Z)"
+            :disabled="!canUndo"
+            @click="emit('undo')"
+          >
+            ↶ Undo{{ undoCount > 0 ? ` (${undoCount})` : '' }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm"
+            data-testid="redo-btn"
+            title="Làm lại (Ctrl+Y / Ctrl+Shift+Z)"
+            :disabled="!canRedo"
+            @click="emit('redo')"
+          >
+            ↷ Redo{{ redoCount > 0 ? ` (${redoCount})` : '' }}
+          </button>
+        </div>
+        <button
+          type="button"
+          class="btn btn-sm"
+          data-testid="reset-boxes-btn"
+          title="Đưa tất cả box về trạng thái ban đầu trước khi sửa"
+          :disabled="!dirty"
+          @click="emit('reset-boxes')"
+        >
+          Đặt lại gốc
         </button>
       </div>
-    </div>
-
-    <div v-if="selectedBox" class="selected-editor" data-testid="selected-box-editor">
-      <span class="muted" style="font-size: 12px; font-weight: 600">Đang chỉnh box <code>{{ selectedBox.id }}</code>:</span>
-      <i class="class-dot" :style="{ background: getClassColor(selectedBox.class_id) }" />
-
-      <select
-        aria-label="Đổi lớp box đang chọn"
-        :value="selectedBox.class_id"
-        @change="onClassChangeForSelected"
-      >
-        <option v-for="(label, cid) in classMap" :key="cid" :value="Number(cid)">
-          #{{ cid }} {{ label }}
-        </option>
-      </select>
-
-      <label class="coord-input">
-        <span>x1</span>
-        <input type="number" :value="selectedBox.x1" @change="onCoordChange('x1', $event)" />
-      </label>
-      <label class="coord-input">
-        <span>y1</span>
-        <input type="number" :value="selectedBox.y1" @change="onCoordChange('y1', $event)" />
-      </label>
-      <label class="coord-input">
-        <span>x2</span>
-        <input type="number" :value="selectedBox.x2" @change="onCoordChange('x2', $event)" />
-      </label>
-      <label class="coord-input">
-        <span>y2</span>
-        <input type="number" :value="selectedBox.y2" @change="onCoordChange('y2', $event)" />
-      </label>
-
-      <button
-        type="button"
-        class="btn btn-sm btn-danger"
-        data-testid="delete-box-btn"
-        @click="emit('delete-box', selectedBox.id)"
-      >
-        Xóa box (Del)
-      </button>
-      <span class="muted" style="font-size: 11.5px; margin-left: auto">
-        Kéo thân box để di chuyển • Kéo 8 điểm neo để co giãn • Phím mũi tên tinh chỉnh
-      </span>
     </div>
   </div>
 </template>
@@ -162,35 +133,16 @@ function onCoordChange(field: 'x1' | 'y1' | 'x2' | 'y2', event: Event): void {
 
 .mode-group,
 .class-picker,
-.toolbar-right {
+.toolbar-right,
+.history-group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
-.selected-editor {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-}
-
-.coord-input {
-  display: inline-flex;
-  align-items: center;
+.history-group {
   gap: 4px;
-  font-size: 11.5px;
-  color: var(--text-muted);
-}
-
-.coord-input input {
-  width: 72px;
-  padding: 4px 7px;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 12px;
 }
 
 .class-dot {

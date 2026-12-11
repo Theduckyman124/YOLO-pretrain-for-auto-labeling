@@ -354,5 +354,211 @@ describe('A2-04: Review Queue, Box Editor, Idempotency & CVAT COCO Round-Trip', 
       wrapper.unmount()
     }
   })
+
+  it('activates box editing directly on double-click from draw mode without clicking Select button', async () => {
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push('/review-queue')
+    await router.isReady()
+
+    const wrapper = mount(ReviewQueueView, {
+      attachTo: document.body,
+      global: { plugins: [router] },
+    })
+    try {
+      await flushPromises()
+
+      const svg = wrapper.find('svg')
+      vi.spyOn(svg.element as SVGSVGElement, 'getBoundingClientRect').mockReturnValue({
+        left: 0,
+        top: 0,
+        width: 1280,
+        height: 720,
+        right: 1280,
+        bottom: 720,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      } as DOMRect)
+
+      // Enter Draw mode and draw a new box at (100, 120) -> (260, 280)
+      await wrapper.find('[data-testid="tool-draw-btn"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.find('[data-testid="tool-draw-btn"]').classes()).toContain('btn-primary')
+
+      await svg.trigger('mousedown', { button: 0, clientX: 100, clientY: 120 })
+      window.dispatchEvent(new MouseEvent('mousemove', { clientX: 260, clientY: 280 }))
+      window.dispatchEvent(new MouseEvent('mouseup'))
+      await flushPromises()
+
+      // Still in draw mode -> resize handles not active yet
+      expect(wrapper.find('[data-testid="tool-draw-btn"]').classes()).toContain('btn-primary')
+      expect(wrapper.find('[data-testid="resize-handle-se"]').exists()).toBe(false)
+
+      // Double-clicking empty space in draw mode keeps draw mode unchanged
+      await svg.trigger('dblclick', { clientX: 10, clientY: 10 })
+      await flushPromises()
+      expect(wrapper.find('[data-testid="tool-draw-btn"]').classes()).toContain('btn-primary')
+      expect(wrapper.find('[data-testid="resize-handle-se"]').exists()).toBe(false)
+
+      // Double-clicking directly inside the box immediately unlocks CVAT edit mode + 8 handles
+      await svg.trigger('dblclick', { clientX: 180, clientY: 200 })
+      await flushPromises()
+
+      expect(wrapper.find('[data-testid="tool-select-btn"]').classes()).toContain('btn-primary')
+      expect(wrapper.find('[data-testid="resize-handle-se"]').exists()).toBe(true)
+
+      const readCoords = () =>
+        wrapper
+          .findAll('[data-testid="selected-box-editor"] input[type="number"]')
+          .map((i) => Number((i.element as HTMLInputElement).value))
+
+      expect(readCoords()).toEqual([100, 120, 260, 280])
+
+      // Can resize immediately after double-click without pressing any toolbar button
+      await wrapper
+        .find('[data-testid="resize-handle-se"]')
+        .trigger('mousedown', { button: 0, clientX: 260, clientY: 280 })
+      window.dispatchEvent(new MouseEvent('mousemove', { clientX: 310, clientY: 320 }))
+      window.dispatchEvent(new MouseEvent('mouseup'))
+      await flushPromises()
+
+      expect(readCoords()).toEqual([100, 120, 310, 320])
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('supports Undo/Redo via Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z and toolbar buttons across move, delete, and draw', async () => {
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push('/review-queue')
+    await router.isReady()
+
+    const wrapper = mount(ReviewQueueView, {
+      attachTo: document.body,
+      global: { plugins: [router] },
+    })
+    try {
+      await flushPromises()
+
+      const svg = wrapper.find('svg')
+      vi.spyOn(svg.element as SVGSVGElement, 'getBoundingClientRect').mockReturnValue({
+        left: 0,
+        top: 0,
+        width: 1280,
+        height: 720,
+        right: 1280,
+        bottom: 720,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      } as DOMRect)
+
+      const undoBtn = () => wrapper.find('[data-testid="undo-btn"]')
+      const redoBtn = () => wrapper.find('[data-testid="redo-btn"]')
+
+      // Initially both Undo and Redo are disabled
+      expect((undoBtn().element as HTMLButtonElement).disabled).toBe(true)
+      expect((redoBtn().element as HTMLButtonElement).disabled).toBe(true)
+
+      const initialCount = wrapper.findAll('svg g').length
+      expect(initialCount).toBeGreaterThan(1)
+
+      // Select first box and read its initial coordinates
+      await wrapper.findAll('svg g')[0].trigger('click')
+      await flushPromises()
+
+      const readCoords = () =>
+        wrapper
+          .findAll('[data-testid="selected-box-editor"] input[type="number"]')
+          .map((i) => Number((i.element as HTMLInputElement).value))
+
+      const origCoords = readCoords()
+
+      // 1. Multi-frame drag-move must record ONE atomic Undo step
+      const selectedG = wrapper.findAll('svg g')[initialCount - 1]
+      await selectedG.trigger('mousedown', {
+        button: 0,
+        clientX: origCoords[0] + 10,
+        clientY: origCoords[1] + 10,
+      })
+      window.dispatchEvent(
+        new MouseEvent('mousemove', { clientX: origCoords[0] + 30, clientY: origCoords[1] + 20 }),
+      )
+      window.dispatchEvent(
+        new MouseEvent('mousemove', { clientX: origCoords[0] + 50, clientY: origCoords[1] + 30 }),
+      )
+      window.dispatchEvent(new MouseEvent('mouseup'))
+      await flushPromises()
+
+      const movedCoords = readCoords()
+      expect(movedCoords[0]).toBe(origCoords[0] + 50)
+      expect(undoBtn().text()).toContain('(1)')
+      expect((undoBtn().element as HTMLButtonElement).disabled).toBe(false)
+      expect((redoBtn().element as HTMLButtonElement).disabled).toBe(true)
+
+      // 2. Click Undo button -> restores original coordinates and enables Redo button
+      await undoBtn().trigger('click')
+      await flushPromises()
+      expect(readCoords()).toEqual(origCoords)
+      expect((undoBtn().element as HTMLButtonElement).disabled).toBe(true)
+      expect((redoBtn().element as HTMLButtonElement).disabled).toBe(false)
+      expect(redoBtn().text()).toContain('(1)')
+
+      // 3. Click Redo button -> reapplies moved coordinates
+      await redoBtn().trigger('click')
+      await flushPromises()
+      expect(readCoords()).toEqual(movedCoords)
+      expect((redoBtn().element as HTMLButtonElement).disabled).toBe(true)
+
+      // 4. Delete selected box (selectedBox becomes null) -> Ctrl+Z still restores deleted box
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete' }))
+      await flushPromises()
+      expect(wrapper.findAll('svg g')).toHaveLength(initialCount - 1)
+      expect(wrapper.find('[data-testid="selected-box-editor"]').exists()).toBe(false)
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }))
+      await flushPromises()
+      expect(wrapper.findAll('svg g')).toHaveLength(initialCount)
+
+      // 5. Ctrl+Y redoes the delete; Ctrl+Z restores; Ctrl+Shift+Z also redoes
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', ctrlKey: true }))
+      await flushPromises()
+      expect(wrapper.findAll('svg g')).toHaveLength(initialCount - 1)
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }))
+      await flushPromises()
+      expect(wrapper.findAll('svg g')).toHaveLength(initialCount)
+
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Z', ctrlKey: true, shiftKey: true }),
+      )
+      await flushPromises()
+      expect(wrapper.findAll('svg g')).toHaveLength(initialCount - 1)
+
+      // 6. Undo back, then perform a new edit (draw box) -> Redo stack must clear
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }))
+      await flushPromises()
+      expect((redoBtn().element as HTMLButtonElement).disabled).toBe(false)
+
+      await wrapper.find('[data-testid="tool-draw-btn"]').trigger('click')
+      await svg.trigger('mousedown', { button: 0, clientX: 80, clientY: 90 })
+      window.dispatchEvent(new MouseEvent('mousemove', { clientX: 200, clientY: 210 }))
+      window.dispatchEvent(new MouseEvent('mouseup'))
+      await flushPromises()
+
+      expect(wrapper.findAll('svg g')).toHaveLength(initialCount + 1)
+      expect((redoBtn().element as HTMLButtonElement).disabled).toBe(true)
+
+      // 7. Ctrl+Z inside a focused <input> must NOT undo canvas edits
+      const coordInput = wrapper.find('[data-testid="selected-box-editor"] input[type="number"]')
+      coordInput.element.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }),
+      )
+      await flushPromises()
+      expect(wrapper.findAll('svg g')).toHaveLength(initialCount + 1)
+    } finally {
+      wrapper.unmount()
+    }
+  })
 })
 
