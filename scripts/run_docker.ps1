@@ -46,8 +46,8 @@ if (-not $env:POSTGRES_PORT) {
     }
 }
 
-if (-not (Test-Path (Join-Path $RepoRoot "best-mvp.pt"))) {
-    Write-Warning "[M24] Khong tim thay 'best-mvp.pt' o thu muc goc! Auto-labeling YOLO se khong chay duoc cho den khi dat file weights vao thu muc goc."
+if (-not $env:YOLO_WEIGHTS_DRIVE_ID -and -not (Test-Path (Join-Path $RepoRoot ".env"))) {
+    Write-Warning "[M24] Can cau hinh YOLO_WEIGHTS_DRIVE_ID trong .env de backend tai checkpoint YOLO tu Google Drive."
 }
 
 $composeArgs = @("compose", "up", "-d", "--wait")

@@ -404,17 +404,57 @@ def compute_v0_error_label(
     verified_boxes: list[BoxInput],
     iou_threshold: float = 0.50,
 ) -> ErrorLabelResult:
+    """Label a completed VERIFIED review (enforced by review_service)."""
     mod = _try_import_ai_module("ai_engine.active_learning.error_labeler")
     if mod is not None and hasattr(mod, "compute_error_label"):
+        def engine_boxes(boxes: list[BoxInput]) -> list[dict[str, Any]]:
+            return [
+                {
+                    "id": box.box_id,
+                    "class_id": box.class_id,
+                    "xyxy": [box.x1, box.y1, box.x2, box.y2],
+                }
+                for box in boxes
+            ]
+
         res = mod.compute_error_label(
             v0_id=v0_id,
             verified_version_id=verified_version_id,
-            v0_boxes=v0_boxes,
-            verified_boxes=verified_boxes,
+            v0_boxes=engine_boxes(v0_boxes),
+            verified_boxes=engine_boxes(verified_boxes),
+            verified_status="VERIFIED",
+            complete=True,
             iou_threshold=iou_threshold,
         )
         if isinstance(res, ErrorLabelResult):
             return res
+        diagnostics = res["error_details"]
+        unmatched_v0 = diagnostics["extra_fp_count"]
+        unmatched_ver = diagnostics["missed_count"]
+        error_types = []
+        if not v0_boxes and verified_boxes:
+            error_types.append("empty_v0_missed_objects")
+        if unmatched_v0 > 0:
+            error_types.append("unmatched_v0_fp_or_shift")
+        if unmatched_ver > 0:
+            error_types.append("unmatched_verified_fn_or_wrong_class")
+        return ErrorLabelResult(
+            v0_id=v0_id,
+            verified_version_id=verified_version_id,
+            label_rule_version=res["label_rule_version"],
+            y=res["y"],
+            matched_count=diagnostics["matched_count"],
+            unmatched_v0_count=unmatched_v0,
+            unmatched_verified_count=unmatched_ver,
+            error_types=error_types,
+            details={
+                **diagnostics,
+                "matched_pairs": res["matched_pairs"],
+                "iou_threshold": res["match_iou_threshold"],
+                "v0_box_count": len(v0_boxes),
+                "verified_box_count": len(verified_boxes),
+            },
+        )
 
     # Build all valid same-class pairs with IoU >= threshold
     pairs: list[tuple[float, str, str, int, int]] = []

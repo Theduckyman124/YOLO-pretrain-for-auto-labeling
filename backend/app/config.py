@@ -46,13 +46,14 @@ class Settings(BaseSettings):
     minio_bucket: str = "m24-images"
     minio_secure: bool = False
 
-    # AI Engine settings (agent-1 weights & runtime limits)
-    yolo_weights_path: Path = REPO_ROOT / "best-ver3.pt"
+    # Model artifacts are stored in a runtime cache, never in the source tree.
+    yolo_weights_path: Path = Path.home() / ".cache" / "m24" / "yolo" / "best-ver3.pt"
+    yolo_weights_drive_id: str = ""
     yolo_device: str = "auto"
     yolo_conf: float = 0.35
     yolo_iou: float = 0.7
     yolo_imgsz: int = 640
-    dino_model_path: str = str(REPO_ROOT / "weights" / "grounding-dino-tiny")
+    dino_model_id: str = "IDEA-Research/grounding-dino-tiny"
     dino_device: str = "cpu"
     sahi_device: str = "auto"
     tool_timeout_sec: float = 45.0

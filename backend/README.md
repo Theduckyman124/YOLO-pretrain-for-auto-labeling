@@ -1,6 +1,6 @@
 # M24 Backend (FastAPI + PostgreSQL + Docker) — `agent-3`
 
-Phân hệ Backend cho dự án **M24: Memory-Augmented Agentic AI for Self-Correcting Object Detection Annotation**, sử dụng **FastAPI + SQLAlchemy 2.0 + PostgreSQL 16 + Alembic + `ai_engine` (`best-mvp.pt`)**.
+Phân hệ Backend cho dự án **M24: Memory-Augmented Agentic AI for Self-Correcting Object Detection Annotation**, sử dụng **FastAPI + SQLAlchemy 2.0 + PostgreSQL 16 + Alembic + `ai_engine`**.
 
 - **Tài liệu hợp đồng API cho FE & QA:** [`../contracts/api_contract.md`](../contracts/api_contract.md) & [`../contracts/class_map.json`](../contracts/class_map.json)
 - **Thiết kế Database & ERD:** [`db/erd.md`](db/erd.md) & [`db/schema.sql`](db/schema.sql)
@@ -37,7 +37,7 @@ backend/
 
 ## 2. Cách 1 (Khuyên dùng cho đồng đội / đội Test): Chạy trọn bộ bằng Docker (1 lệnh)
 
-> Đặt file trọng số `best-mvp.pt` tại thư mục gốc repo `YOLO-pretrain-for-auto-labeling/best-mvp.pt` (container mount read-only tự động, không cần rebuild image khi đổi weights).
+> Cấu hình `YOLO_WEIGHTS_DRIVE_ID` trong file `.env` ở thư mục gốc. Backend tải checkpoint YOLO từ Google Drive khi inference đầu tiên cần model; Grounding DINO được tải từ `IDEA-Research/grounding-dino-tiny` trên Hugging Face. Các file được cache trong Docker volume `m24_model_cache`, không nằm trong source tree.
 
 ```powershell
 cd backend

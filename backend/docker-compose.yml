@@ -58,11 +58,13 @@ services:
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin123}
       MINIO_BUCKET: ${MINIO_BUCKET:-m24-images}
       MINIO_SECURE: ${MINIO_SECURE:-false}
-      YOLO_WEIGHTS_PATH: ${YOLO_WEIGHTS_PATH:-/app/host_repo/best-ver3.pt}
+      YOLO_WEIGHTS_PATH: ${YOLO_WEIGHTS_PATH:-/models/yolo/best-ver3.pt}
+      YOLO_WEIGHTS_DRIVE_ID: ${YOLO_WEIGHTS_DRIVE_ID:-}
       YOLO_DEVICE: ${YOLO_DEVICE:-cpu}
       YOLO_CONF: ${YOLO_CONF:-0.35}
-      DINO_MODEL_PATH: ${DINO_MODEL_PATH:-/app/host_repo/weights/grounding-dino-tiny}
+      DINO_MODEL_ID: ${DINO_MODEL_ID:-IDEA-Research/grounding-dino-tiny}
       DINO_DEVICE: ${DINO_DEVICE:-cpu}
+      HF_HOME: ${HF_HOME:-/models/huggingface}
       SAHI_DEVICE: ${SAHI_DEVICE:-cpu}
       DEFAULT_MAX_ACTIONS: ${DEFAULT_MAX_ACTIONS:-1}
       DEFAULT_BUDGET_MS: ${DEFAULT_BUDGET_MS:-30000}
@@ -93,7 +95,7 @@ services:
       - ./migrations:/app/backend/migrations
       - ../ai_engine:/app/ai_engine
       - ../contracts:/app/contracts
-      - ..:/app/host_repo:ro
+      - m24_model_cache:/models
     healthcheck:
       test:
         [
@@ -110,3 +112,4 @@ volumes:
   m24_pgdata:
   m24_minio_data:
   m24_storage:
+  m24_model_cache:
