@@ -21,7 +21,7 @@ export class ApiClientError extends Error {
 
 export function getApiBaseUrl(): string {
   const configured = import.meta.env.VITE_API_BASE_URL as string | undefined
-  return (configured && configured.trim() ? configured : 'http://localhost:8000').replace(
+  return (configured && configured.trim() ? configured : 'http://localhost:8001').replace(
     /\/+$/,
     '',
   )
