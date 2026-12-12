@@ -47,7 +47,7 @@ class Settings(BaseSettings):
     minio_secure: bool = False
 
     # AI Engine settings (agent-1 weights & runtime limits)
-    yolo_weights_path: Path = REPO_ROOT / "best_yolov26x.pt"
+    yolo_weights_path: Path = REPO_ROOT / "best-ver3.pt"
     yolo_device: str = "auto"
     yolo_conf: float = 0.35
     yolo_iou: float = 0.7

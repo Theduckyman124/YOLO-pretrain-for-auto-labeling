@@ -21,11 +21,11 @@ docker compose up -d --build
 ```
 
 Sau khi cả 4 container (`m24_postgres`, `m24_minio`, `m24_backend`, `m24_frontend`) chuyển trạng thái **`healthy`**, truy cập trực tiếp:
-- **Frontend Web App (Vue 3):** http://localhost:5173
-- **Backend Swagger UI:** http://localhost:8000/docs
-- **Backend Health Check (DB + MinIO):** http://localhost:8000/health
-- **MinIO Console (quản lý ảnh đã upload):** http://localhost:9001 — user `minioadmin`, pass `minioadmin123`, bucket `m24-images` (S3 API ở cổng `9000`).
-- **PostgreSQL 16 (tự nạp 10 bảng + 2 trigger `v0` + 16 dòng `memory_stats`):** `localhost:5432` *(hoặc `5433` nếu máy đã cài PostgreSQL local)* — user `m24_user`, pass `m24_pass`, db `m24_db`.
+- **Frontend Web App (Vue 3):** http://localhost:5174
+- **Backend Swagger UI:** http://localhost:8001/docs
+- **Backend Health Check (DB + MinIO):** http://localhost:8001/health
+- **MinIO Console (quản lý ảnh đã upload):** http://localhost:9003 — user `minioadmin`, pass `minioadmin123`, bucket `m24-images` (S3 API ở cổng `9002`).
+- **PostgreSQL 16 (tự nạp 10 bảng + 2 trigger `v0` + 16 dòng `memory_stats`):** `localhost:5433` — user `m24_user`, pass `m24_pass`, db `m24_db`.
 
 ### Dừng hệ thống
 ```powershell

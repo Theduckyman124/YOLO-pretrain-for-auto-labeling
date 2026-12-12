@@ -3,12 +3,12 @@
 #   docker compose up -d --build
 #
 # Truy cập sau khi khởi động:
-#   - Frontend Web App (Vue 3) : http://localhost:5173
-#   - Backend Swagger UI       : http://localhost:8000/docs
-#   - Backend Health Check     : http://localhost:8000/health
-#   - MinIO Console (xem ảnh)  : http://localhost:9001 (minioadmin / minioadmin123)
-#   - MinIO S3 API             : http://localhost:9000 (bucket: m24-images)
-#   - PostgreSQL 16            : localhost:5432 (m24_db / m24_user / m24_pass)
+#   - Frontend Web App (Vue 3) : http://localhost:5174
+#   - Backend Swagger UI       : http://localhost:8001/docs
+#   - Backend Health Check     : http://localhost:8001/health
+#   - MinIO Console (xem ảnh)  : http://localhost:9003 (minioadmin / minioadmin123)
+#   - MinIO S3 API             : http://localhost:9002 (bucket: m24-images)
+#   - PostgreSQL 16            : localhost:5433 (m24_db / m24_user / m24_pass)
 #
 # Lưu ý:
 #   - Đặt file weights YOLO tại: ./best-mvp.pt
@@ -27,7 +27,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-m24_pass}
       POSTGRES_DB: ${POSTGRES_DB:-m24_db}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "${POSTGRES_PORT:-5433}:5432"
     volumes:
       - m24_pgdata:/var/lib/postgresql/data
       - ./backend/db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
@@ -46,8 +46,8 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin123}
     ports:
-      - "${MINIO_API_PORT:-9000}:9000"
-      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+      - "${MINIO_API_PORT:-9002}:9000"
+      - "${MINIO_CONSOLE_PORT:-9003}:9001"
     volumes:
       - m24_minio_data:/data
     healthcheck:
@@ -69,7 +69,7 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-m24_user}:${POSTGRES_PASSWORD:-m24_pass}@postgres:5432/${POSTGRES_DB:-m24_db}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5174,http://127.0.0.1:5174,http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000}
       STORAGE_BACKEND: ${STORAGE_BACKEND:-minio}
       STORAGE_DIR: /app/backend/storage
       MINIO_ENDPOINT: ${MINIO_ENDPOINT:-minio:9000}
@@ -77,7 +77,7 @@ services:
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin123}
       MINIO_BUCKET: ${MINIO_BUCKET:-m24-images}
       MINIO_SECURE: ${MINIO_SECURE:-false}
-      YOLO_WEIGHTS_PATH: ${YOLO_WEIGHTS_PATH:-/app/host_repo/best_yolov26x.pt}
+      YOLO_WEIGHTS_PATH: ${YOLO_WEIGHTS_PATH:-/app/host_repo/best-ver3.pt}
       YOLO_DEVICE: ${YOLO_DEVICE:-cpu}
       YOLO_CONF: ${YOLO_CONF:-0.35}
       DINO_MODEL_PATH: ${DINO_MODEL_PATH:-/app/host_repo/weights/grounding-dino-tiny}
@@ -106,7 +106,7 @@ services:
         "/app/contracts",
       ]
     ports:
-      - "${BACKEND_PORT:-8000}:8000"
+      - "${BACKEND_PORT:-8001}:8000"
     volumes:
       - m24_storage:/app/backend/storage
       - ./backend/app:/app/backend/app
@@ -132,7 +132,7 @@ services:
       dockerfile: scripts/docker/Dockerfile.frontend
       target: ${FRONTEND_DOCKER_TARGET:-dev}
       args:
-        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8001}
         VITE_USE_MOCK: ${VITE_USE_MOCK:-false}
     container_name: m24_frontend
     restart: unless-stopped
@@ -152,7 +152,7 @@ services:
       - ./frontend/tsconfig.app.json:/app/tsconfig.app.json
       - ./frontend/tsconfig.node.json:/app/tsconfig.node.json
     ports:
-      - "${FRONTEND_PORT:-5173}:5173"
+      - "${FRONTEND_PORT:-5174}:5173"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5173/ >/dev/null 2>&1 || exit 1"]
       interval: 10s
