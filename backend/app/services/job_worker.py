@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -17,11 +18,22 @@ logger = logging.getLogger(__name__)
 
 # Single worker thread serializes model inference to protect 2GB VRAM GPUs (R10)
 _JOB_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="m24-job-worker")
+_ACTIVE_JOBS_LOCK = threading.Lock()
+_ACTIVE_JOB_IDS: set[uuid.UUID] = set()
+_INTERRUPTED_ITEM_STATES = ("DETECTING", "CRITIQUING", "ROUTING", "REPAIRING")
 
 
 def run_job_in_background(job_id: uuid.UUID) -> None:
     """Execute all pending JobItems for a job with per-image PostgreSQL checkpointing."""
     started = time.perf_counter()
+    try:
+        _run_job_impl(job_id, started)
+    finally:
+        with _ACTIVE_JOBS_LOCK:
+            _ACTIVE_JOB_IDS.discard(job_id)
+
+
+def _run_job_impl(job_id: uuid.UUID, started: float) -> None:
     with SessionLocal() as db:
         job = db.get(Job, job_id)
         if job is None:
@@ -39,6 +51,7 @@ def run_job_in_background(job_id: uuid.UUID) -> None:
             db.commit()
             return
 
+        prior_elapsed_ms = int(job.elapsed_ms or 0)
         job.status = "RUNNING"
         if job.started_at is None:
             job.started_at = datetime.now(UTC)
@@ -59,7 +72,7 @@ def run_job_in_background(job_id: uuid.UUID) -> None:
         if not pending_item_ids:
             job.status = "COMPLETED" if job.failed_count == 0 else "COMPLETED_WITH_ERRORS"
             job.finished_at = datetime.now(UTC)
-            job.elapsed_ms = int(round((time.perf_counter() - started) * 1000.0))
+            job.elapsed_ms = prior_elapsed_ms + int(round((time.perf_counter() - started) * 1000.0))
             db.commit()
             return
 
@@ -100,7 +113,9 @@ def run_job_in_background(job_id: uuid.UUID) -> None:
                     if it.state in ("PROVISIONAL", "REVIEW_REQUIRED", "VERIFIED")
                 )
                 job.failed_count = sum(1 for it in items if it.state == "FAILED")
-                job.elapsed_ms = int(round((time.perf_counter() - started) * 1000.0))
+                job.elapsed_ms = prior_elapsed_ms + int(
+                    round((time.perf_counter() - started) * 1000.0)
+                )
                 db.commit()
 
             logger.debug("Job %s item %s finished ok=%s", job_id, item_id, ok)
@@ -123,7 +138,9 @@ def run_job_in_background(job_id: uuid.UUID) -> None:
                     .limit(1)
                 )
                 job.error_message = first_err
-            job.elapsed_ms = int(round((time.perf_counter() - started) * 1000.0))
+            job.elapsed_ms = prior_elapsed_ms + int(
+                round((time.perf_counter() - started) * 1000.0)
+            )
             job.finished_at = datetime.now(UTC)
             db.commit()
             logger.info(
@@ -137,5 +154,53 @@ def run_job_in_background(job_id: uuid.UUID) -> None:
 
 
 def submit_job(job_id: uuid.UUID) -> None:
-    """Enqueue a job for asynchronous background execution."""
+    """Enqueue a job for asynchronous background execution (deduplicated)."""
+    with _ACTIVE_JOBS_LOCK:
+        if job_id in _ACTIVE_JOB_IDS:
+            logger.info(
+                "Job %s is already queued/running in worker; skipping duplicate submit.",
+                job_id,
+            )
+            return
+        _ACTIVE_JOB_IDS.add(job_id)
     _JOB_EXECUTOR.submit(run_job_in_background, job_id)
+
+
+def resume_interrupted_jobs() -> list[uuid.UUID]:
+    """Re-queue QUEUED/RUNNING jobs interrupted by a backend restart."""
+    resumed_ids: list[uuid.UUID] = []
+    try:
+        with SessionLocal() as db:
+            interrupted_jobs = list(
+                db.scalars(
+                    select(Job)
+                    .where(Job.status.in_(["QUEUED", "RUNNING"]))
+                    .order_by(Job.created_at.asc())
+                ).all()
+            )
+            if not interrupted_jobs:
+                return []
+
+            for job in interrupted_jobs:
+                in_flight_items = list(
+                    db.scalars(
+                        select(JobItem).where(
+                            JobItem.job_id == job.id,
+                            JobItem.state.in_(_INTERRUPTED_ITEM_STATES),
+                        )
+                    ).all()
+                )
+                for item in in_flight_items:
+                    item.state = "VALIDATED"
+                    item.retry_count += 1
+                    item.error_message = None
+                resumed_ids.append(job.id)
+            db.commit()
+    except Exception:
+        logger.exception("Failed to scan interrupted jobs on startup; continuing boot.")
+        return []
+
+    for job_id in resumed_ids:
+        logger.info("Auto-resuming interrupted job %s after backend restart.", job_id)
+        submit_job(job_id)
+    return resumed_ids
