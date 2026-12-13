@@ -27,14 +27,20 @@ describe('Landing Page Marketing View & Standalone Shell Routing', () => {
     expect(wrapper.find('[data-testid="landing-page"]').exists()).toBe(true)
     expect(wrapper.find('aside.sidebar').exists()).toBe(false)
 
-    // Empirical evidence section renders verified metrics from the 10-image benchmark
+    // Empirical evidence section renders verified V2 val-45 (day/night) & dense-10 metrics
     const evidence = wrapper.find('[data-testid="landing-evidence-section"]')
     expect(evidence.exists()).toBe(true)
-    expect(evidence.text()).toContain('79,9%')
-    expect(evidence.text()).toContain('92,0%')
+    expect(evidence.text()).toContain('94,6%')
+    expect(evidence.text()).toContain('92,7%')
+    expect(evidence.text()).toContain('97,4%')
     expect(evidence.text()).toContain('15,5')
     expect(evidence.text()).toContain('32')
-    expect(evidence.text()).toContain('3,7')
+    expect(evidence.text()).toContain('3,70')
+
+    await wrapper.find('[data-testid="evidence-tab-dense10"]').trigger('click')
+    expect(evidence.text()).toContain('79,9%')
+    expect(evidence.text()).toContain('91,9%')
+    expect(evidence.text()).toContain('94,6%')
 
     // Interactive Before / Split / After tabs work cleanly
     expect(wrapper.find('[data-testid="showcase-delta-badge"]').text()).toContain('+8')

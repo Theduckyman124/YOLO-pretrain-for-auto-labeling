@@ -38,6 +38,7 @@ const teamPhotoUrl = computed<string | null>(() => findAssetUrl('feature-team'))
 
 const theme = ref<'light' | 'dark'>('light')
 const mobileNavOpen = ref(false)
+const evidenceTab = ref<'val45' | 'dense10'>('val45')
 const showcaseMode = ref<ShowcaseMode>('split')
 const splitPos = ref<number>(52)
 const stageRef = ref<HTMLDivElement | null>(null)
@@ -107,60 +108,68 @@ const BDD_CLASS_SHOWCASE = [
   { id: 9, name: 'truck', vi: 'Xe tải' },
 ]
 
-// Verified numbers from shorten report.md (10-image dense/night/rain benchmark)
+// Verified V2 numbers from annotation_3way_comparison_report.md (val-45 + 10-class-dense)
 const EVIDENCE_KPIS = [
   {
-    id: 'time',
-    label: 'Gán tay → Sửa M24',
-    value: '32 → 15,5 phút',
-    badge: 'Nhanh gấp 2×',
-    tone: 'ok',
-    detail: '10 ảnh: gán tay 32p (3,2p/ảnh) giảm còn 15,5p sửa nháp (16,1p gồm 37s máy)',
+    id: 'recall-val',
+    label: 'Recall Ngày / Đêm',
+    value: '92,7% / 97,4%',
+    badge: '45 ảnh val',
+    tone: 'blue',
+    detail: '15 ảnh ngày mưa, 30 ảnh đêm · tổng 94,3% → 94,6%',
   },
   {
-    id: 'recall',
-    label: 'Recall (v0 → sau sửa)',
-    value: '79,9% → 92,0%',
-    badge: '+12,1%',
-    tone: 'blue',
-    detail: 'Vật thể nhỏ vọt 11% → 67% · mAP@0.50: 53,0% → 73,7%',
+    id: 'time',
+    label: 'Thời gian gán 10 ảnh',
+    value: '32 → 15,5 phút',
+    badge: 'Nhanh 2,06×',
+    tone: 'ok',
+    detail: '3,2 → 1,55 p/ảnh (-51,6%) · gồm 37s máy là 16,1 phút',
   },
   {
     id: 'machine',
-    label: 'Thời gian máy / ảnh',
-    value: '3,7 giây / ảnh',
+    label: 'Tốc độ chạy máy',
+    value: '3,70 giây / ảnh',
     badge: 'GTX 1650',
     tone: 'cyan',
-    detail: '37 giây trọn pipeline cho 10 ảnh · YOLO GPU: 0,02–0,14 s/ảnh',
+    detail: '37s trọn pipeline (10 ảnh) · YOLO GPU 0,019–0,138 s/ảnh',
   },
   {
     id: 'draw',
     label: 'Box phải vẽ bằng tay',
     value: '142 → 20 box',
-    badge: 'Giảm 86%',
+    badge: 'Giảm 85,9%',
     tone: 'amber',
-    detail: '88% box prelabel giữ nguyên · bắt thêm +20 vật thể thật so với gán tay',
+    detail: '88,2% box giữ nguyên · bắt thêm +20 vật thể so với gán tay',
   },
 ] as const
 
-const EVIDENCE_QUALITY_ROWS = [
-  { metric: 'Recall tổng thể', before: '79,9%', after: '92,0%', delta: '+12,1%' },
-  { metric: 'Recall vật thể nhỏ (đèn/biển)', before: '11,0%', after: '67,0%', delta: '+56,0%' },
-  { metric: 'mAP@0.50', before: '53,0%', after: '73,7%', delta: '+20,7%' },
-  { metric: 'mAP@0.50:0.95', before: '33,7%', after: '49,4%', delta: '+15,7%' },
-  { metric: 'Tổng box (tay: 149)', before: '152 (v0)', after: '169 (+20 thật)', delta: '93% đúng lớp' },
+const EVIDENCE_VAL45_ROWS = [
+  { split: 'Tổng tập val', count: '45', yolo: '94,3%', m24: '94,6%', delta: '+0,3', sahi: '+70' },
+  { split: 'Ban ngày (mưa)', count: '15', yolo: '92,1%', m24: '92,7%', delta: '+0,6', sahi: '+55' },
+  { split: 'Ban đêm (gộp)', count: '30', yolo: '97,4%', m24: '97,4%', delta: '', sahi: '+15' },
+  { split: '↳ Đêm thường', count: '15', yolo: '96,0%', m24: '96,0%', delta: '', sahi: '+7' },
+  { split: '↳ Đêm mưa', count: '15', yolo: '100%', m24: '100%', delta: '', sahi: '+8' },
+] as const
+
+const EVIDENCE_DENSE10_ROWS = [
+  { split: 'Tổng 10 ảnh khó', yolo: '79,9%', m24: '81,2%', m24Delta: '+1,3', after: '91,9%', afterDelta: '+12,1' },
+  { split: 'Ban ngày mưa (3 ảnh)', yolo: '84,2%', m24: '84,2%', m24Delta: '', after: '87,7%', afterDelta: '+3,5' },
+  { split: 'Ban đêm (7 ảnh)', yolo: '77,2%', m24: '79,3%', m24Delta: '+2,1', after: '94,6%', afterDelta: '+17,4' },
+  { split: 'So bản chốt (169 box)', yolo: '84,0%', m24: '86,4%', m24Delta: '+2,4', after: '100%', afterDelta: '' },
+  { split: 'mAP@0.50', yolo: '53,0%', m24: '45,3%', m24Delta: '', after: '73,7%', afterDelta: '+20,7' },
 ] as const
 
 const EVIDENCE_TIME_BARS = [
-  { label: 'Gán tay từ đầu (vẽ 142 box)', value: '32,0 phút', sub: '3,20 p/ảnh', pct: 100, tone: 'muted' },
-  { label: 'Sửa nháp M24 (vẽ thêm 20 box)', value: '15,5 phút', sub: '1,55 p/ảnh', pct: 48.4, tone: 'ok' },
-  { label: 'Trọn gói máy (37s) + sửa tay', value: '16,1 phút', sub: 'nhanh ~2×', pct: 50.3, tone: 'blue' },
+  { label: 'Gán tay từ đầu (149 box, vẽ 142)', value: '32,0 phút', sub: '3,20 p/ảnh', pct: 100, tone: 'muted' },
+  { label: 'Sửa trên prelabel (169 box, vẽ 20)', value: '15,5 phút', sub: '1,55 p/ảnh', pct: 48.4, tone: 'ok' },
+  { label: 'Cộng cả máy (37s) + người sửa', value: '16,12 phút', sub: 'nhanh 1,99×', pct: 50.4, tone: 'blue' },
 ] as const
 
 const EVIDENCE_BUDGET_TILES = [
-  { budget: 'B = 5', scope: 'SMALL_DENSE', time: '8,5p', caught: '61% lỗi', saved: '-73%' },
-  { budget: 'B = 8', scope: 'NEEDS_REVIEW', time: '13,0p', caught: '82% lỗi', saved: '-59%' },
-  { budget: 'B = 10', scope: 'Duyệt 100%', time: '15,5p', caught: '100% lỗi', saved: '-52%' },
+  { budget: 'B = 5 ảnh', scope: 'SMALL_DENSE', time: '8,5 phút', caught: '60,6% lỗi', saved: '-73,4%' },
+  { budget: 'B = 8 ảnh', scope: 'NEEDS_REVIEW', time: '13,0 phút', caught: '81,8% lỗi', saved: '-59,4%' },
+  { budget: 'B = 10 ảnh', scope: 'Duyệt toàn bộ', time: '15,5 phút', caught: '100% lỗi', saved: '-51,6%' },
 ] as const
 
 const heroBaselineBoxes = computed(() =>
@@ -636,20 +645,18 @@ onUnmounted(() => {
         </div>
       </section>
 
-      <!-- EMPIRICAL EVIDENCE / COMPACT SINGLE-SCREEN BENCHMARK BENTO -->
+      <!-- EMPIRICAL EVIDENCE / COMPACT SINGLE-SCREEN BENCHMARK BENTO (V2) -->
       <section id="evidence" class="lp-evidence-band" data-testid="landing-evidence-section">
         <div class="lp-wrap">
           <div class="lp-ev-topbar">
             <div>
-              <p class="lp-sec-eyebrow lp-eyebrow-left">
-                THỰC NGHIỆM TRÊN 10 ẢNH KHÓ · 6 LỚP/ẢNH · GỒM ĐÊM &amp; TRỜI MƯA
-              </p>
-              <h2 class="lp-ev-title">Bằng chứng đo đạc trên cùng bộ ảnh thực tế</h2>
+              <p class="lp-sec-eyebrow lp-eyebrow-left">KẾT QUẢ ĐO THỰC TẾ</p>
+              <h2 class="lp-ev-title">Số liệu kiểm chứng trên ảnh giao thông</h2>
             </div>
             <div class="lp-ev-env-pill mono">
-              <span>Ryzen 5 5500U · GTX 1650 4GB</span>
+              <span>Ryzen 5 5500U · GTX 1650 (4 GB)</span>
               <i aria-hidden="true" />
-              <span>10/10 ảnh OK · CVAT Task #30</span>
+              <span>100% ảnh OK · CVAT Task #30</span>
             </div>
           </div>
 
@@ -665,47 +672,103 @@ onUnmounted(() => {
             </article>
           </div>
 
-          <!-- 2-COLUMN BALANCED BENTO (ZERO HORIZONTAL SCROLL, FITS ONE SCREEN) -->
+          <!-- 2-COLUMN BALANCED BENTO -->
           <div class="lp-ev-bento">
-            <!-- Left: Quality & Recall Table -->
+            <!-- Left: Day/Night Recall Table -->
             <article class="lp-ev-panel">
               <div class="lp-ev-panel-head">
-                <h3>Chất lượng phát hiện: YOLO v0 vs. Sau sửa M24</h3>
-                <span class="lp-ev-chip mono">n = 10 ảnh khó</span>
+                <h3>Recall theo Ngày / Đêm</h3>
+                <div class="lp-ev-tabs" role="tablist" aria-label="Chọn tập ảnh đo Recall">
+                  <button
+                    type="button"
+                    role="tab"
+                    class="lp-ev-tab"
+                    :class="{ active: evidenceTab === 'val45' }"
+                    data-testid="evidence-tab-val45"
+                    @click="evidenceTab = 'val45'"
+                  >
+                    Val 45 ảnh
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    class="lp-ev-tab"
+                    :class="{ active: evidenceTab === 'dense10' }"
+                    data-testid="evidence-tab-dense10"
+                    @click="evidenceTab = 'dense10'"
+                  >
+                    10 ảnh khó
+                  </button>
+                </div>
               </div>
 
-              <div class="lp-ev-table-box">
+              <div v-if="evidenceTab === 'val45'" class="lp-ev-table-box">
                 <table class="lp-ev-table">
                   <thead>
                     <tr>
-                      <th>Chỉ số đo</th>
-                      <th>YOLO v0</th>
-                      <th>Sau sửa M24</th>
-                      <th>Thay đổi</th>
+                      <th>Tập ảnh</th>
+                      <th>Ảnh</th>
+                      <th>YOLO gốc</th>
+                      <th>M24 + SAHI</th>
+                      <th>SAHI thêm</th>
                     </tr>
                   </thead>
                   <tbody>
-                    <tr v-for="row in EVIDENCE_QUALITY_ROWS" :key="row.metric">
-                      <td>{{ row.metric }}</td>
-                      <td class="mono muted">{{ row.before }}</td>
-                      <td class="mono"><strong>{{ row.after }}</strong></td>
-                      <td class="mono lp-ev-delta">{{ row.delta }}</td>
+                    <tr v-for="row in EVIDENCE_VAL45_ROWS" :key="row.split">
+                      <td>{{ row.split }}</td>
+                      <td class="mono muted">{{ row.count }}</td>
+                      <td class="mono muted">{{ row.yolo }}</td>
+                      <td class="mono">
+                        <strong>{{ row.m24 }}</strong>
+                        <span v-if="row.delta" class="lp-ev-delta"> {{ row.delta }}</span>
+                      </td>
+                      <td class="mono lp-ev-delta">{{ row.sahi }}</td>
                     </tr>
                   </tbody>
                 </table>
               </div>
 
-              <div class="lp-ev-mini-facts">
-                <span><strong>88%</strong> box v0 giữ nguyên (134/152)</span>
-                <span><strong>8/8</strong> ảnh <code>NEEDS_REVIEW</code> đều có lỗi thật</span>
-                <span><strong>152/152</strong> box khớp khi chạy lại</span>
+              <div v-else class="lp-ev-table-box">
+                <table class="lp-ev-table">
+                  <thead>
+                    <tr>
+                      <th>Tập 10 ảnh khó</th>
+                      <th>YOLO gốc</th>
+                      <th>M24 + SAHI</th>
+                      <th>Sau sửa CVAT</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="row in EVIDENCE_DENSE10_ROWS" :key="row.split">
+                      <td>{{ row.split }}</td>
+                      <td class="mono muted">{{ row.yolo }}</td>
+                      <td class="mono">
+                        {{ row.m24 }}
+                        <span v-if="row.m24Delta" class="lp-ev-delta"> {{ row.m24Delta }}</span>
+                      </td>
+                      <td class="mono">
+                        <strong>{{ row.after }}</strong>
+                        <span v-if="row.afterDelta" class="lp-ev-delta"> {{ row.afterDelta }}</span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div v-if="evidenceTab === 'val45'" class="lp-ev-mini-facts">
+                <span>279 GT box · <strong>37 PASS (82,2%)</strong> · <strong>7 cần duyệt (15,6%)</strong></span>
+                <span>Tổng box: <strong>491 → 561</strong> (+70 từ SAHI)</span>
+              </div>
+              <div v-else class="lp-ev-mini-facts">
+                <span>SAHI nâng PASS <strong>20% → 70%</strong> (xong 5/5 ảnh <code>SMALL_DENSE</code>)</span>
+                <span><strong>+20 box thật</strong> (169 vs 149 tay) · <strong>93,4%</strong> đúng lớp</span>
               </div>
             </article>
 
             <!-- Right: Human Time + Budget B + Machine Speed -->
             <article class="lp-ev-panel">
               <div class="lp-ev-panel-head">
-                <h3>Thời gian người &amp; máy trên cùng 10 ảnh</h3>
+                <h3>Gán tay vs. Sửa nháp trên cùng 10 ảnh</h3>
                 <span class="lp-ev-chip mono">37s máy · 15,5p người</span>
               </div>
 
@@ -728,7 +791,7 @@ onUnmounted(() => {
                 </div>
               </div>
 
-              <div class="lp-ev-budget-grid" aria-label="Tiết kiệm theo ngân sách kiểm duyệt B">
+              <div class="lp-ev-budget-grid" aria-label="Tiết kiệm theo ngân sách duyệt B">
                 <div v-for="item in EVIDENCE_BUDGET_TILES" :key="item.budget" class="lp-ev-budget-tile">
                   <div class="lp-ev-bt-top">
                     <strong class="mono">{{ item.budget }}</strong>
@@ -739,18 +802,25 @@ onUnmounted(() => {
                 </div>
               </div>
 
-              <div class="lp-ev-machine-strip mono">
-                <span>YOLO GPU: <strong>0,02–0,14 s/ảnh</strong></span>
-                <span>Trọn pipeline: <strong>3,7 s/ảnh</strong></span>
-                <span>Phân luồng: <strong>2 PASS · 8 REVIEW</strong></span>
+              <div class="lp-ev-machine-grid mono">
+                <div>
+                  <small class="muted">YOLO GPU</small>
+                  <strong>0,019–0,138 s/ảnh</strong>
+                </div>
+                <div>
+                  <small class="muted">Cả pipeline</small>
+                  <strong>3,70 s/ảnh</strong>
+                </div>
+                <div>
+                  <small class="muted">DINO</small>
+                  <strong>0s (chưa cần gọi)</strong>
+                </div>
               </div>
             </article>
           </div>
 
-          <!-- SINGLE-LINE TRANSPARENT FOOTNOTE -->
           <p class="lp-ev-footnote">
-            <strong>Minh bạch phạm vi đo:</strong> Kết quả trên đo ở <strong>10 ảnh khó hỗn hợp (ngày/đêm/mưa)</strong>
-            từ bản <code>YOLO v0</code> + sửa nháp CVAT (chưa cộng thêm thời gian chạy SAHI/DINO và chưa tách riêng bảng Recall Ngày vs. Đêm trên tập <code>val</code> cố định lớn).
+            <strong>Ghi chú:</strong> Trên cả 2 tập ảnh, YOLO + SAHI đã đủ xử lý nên DINO không kích hoạt (0 box). SAHI thêm nhiều box nhỏ khiến mAP trước khi duyệt giảm nhẹ (<code>35,6→30,7%</code> ở val 45; <code>53,0→45,3%</code> ở 10 ảnh khó), nhưng Recall tăng ngay và sau khi sửa trên CVAT mAP@0.50 đạt <strong>73,7% (+20,7%)</strong>.
           </p>
         </div>
       </section>
@@ -1818,7 +1888,8 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px 10px;
 }
 
 .lp-ev-panel-head h3 {
@@ -1838,6 +1909,32 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
+.lp-ev-tabs {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.lp-ev-tab {
+  padding: 4px 9px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.lp-ev-tab.active {
+  background: var(--text);
+  color: var(--bg);
+}
+
 .lp-ev-table-box {
   width: 100%;
   overflow-x: auto;
@@ -1854,10 +1951,11 @@ onUnmounted(() => {
 
 .lp-ev-table th,
 .lp-ev-table td {
-  padding: 7px 10px;
+  padding: 8px 10px;
   text-align: left;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
+  white-space: nowrap;
 }
 
 .lp-ev-table tr:last-child td {
@@ -1970,16 +2068,28 @@ onUnmounted(() => {
   font-size: 10.5px;
 }
 
-.lp-ev-machine-strip {
+.lp-ev-machine-grid {
   margin-top: auto;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 6px 12px;
-  padding-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 10px;
   border-top: 1px solid var(--border);
-  font-size: 11.5px;
-  color: var(--text-secondary);
+}
+
+.lp-ev-machine-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lp-ev-machine-grid small {
+  font-size: 10.5px;
+}
+
+.lp-ev-machine-grid strong {
+  font-size: 12px;
+  color: var(--text);
 }
 
 .lp-ev-footnote {
@@ -2722,7 +2832,8 @@ onUnmounted(() => {
 
   .lp-cards-4,
   .lp-ev-strip,
-  .lp-ev-budget-grid {
+  .lp-ev-budget-grid,
+  .lp-ev-machine-grid {
     grid-template-columns: 1fr;
   }
 
