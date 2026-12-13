@@ -53,7 +53,7 @@ def normalize_provenance(raw: str | None, fallback: str = "merged") -> str:
 
 
 def resolve_weights_path(model_version: str | None = None) -> Path:
-    """Resolve YOLO weights path; defaults to settings.yolo_weights_path (best-ver3.pt)."""
+    """Resolve explicit model paths or download the configured Drive checkpoint."""
     if model_version:
         candidate = Path(model_version)
         if candidate.is_file():
