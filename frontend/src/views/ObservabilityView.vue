@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { apiClient } from '@/api/client'
 import AgentTraceTable from '@/components/AgentTraceTable.vue'
@@ -20,8 +20,16 @@ const memoryStats = ref<MemoryStat[]>([])
 const actionEvents = ref<ActionEvent[]>([])
 const loading = ref(false)
 const errorMessage = ref<string | null>(null)
+let loadSeq = 0
+let skipNextWatch = false
+
+const selectedDatasetName = computed(() => {
+  const found = datasets.value.find((ds) => ds.id === selectedDatasetId.value)
+  return found ? `${found.name} (${found.valid_image_count} ảnh)` : ''
+})
 
 async function loadObservability(datasetId: string): Promise<void> {
+  const seq = ++loadSeq
   loading.value = true
   errorMessage.value = null
   try {
@@ -33,7 +41,10 @@ async function loadObservability(datasetId: string): Promise<void> {
       // ])
       // memoryStats.value = mem
       // benchmarks.value = bench
-      memoryStats.value = await apiClient.getMemoryStats()
+      const mem = await apiClient.getMemoryStats()
+      if (seq !== loadSeq) return
+      memoryStats.value = mem
+      actionEvents.value = []
       return
     }
     // [TEMP HIDDEN - uncomment when needed]
@@ -51,13 +62,17 @@ async function loadObservability(datasetId: string): Promise<void> {
       apiClient.getMemoryStats(),
       apiClient.listActionEvents(datasetId),
     ])
+    if (seq !== loadSeq) return
     memoryStats.value = mem
     actionEvents.value = trace
   } catch (err) {
+    if (seq !== loadSeq) return
     errorMessage.value =
       err instanceof Error ? err.message : 'Không thể tải dữ liệu Benchmark, Trace và MemoryStat.'
   } finally {
-    loading.value = false
+    if (seq === loadSeq) {
+      loading.value = false
+    }
   }
 }
 
@@ -81,6 +96,7 @@ async function init(): Promise<void> {
     datasets.value = list
     memoryStats.value = mem
     if (list.length > 0) {
+      skipNextWatch = true
       selectedDatasetId.value = list[0].id
       await loadObservability(list[0].id)
     }
@@ -92,6 +108,10 @@ async function init(): Promise<void> {
 }
 
 watch(selectedDatasetId, (next, prev) => {
+  if (skipNextWatch) {
+    skipNextWatch = false
+    return
+  }
   if (next && next !== prev) {
     void loadObservability(next)
   }
@@ -150,12 +170,16 @@ onMounted(() => {
     />
     -->
 
+    <AgentTraceTable
+      :events="actionEvents"
+      :dataset-name="selectedDatasetName"
+      :loading="loading"
+    />
+
     <MemoryStatsTable
       :stats="memoryStats"
       :loading="loading"
       @refresh="loadObservability(selectedDatasetId)"
     />
-
-    <AgentTraceTable :events="actionEvents" />
   </div>
 </template>

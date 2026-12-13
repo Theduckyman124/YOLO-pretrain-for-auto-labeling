@@ -110,7 +110,7 @@ def _run_job_impl(job_id: uuid.UUID, started: float) -> None:
                 job.processed_count = sum(
                     1
                     for it in items
-                    if it.state in ("PROVISIONAL", "REVIEW_REQUIRED", "VERIFIED")
+                    if it.state in ("PROVISIONAL", "REVIEW_REQUIRED", "IN_REVIEW", "VERIFIED")
                 )
                 job.failed_count = sum(1 for it in items if it.state == "FAILED")
                 job.elapsed_ms = prior_elapsed_ms + int(
