@@ -553,6 +553,10 @@ a.btn-danger:hover {
   min-width: 0;
 }
 
+.page-header>div:first-child {
+  flex: 1 1 280px;
+}
+
 .page-header h1 {
   font-size: 20px;
   font-weight: 600;
@@ -571,14 +575,22 @@ a.btn-danger:hover {
 
 .page-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
   align-items: flex-end;
   gap: 8px;
   max-width: 100%;
 }
 
 .page-actions .field {
-  flex: 1 1 220px;
+  flex: 0 1 220px;
+  width: 220px;
+}
+
+.page-actions>.btn,
+.page-actions>a.btn {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 @media (max-width: 768px) {
@@ -602,7 +614,14 @@ a.btn-danger:hover {
   }
 
   .page-actions {
+    flex: 1 1 100%;
     width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .page-actions .field {
+    flex: 1 1 200px;
+    width: auto;
   }
 
   .kpi-grid {
