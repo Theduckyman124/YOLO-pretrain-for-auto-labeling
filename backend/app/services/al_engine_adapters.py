@@ -406,15 +406,61 @@ def compute_v0_error_label(
 ) -> ErrorLabelResult:
     mod = _try_import_ai_module("ai_engine.active_learning.error_labeler")
     if mod is not None and hasattr(mod, "compute_error_label"):
+        v0_dicts = [
+            {
+                "id": b.box_id or f"v0_{i:06d}",
+                "xyxy": [b.x1, b.y1, b.x2, b.y2],
+                "class_id": b.class_id,
+            }
+            for i, b in enumerate(v0_boxes)
+        ]
+        ver_dicts = [
+            {
+                "id": b.box_id or f"ver_{i:06d}",
+                "xyxy": [b.x1, b.y1, b.x2, b.y2],
+                "class_id": b.class_id,
+            }
+            for i, b in enumerate(verified_boxes)
+        ]
         res = mod.compute_error_label(
+            v0_boxes=v0_dicts,
+            verified_boxes=ver_dicts,
+            verified_status="VERIFIED",
+            complete=True,
+            iou_threshold=iou_threshold,
             v0_id=v0_id,
             verified_version_id=verified_version_id,
-            v0_boxes=v0_boxes,
-            verified_boxes=verified_boxes,
-            iou_threshold=iou_threshold,
         )
         if isinstance(res, ErrorLabelResult):
             return res
+        if isinstance(res, dict):
+            ed = res.get("error_details") or {}
+            matched_cnt = int(ed.get("matched_count", 0))
+            unmatched_v0_cnt = int(ed.get("extra_fp_count", 0))
+            unmatched_ver_cnt = int(ed.get("missed_count", 0))
+            err_types: list[str] = []
+            if len(v0_boxes) == 0 and len(verified_boxes) > 0:
+                err_types.append("empty_v0_missed_objects")
+            if unmatched_v0_cnt > 0:
+                err_types.append("unmatched_v0_fp_or_shift")
+            if unmatched_ver_cnt > 0:
+                err_types.append("unmatched_verified_fn_or_wrong_class")
+            return ErrorLabelResult(
+                v0_id=v0_id,
+                verified_version_id=verified_version_id,
+                label_rule_version=str(res.get("label_rule_version", LABEL_RULE_VERSION)),
+                y=int(res.get("y", 0)),
+                matched_count=matched_cnt,
+                unmatched_v0_count=unmatched_v0_cnt,
+                unmatched_verified_count=unmatched_ver_cnt,
+                error_types=err_types,
+                details={
+                    "iou_threshold": float(res.get("match_iou_threshold", iou_threshold)),
+                    "v0_box_count": len(v0_boxes),
+                    "verified_box_count": len(verified_boxes),
+                    "error_details": ed,
+                },
+            )
 
     # Build all valid same-class pairs with IoU >= threshold
     pairs: list[tuple[float, str, str, int, int]] = []

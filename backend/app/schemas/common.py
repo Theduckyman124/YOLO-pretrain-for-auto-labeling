@@ -229,7 +229,7 @@ class JobCreate(BaseModel):
                 "budget_ms": 50000,
                 "audit_seed": 42,
                 "audit_ratio": 0.05,
-                "model_version": "best-mvp.pt",
+                "model_version": "best-ver3.pt",
             }
         }
     )
@@ -239,7 +239,7 @@ class JobCreate(BaseModel):
     budget_ms: int = Field(default=50000, ge=0)
     audit_seed: int = Field(default=42)
     audit_ratio: float = Field(default=0.05, ge=0.0, le=1.0)
-    model_version: str | None = Field(default="best-mvp.pt")
+    model_version: str | None = Field(default="best-ver3.pt")
 
 
 class JobRead(BaseModel):
