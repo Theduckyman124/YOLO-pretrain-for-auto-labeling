@@ -41,6 +41,7 @@ const mobileNavOpen = ref(false)
 const showcaseMode = ref<ShowcaseMode>('split')
 const splitPos = ref<number>(52)
 const stageRef = ref<HTMLDivElement | null>(null)
+const topbarInnerRef = ref<HTMLDivElement | null>(null)
 const isDraggingSplit = ref(false)
 
 // Interactive layer toggles on the real Night Street photo
@@ -110,17 +111,17 @@ const BDD_CLASS_SHOWCASE = [
 const EVIDENCE_KPIS = [
   {
     id: 'time',
-    label: 'Thời gian người gán (10 ảnh)',
-    value: '15,5 vs 32 phút',
+    label: 'Gán tay → Sửa M24',
+    value: '32 → 15,5 phút',
     badge: 'Nhanh gấp 2×',
     tone: 'ok',
-    detail: '1,55 vs 3,20 phút/ảnh · tính gộp 37s chạy máy là 16,1 phút',
+    detail: '10 ảnh: gán tay 32p (3,2p/ảnh) giảm còn 15,5p sửa nháp (16,1p gồm 37s máy)',
   },
   {
     id: 'recall',
-    label: 'Recall (YOLO v0 → sau sửa)',
+    label: 'Recall (v0 → sau sửa)',
     value: '79,9% → 92,0%',
-    badge: '+12,1% Recall',
+    badge: '+12,1%',
     tone: 'blue',
     detail: 'Vật thể nhỏ vọt 11% → 67% · mAP@0.50: 53,0% → 73,7%',
   },
@@ -128,17 +129,17 @@ const EVIDENCE_KPIS = [
     id: 'machine',
     label: 'Thời gian máy / ảnh',
     value: '3,7 giây / ảnh',
-    badge: 'GTX 1650 4GB',
+    badge: 'GTX 1650',
     tone: 'cyan',
     detail: '37 giây trọn pipeline cho 10 ảnh · YOLO GPU: 0,02–0,14 s/ảnh',
   },
   {
     id: 'draw',
-    label: 'Công vẽ box bằng tay',
-    value: 'Giảm 86%',
-    badge: '88% giữ nguyên',
+    label: 'Box phải vẽ bằng tay',
+    value: '142 → 20 box',
+    badge: 'Giảm 86%',
     tone: 'amber',
-    detail: 'Chỉ vẽ thêm 20 box thay vì 142 box · bắt thêm +20 vật thể thật',
+    detail: '88% box prelabel giữ nguyên · bắt thêm +20 vật thể thật so với gán tay',
   },
 ] as const
 
@@ -249,6 +250,35 @@ function closeMobileNav(): void {
   mobileNavOpen.value = false
 }
 
+function scrollToSection(sectionId: string, event?: MouseEvent): void {
+  event?.preventDefault()
+  mobileNavOpen.value = false
+
+  const prefersReduced =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const behavior: 'auto' | 'smooth' = prefersReduced ? 'auto' : 'smooth'
+
+  if (sectionId === 'top') {
+    window.scrollTo({ top: 0, behavior })
+    window.history.replaceState(null, '', '#top')
+    return
+  }
+
+  const target = document.getElementById(sectionId)
+  if (!target) return
+
+  const headerHeight = topbarInnerRef.value?.offsetHeight ?? 64
+  const extraGap = sectionId === 'before-after' ? 14 : 0
+  const targetTop = Math.max(
+    0,
+    target.getBoundingClientRect().top + window.scrollY - headerHeight - extraGap,
+  )
+  window.scrollTo({ top: targetTop, behavior })
+  window.history.replaceState(null, '', `#${sectionId}`)
+}
+
 function onLandingKeyDown(event: KeyboardEvent): void {
   if (event.key === 'Escape' && mobileNavOpen.value) {
     mobileNavOpen.value = false
@@ -275,8 +305,8 @@ onUnmounted(() => {
   <div class="lp-root" data-testid="landing-page">
     <!-- TOP BAR -->
     <header class="lp-topbar">
-      <div class="lp-wrap lp-topbar-inner">
-        <a href="#top" class="lp-brand">
+      <div ref="topbarInnerRef" class="lp-wrap lp-topbar-inner">
+        <a href="#top" class="lp-brand" @click="scrollToSection('top', $event)">
           <span class="lp-brand-badge" aria-hidden="true">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
               <path
@@ -295,11 +325,11 @@ onUnmounted(() => {
         </a>
 
         <nav class="lp-nav" aria-label="Điều hướng chính">
-          <a href="#before-after">So sánh trực tiếp</a>
-          <a href="#evidence">Số liệu đo</a>
-          <a href="#why-m24">Lý do chọn M24</a>
-          <a href="#night-demo">Thử cảnh đêm</a>
-          <a href="#workflow">Quy trình</a>
+          <a href="#before-after" @click="scrollToSection('before-after', $event)">So sánh trực tiếp</a>
+          <a href="#evidence" @click="scrollToSection('evidence', $event)">Số liệu đo</a>
+          <a href="#why-m24" @click="scrollToSection('why-m24', $event)">Lý do chọn M24</a>
+          <a href="#night-demo" @click="scrollToSection('night-demo', $event)">Thử cảnh đêm</a>
+          <a href="#workflow" @click="scrollToSection('workflow', $event)">Quy trình</a>
         </nav>
 
         <div class="lp-topbar-actions">
@@ -337,11 +367,11 @@ onUnmounted(() => {
 
       <div v-if="mobileNavOpen" class="lp-mobile-drawer" data-testid="landing-mobile-menu">
         <div class="lp-wrap lp-mobile-drawer-inner">
-          <a href="#before-after" @click="closeMobileNav">So sánh trực tiếp</a>
-          <a href="#evidence" @click="closeMobileNav">Số liệu đo</a>
-          <a href="#why-m24" @click="closeMobileNav">Lý do chọn M24</a>
-          <a href="#night-demo" @click="closeMobileNav">Thử cảnh đêm</a>
-          <a href="#workflow" @click="closeMobileNav">Quy trình</a>
+          <a href="#before-after" @click="scrollToSection('before-after', $event)">So sánh trực tiếp</a>
+          <a href="#evidence" @click="scrollToSection('evidence', $event)">Số liệu đo</a>
+          <a href="#why-m24" @click="scrollToSection('why-m24', $event)">Lý do chọn M24</a>
+          <a href="#night-demo" @click="scrollToSection('night-demo', $event)">Thử cảnh đêm</a>
+          <a href="#workflow" @click="scrollToSection('workflow', $event)">Quy trình</a>
           <div class="lp-mobile-drawer-actions">
             <RouterLink to="/inspector" class="btn btn-sm lp-mobile-drawer-btn" @click="closeMobileNav">
               Mở Inspector
@@ -381,7 +411,11 @@ onUnmounted(() => {
               <RouterLink to="/upload" class="lp-btn-accent lp-btn-hero" data-testid="hero-start-cta">
                 Tải ảnh của bạn &amp; chạy thử
               </RouterLink>
-              <a href="#night-demo" class="lp-btn-secondary lp-btn-hero">
+              <a
+                href="#night-demo"
+                class="lp-btn-secondary lp-btn-hero"
+                @click="scrollToSection('night-demo', $event)"
+              >
                 Xem thử trên cảnh phố đêm
               </a>
             </div>
