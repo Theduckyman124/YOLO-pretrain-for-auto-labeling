@@ -121,6 +121,93 @@ describe('Real FastAPI Adapter (contracts/api_contract.md 1-to-1 verification)',
     expect(ds.invalid_files[1].category).toBe('duplicate_sha256')
   })
 
+  it('splits large file uploads into chunks of <= 10 files to avoid proxy/browser timeouts', async () => {
+    const dsId = '11111111-1111-4111-8111-111111111112'
+    const files = Array.from({ length: 25 }, (_, i) =>
+      new File(['img'], `frame_${i}.jpg`, { type: 'image/jpeg' }),
+    )
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        mockJsonResponse(
+          {
+            id: dsId,
+            name: 'chunked_batch',
+            description: null,
+            split: 'train',
+            class_map: { '2': 'car' },
+            storage_path: null,
+            total_files: 0,
+            valid_images: 0,
+            corrupt_files: 0,
+            duplicate_files: 0,
+            validation_report: {},
+            created_at: '2026-12-13T09:00:00Z',
+            updated_at: '2026-12-13T09:00:00Z',
+          },
+          201,
+        ),
+      )
+      .mockResolvedValueOnce(
+        mockJsonResponse(
+          {
+            dataset_id: dsId,
+            uploaded_files: 10,
+            valid_images_added: 10,
+            corrupt_files_added: 0,
+            duplicate_files_skipped: 0,
+            dataset_totals: { total_files: 10, valid_images: 10, corrupt_files: 0, duplicate_files: 0 },
+            corrupt_details: [],
+            duplicate_details: [],
+          },
+          201,
+        ),
+      )
+      .mockResolvedValueOnce(
+        mockJsonResponse(
+          {
+            dataset_id: dsId,
+            uploaded_files: 10,
+            valid_images_added: 9,
+            corrupt_files_added: 1,
+            duplicate_files_skipped: 0,
+            dataset_totals: { total_files: 20, valid_images: 19, corrupt_files: 1, duplicate_files: 0 },
+            corrupt_details: [{ filename: 'frame_15.jpg', reason: 'corrupt_image' }],
+            duplicate_details: [],
+          },
+          201,
+        ),
+      )
+      .mockResolvedValueOnce(
+        mockJsonResponse(
+          {
+            dataset_id: dsId,
+            uploaded_files: 5,
+            valid_images_added: 5,
+            corrupt_files_added: 0,
+            duplicate_files_skipped: 0,
+            dataset_totals: { total_files: 25, valid_images: 24, corrupt_files: 1, duplicate_files: 0 },
+            corrupt_details: [],
+            duplicate_details: [],
+          },
+          201,
+        ),
+      )
+
+    const ds = await apiClient.uploadDataset({
+      name: 'chunked_batch',
+      split: 'train',
+      class_map: { '2': 'car' },
+      files,
+    })
+
+    // 1 POST /datasets + 3 chunked POST /datasets/{id}/upload (10 + 10 + 5)
+    expect(fetchSpy).toHaveBeenCalledTimes(4)
+    expect(ds.valid_image_count).toBe(24)
+    expect(ds.corrupt_count).toBe(1)
+    expect(ds.invalid_files).toHaveLength(1)
+  })
+
   it('fetches job item errors from /jobs/{id}/items?state=FAILED and assembles /images/{id} + /annotations', async () => {
     const jobId = '22222222-2222-4222-8222-222222222222'
     const imgId = '33333333-3333-4333-8333-333333333333'

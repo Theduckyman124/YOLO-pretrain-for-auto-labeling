@@ -37,9 +37,11 @@ const nightPhotoUrl = computed<string | null>(() => findAssetUrl('feature-night'
 const teamPhotoUrl = computed<string | null>(() => findAssetUrl('feature-team'))
 
 const theme = ref<'light' | 'dark'>('light')
+const mobileNavOpen = ref(false)
 const showcaseMode = ref<ShowcaseMode>('split')
 const splitPos = ref<number>(52)
 const stageRef = ref<HTMLDivElement | null>(null)
+const topbarInnerRef = ref<HTMLDivElement | null>(null)
 const isDraggingSplit = ref(false)
 
 // Interactive layer toggles on the real Night Street photo
@@ -104,6 +106,62 @@ const BDD_CLASS_SHOWCASE = [
   { id: 8, name: 'train', vi: 'Tàu hỏa' },
   { id: 9, name: 'truck', vi: 'Xe tải' },
 ]
+
+// Verified numbers from shorten report.md (10-image dense/night/rain benchmark)
+const EVIDENCE_KPIS = [
+  {
+    id: 'time',
+    label: 'Gán tay → Sửa M24',
+    value: '32 → 15,5 phút',
+    badge: 'Nhanh gấp 2×',
+    tone: 'ok',
+    detail: '10 ảnh: gán tay 32p (3,2p/ảnh) giảm còn 15,5p sửa nháp (16,1p gồm 37s máy)',
+  },
+  {
+    id: 'recall',
+    label: 'Recall (v0 → sau sửa)',
+    value: '79,9% → 92,0%',
+    badge: '+12,1%',
+    tone: 'blue',
+    detail: 'Vật thể nhỏ vọt 11% → 67% · mAP@0.50: 53,0% → 73,7%',
+  },
+  {
+    id: 'machine',
+    label: 'Thời gian máy / ảnh',
+    value: '3,7 giây / ảnh',
+    badge: 'GTX 1650',
+    tone: 'cyan',
+    detail: '37 giây trọn pipeline cho 10 ảnh · YOLO GPU: 0,02–0,14 s/ảnh',
+  },
+  {
+    id: 'draw',
+    label: 'Box phải vẽ bằng tay',
+    value: '142 → 20 box',
+    badge: 'Giảm 86%',
+    tone: 'amber',
+    detail: '88% box prelabel giữ nguyên · bắt thêm +20 vật thể thật so với gán tay',
+  },
+] as const
+
+const EVIDENCE_QUALITY_ROWS = [
+  { metric: 'Recall tổng thể', before: '79,9%', after: '92,0%', delta: '+12,1%' },
+  { metric: 'Recall vật thể nhỏ (đèn/biển)', before: '11,0%', after: '67,0%', delta: '+56,0%' },
+  { metric: 'mAP@0.50', before: '53,0%', after: '73,7%', delta: '+20,7%' },
+  { metric: 'mAP@0.50:0.95', before: '33,7%', after: '49,4%', delta: '+15,7%' },
+  { metric: 'Tổng box (tay: 149)', before: '152 (v0)', after: '169 (+20 thật)', delta: '93% đúng lớp' },
+] as const
+
+const EVIDENCE_TIME_BARS = [
+  { label: 'Gán tay từ đầu (vẽ 142 box)', value: '32,0 phút', sub: '3,20 p/ảnh', pct: 100, tone: 'muted' },
+  { label: 'Sửa nháp M24 (vẽ thêm 20 box)', value: '15,5 phút', sub: '1,55 p/ảnh', pct: 48.4, tone: 'ok' },
+  { label: 'Trọn gói máy (37s) + sửa tay', value: '16,1 phút', sub: 'nhanh ~2×', pct: 50.3, tone: 'blue' },
+] as const
+
+const EVIDENCE_BUDGET_TILES = [
+  { budget: 'B = 5', scope: 'SMALL_DENSE', time: '8,5p', caught: '61% lỗi', saved: '-73%' },
+  { budget: 'B = 8', scope: 'NEEDS_REVIEW', time: '13,0p', caught: '82% lỗi', saved: '-59%' },
+  { budget: 'B = 10', scope: 'Duyệt 100%', time: '15,5p', caught: '100% lỗi', saved: '-52%' },
+] as const
 
 const heroBaselineBoxes = computed(() =>
   HERO_BOXES.filter((b) => b.source === 'yolo_baseline'),
@@ -188,6 +246,45 @@ function toggleTheme(): void {
   applyTheme(theme.value === 'light' ? 'dark' : 'light')
 }
 
+function closeMobileNav(): void {
+  mobileNavOpen.value = false
+}
+
+function scrollToSection(sectionId: string, event?: MouseEvent): void {
+  event?.preventDefault()
+  mobileNavOpen.value = false
+
+  const prefersReduced =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const behavior: 'auto' | 'smooth' = prefersReduced ? 'auto' : 'smooth'
+
+  if (sectionId === 'top') {
+    window.scrollTo({ top: 0, behavior })
+    window.history.replaceState(null, '', '#top')
+    return
+  }
+
+  const target = document.getElementById(sectionId)
+  if (!target) return
+
+  const headerHeight = topbarInnerRef.value?.offsetHeight ?? 64
+  const extraGap = sectionId === 'before-after' ? 14 : 0
+  const targetTop = Math.max(
+    0,
+    target.getBoundingClientRect().top + window.scrollY - headerHeight - extraGap,
+  )
+  window.scrollTo({ top: targetTop, behavior })
+  window.history.replaceState(null, '', `#${sectionId}`)
+}
+
+function onLandingKeyDown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && mobileNavOpen.value) {
+    mobileNavOpen.value = false
+  }
+}
+
 onMounted(() => {
   const current = document.documentElement.getAttribute('data-theme')
   if (current === 'dark' || current === 'light') {
@@ -195,9 +292,11 @@ onMounted(() => {
   } else {
     applyTheme('light')
   }
+  window.addEventListener('keydown', onLandingKeyDown)
 })
 
 onUnmounted(() => {
+  window.removeEventListener('keydown', onLandingKeyDown)
   onWindowPointerUp()
 })
 </script>
@@ -206,8 +305,8 @@ onUnmounted(() => {
   <div class="lp-root" data-testid="landing-page">
     <!-- TOP BAR -->
     <header class="lp-topbar">
-      <div class="lp-wrap lp-topbar-inner">
-        <a href="#top" class="lp-brand">
+      <div ref="topbarInnerRef" class="lp-wrap lp-topbar-inner">
+        <a href="#top" class="lp-brand" @click="scrollToSection('top', $event)">
           <span class="lp-brand-badge" aria-hidden="true">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
               <path
@@ -226,25 +325,64 @@ onUnmounted(() => {
         </a>
 
         <nav class="lp-nav" aria-label="Điều hướng chính">
-          <a href="#before-after">So sánh trực tiếp</a>
-          <a href="#why-m24">Lý do chọn M24</a>
-          <a href="#night-demo">Thử cảnh đêm</a>
-          <a href="#workflow">Quy trình</a>
+          <a href="#before-after" @click="scrollToSection('before-after', $event)">So sánh trực tiếp</a>
+          <a href="#evidence" @click="scrollToSection('evidence', $event)">Số liệu đo</a>
+          <a href="#why-m24" @click="scrollToSection('why-m24', $event)">Lý do chọn M24</a>
+          <a href="#night-demo" @click="scrollToSection('night-demo', $event)">Thử cảnh đêm</a>
+          <a href="#workflow" @click="scrollToSection('workflow', $event)">Quy trình</a>
         </nav>
 
         <div class="lp-topbar-actions">
           <button
             type="button"
-            class="btn btn-sm"
+            class="btn btn-sm lp-theme-btn"
             data-testid="landing-theme-toggle"
+            :aria-label="theme === 'light' ? 'Giao diện tối' : 'Giao diện sáng'"
             @click="toggleTheme"
           >
-            {{ theme === 'light' ? 'Giao diện tối' : 'Giao diện sáng' }}
+            <span class="lp-theme-full">{{ theme === 'light' ? 'Giao diện tối' : 'Giao diện sáng' }}</span>
+            <span class="lp-theme-short">{{ theme === 'light' ? 'Tối' : 'Sáng' }}</span>
           </button>
-          <RouterLink to="/inspector" class="btn btn-sm">Inspector</RouterLink>
+          <RouterLink to="/inspector" class="btn btn-sm lp-inspector-btn">Inspector</RouterLink>
           <RouterLink to="/upload" class="lp-btn-accent lp-btn-nav" data-testid="landing-nav-cta">
             Dùng thử ngay
           </RouterLink>
+          <button
+            type="button"
+            class="lp-menu-toggle"
+            data-testid="landing-menu-toggle"
+            :aria-expanded="mobileNavOpen"
+            aria-label="Mở menu điều hướng"
+            @click="mobileNavOpen = !mobileNavOpen"
+          >
+            <svg v-if="!mobileNavOpen" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div v-if="mobileNavOpen" class="lp-mobile-drawer" data-testid="landing-mobile-menu">
+        <div class="lp-wrap lp-mobile-drawer-inner">
+          <a href="#before-after" @click="scrollToSection('before-after', $event)">So sánh trực tiếp</a>
+          <a href="#evidence" @click="scrollToSection('evidence', $event)">Số liệu đo</a>
+          <a href="#why-m24" @click="scrollToSection('why-m24', $event)">Lý do chọn M24</a>
+          <a href="#night-demo" @click="scrollToSection('night-demo', $event)">Thử cảnh đêm</a>
+          <a href="#workflow" @click="scrollToSection('workflow', $event)">Quy trình</a>
+          <div class="lp-mobile-drawer-actions">
+            <RouterLink to="/inspector" class="btn btn-sm lp-mobile-drawer-btn" @click="closeMobileNav">
+              Mở Inspector
+            </RouterLink>
+            <RouterLink to="/review-queue" class="btn btn-sm lp-mobile-drawer-btn" @click="closeMobileNav">
+              Review &amp; CVAT
+            </RouterLink>
+            <RouterLink to="/upload" class="lp-btn-accent lp-mobile-drawer-cta" @click="closeMobileNav">
+              Tải ảnh &amp; Dùng thử ngay
+            </RouterLink>
+          </div>
         </div>
       </div>
     </header>
@@ -258,8 +396,8 @@ onUnmounted(() => {
             <p class="lp-eyebrow-text">M24 STUDIO · GÁN NHÃN TỰ ĐỘNG CHO DỮ LIỆU GIAO THÔNG</p>
 
             <h1 class="lp-headline">
-              Gán nhãn ảnh đường phố nhanh hơn,
-              <span class="lp-headline-accent">không còn sót người đi bộ và xe ở xa.</span>
+              Gán nhãn ảnh đường phố nhanh gấp 2×,
+              <span class="lp-headline-accent">giảm bỏ sót người đi bộ và xe ở xa.</span>
             </h1>
 
             <p class="lp-subhead">
@@ -273,7 +411,11 @@ onUnmounted(() => {
               <RouterLink to="/upload" class="lp-btn-accent lp-btn-hero" data-testid="hero-start-cta">
                 Tải ảnh của bạn &amp; chạy thử
               </RouterLink>
-              <a href="#night-demo" class="lp-btn-secondary lp-btn-hero">
+              <a
+                href="#night-demo"
+                class="lp-btn-secondary lp-btn-hero"
+                @click="scrollToSection('night-demo', $event)"
+              >
                 Xem thử trên cảnh phố đêm
               </a>
             </div>
@@ -494,15 +636,134 @@ onUnmounted(() => {
         </div>
       </section>
 
+      <!-- EMPIRICAL EVIDENCE / COMPACT SINGLE-SCREEN BENCHMARK BENTO -->
+      <section id="evidence" class="lp-evidence-band" data-testid="landing-evidence-section">
+        <div class="lp-wrap">
+          <div class="lp-ev-topbar">
+            <div>
+              <p class="lp-sec-eyebrow lp-eyebrow-left">
+                THỰC NGHIỆM TRÊN 10 ẢNH KHÓ · 6 LỚP/ẢNH · GỒM ĐÊM &amp; TRỜI MƯA
+              </p>
+              <h2 class="lp-ev-title">Bằng chứng đo đạc trên cùng bộ ảnh thực tế</h2>
+            </div>
+            <div class="lp-ev-env-pill mono">
+              <span>Ryzen 5 5500U · GTX 1650 4GB</span>
+              <i aria-hidden="true" />
+              <span>10/10 ảnh OK · CVAT Task #30</span>
+            </div>
+          </div>
+
+          <!-- UNIFIED 4-KPI HAIRLINE STRIP -->
+          <div class="lp-ev-strip">
+            <article v-for="kpi in EVIDENCE_KPIS" :key="kpi.id" class="lp-ev-stat">
+              <div class="lp-ev-stat-head">
+                <span>{{ kpi.label }}</span>
+                <em class="lp-ev-badge" :class="`lp-ev-badge-${kpi.tone}`">{{ kpi.badge }}</em>
+              </div>
+              <strong class="lp-ev-stat-val mono">{{ kpi.value }}</strong>
+              <p class="lp-ev-stat-sub">{{ kpi.detail }}</p>
+            </article>
+          </div>
+
+          <!-- 2-COLUMN BALANCED BENTO (ZERO HORIZONTAL SCROLL, FITS ONE SCREEN) -->
+          <div class="lp-ev-bento">
+            <!-- Left: Quality & Recall Table -->
+            <article class="lp-ev-panel">
+              <div class="lp-ev-panel-head">
+                <h3>Chất lượng phát hiện: YOLO v0 vs. Sau sửa M24</h3>
+                <span class="lp-ev-chip mono">n = 10 ảnh khó</span>
+              </div>
+
+              <div class="lp-ev-table-box">
+                <table class="lp-ev-table">
+                  <thead>
+                    <tr>
+                      <th>Chỉ số đo</th>
+                      <th>YOLO v0</th>
+                      <th>Sau sửa M24</th>
+                      <th>Thay đổi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="row in EVIDENCE_QUALITY_ROWS" :key="row.metric">
+                      <td>{{ row.metric }}</td>
+                      <td class="mono muted">{{ row.before }}</td>
+                      <td class="mono"><strong>{{ row.after }}</strong></td>
+                      <td class="mono lp-ev-delta">{{ row.delta }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="lp-ev-mini-facts">
+                <span><strong>88%</strong> box v0 giữ nguyên (134/152)</span>
+                <span><strong>8/8</strong> ảnh <code>NEEDS_REVIEW</code> đều có lỗi thật</span>
+                <span><strong>152/152</strong> box khớp khi chạy lại</span>
+              </div>
+            </article>
+
+            <!-- Right: Human Time + Budget B + Machine Speed -->
+            <article class="lp-ev-panel">
+              <div class="lp-ev-panel-head">
+                <h3>Thời gian người &amp; máy trên cùng 10 ảnh</h3>
+                <span class="lp-ev-chip mono">37s máy · 15,5p người</span>
+              </div>
+
+              <div class="lp-ev-bars">
+                <div v-for="bar in EVIDENCE_TIME_BARS" :key="bar.label" class="lp-ev-bar-row">
+                  <div class="lp-ev-bar-meta">
+                    <span>{{ bar.label }}</span>
+                    <span class="mono">
+                      <strong>{{ bar.value }}</strong>
+                      <small class="muted"> · {{ bar.sub }}</small>
+                    </span>
+                  </div>
+                  <div class="lp-ev-bar-track">
+                    <div
+                      class="lp-ev-bar-fill"
+                      :class="`lp-ev-fill-${bar.tone}`"
+                      :style="{ width: `${bar.pct}%` }"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div class="lp-ev-budget-grid" aria-label="Tiết kiệm theo ngân sách kiểm duyệt B">
+                <div v-for="item in EVIDENCE_BUDGET_TILES" :key="item.budget" class="lp-ev-budget-tile">
+                  <div class="lp-ev-bt-top">
+                    <strong class="mono">{{ item.budget }}</strong>
+                    <span class="lp-ev-delta mono">{{ item.saved }}</span>
+                  </div>
+                  <div class="lp-ev-bt-mid mono">{{ item.time }} · {{ item.caught }}</div>
+                  <small class="muted">{{ item.scope }}</small>
+                </div>
+              </div>
+
+              <div class="lp-ev-machine-strip mono">
+                <span>YOLO GPU: <strong>0,02–0,14 s/ảnh</strong></span>
+                <span>Trọn pipeline: <strong>3,7 s/ảnh</strong></span>
+                <span>Phân luồng: <strong>2 PASS · 8 REVIEW</strong></span>
+              </div>
+            </article>
+          </div>
+
+          <!-- SINGLE-LINE TRANSPARENT FOOTNOTE -->
+          <p class="lp-ev-footnote">
+            <strong>Minh bạch phạm vi đo:</strong> Kết quả trên đo ở <strong>10 ảnh khó hỗn hợp (ngày/đêm/mưa)</strong>
+            từ bản <code>YOLO v0</code> + sửa nháp CVAT (chưa cộng thêm thời gian chạy SAHI/DINO và chưa tách riêng bảng Recall Ngày vs. Đêm trên tập <code>val</code> cố định lớn).
+          </p>
+        </div>
+      </section>
+
       <!-- 4-COLUMN ADVANTAGE CARDS (SLEEK ICON TILES, NO RAINBOW TOP BORDERS) -->
       <section id="why-m24" class="lp-section">
         <div class="lp-wrap">
           <div class="lp-sec-head">
             <p class="lp-sec-eyebrow">ĐIỂM MẠNH CỦA HỆ THỐNG</p>
-            <h2>Nhanh như tự động, kỹ như khi ngồi rà lại từng khung hình</h2>
+            <h2>Tự động phần lặp lại, dồn sức kiểm duyệt vào đúng ảnh khó</h2>
             <p>
-              Không còn cảnh phải chọn một trong hai: chạy nhanh nhưng sót box đầy đường, hoặc chạy
-              nặng mất cả tiếng mới xong vài chục ảnh.
+              Trên tập thử nghiệm 10 ảnh khó, 88% box prelabel giữ nguyên được ngay và 8/8 ảnh trong
+              hàng đợi rủi ro đều chứa lỗi thật — thay vì phải vẽ lại từ đầu hay rà mò cả bộ ảnh.
             </p>
           </div>
 
@@ -790,7 +1051,7 @@ onUnmounted(() => {
             <div class="lp-final-grid-bg" aria-hidden="true" />
             <div class="lp-final-content">
               <p class="lp-final-eyebrow">BẮT ĐẦU TRÊN DỮ LIỆU CỦA BẠN</p>
-              <h2>Tiết kiệm hàng giờ vẽ box mỗi ngày ngay từ lô ảnh đầu tiên.</h2>
+              <h2>Cắt một nửa thời gian gán nhãn và giảm 86% công vẽ tay ngay từ lô ảnh đầu tiên.</h2>
               <p>
                 Tải thử vài bức ảnh giao thông thực tế để kiểm chứng cách M24 kết hợp YOLO, SAHI,
                 Grounding DINO và Active Learning giúp việc gán nhãn nhẹ nhàng hơn hẳn.
@@ -843,7 +1104,7 @@ onUnmounted(() => {
 .lp-wrap {
   max-width: 1160px;
   margin: 0 auto;
-  padding: 0 24px;
+  padding-inline: 24px;
 }
 
 /* Sticky Topbar */
@@ -918,6 +1179,75 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
+}
+
+.lp-theme-short {
+  display: none;
+}
+
+.lp-menu-toggle {
+  display: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  place-items: center;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.lp-menu-toggle:hover {
+  background: var(--surface-hover);
+}
+
+.lp-mobile-drawer {
+  display: none;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.lp-mobile-drawer-inner {
+  padding-top: 12px;
+  padding-bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lp-mobile-drawer-inner > a {
+  padding: 9px 10px;
+  border-radius: 7px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.lp-mobile-drawer-inner > a:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.lp-mobile-drawer-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.lp-mobile-drawer-actions > a {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: center;
+  white-space: nowrap;
 }
 
 /* Tactile Solid Cobalt Primary Button (Stripe / Linear style, NO purple glow) */
@@ -925,6 +1255,7 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  text-align: center;
   border-radius: 8px;
   background: #2563eb;
   border: 1px solid #1d4ed8;
@@ -1338,6 +1669,324 @@ onUnmounted(() => {
   font-size: 15.5px;
   line-height: 1.65;
   color: var(--text-secondary);
+}
+
+/* Empirical Evidence / Compact Single-Screen Bento Band */
+.lp-evidence-band {
+  padding: 52px 0;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  scroll-margin-top: 64px;
+}
+
+.lp-ev-topbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-bottom: 18px;
+}
+
+.lp-ev-title {
+  margin: 0;
+  font-size: clamp(22px, 2.5vw, 28px);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  font-weight: 800;
+}
+
+.lp-ev-env-pill {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.lp-ev-env-pill i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+
+.lp-ev-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+
+.lp-ev-stat {
+  padding: 14px 16px;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.lp-ev-stat:last-child {
+  border-right: none;
+}
+
+.lp-ev-stat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.lp-ev-badge {
+  font-style: normal;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.lp-ev-badge-ok {
+  background: var(--ok-bg);
+  border-color: var(--ok-border);
+  color: var(--ok);
+}
+
+.lp-ev-badge-blue {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.lp-ev-badge-cyan {
+  background: var(--cyan-soft);
+  border-color: color-mix(in srgb, var(--cyan) 28%, transparent);
+  color: var(--cyan);
+}
+
+.lp-ev-badge-amber {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  color: var(--warn);
+}
+
+.lp-ev-stat-val {
+  font-size: clamp(18px, 1.8vw, 22px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.lp-ev-stat-sub {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.lp-ev-bento {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.lp-ev-panel {
+  padding: 16px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lp-ev-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.lp-ev-panel-head h3 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.lp-ev-chip {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.lp-ev-table-box {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+}
+
+.lp-ev-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.lp-ev-table th,
+.lp-ev-table td {
+  padding: 7px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.lp-ev-table tr:last-child td {
+  border-bottom: none;
+}
+
+.lp-ev-table th {
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  background: var(--surface-hover);
+  white-space: nowrap;
+}
+
+.lp-ev-delta {
+  color: var(--ok);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.lp-ev-mini-facts {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.lp-ev-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lp-ev-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lp-ev-bar-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.lp-ev-bar-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  overflow: hidden;
+}
+
+.lp-ev-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.lp-ev-fill-muted {
+  background: var(--text-muted);
+  opacity: 0.45;
+}
+
+.lp-ev-fill-ok {
+  background: var(--ok);
+}
+
+.lp-ev-fill-blue {
+  background: #2563eb;
+}
+
+.lp-ev-budget-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.lp-ev-budget-tile {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lp-ev-bt-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.lp-ev-bt-mid {
+  font-size: 11.5px;
+  color: var(--text);
+}
+
+.lp-ev-budget-tile small {
+  font-size: 10.5px;
+}
+
+.lp-ev-machine-strip {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.lp-ev-footnote {
+  margin: 12px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
 }
 
 /* 4-Column Feature Cards with Bespoke Icon Tiles */
@@ -1897,27 +2546,290 @@ onUnmounted(() => {
     display: none;
   }
 
-  .lp-cards-4 {
+  .lp-menu-toggle {
+    display: grid;
+  }
+
+  .lp-mobile-drawer {
+    display: block;
+  }
+
+  .lp-cards-4,
+  .lp-ev-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lp-ev-stat:nth-child(2) {
+    border-right: none;
+  }
+
+  .lp-ev-stat:nth-child(1),
+  .lp-ev-stat:nth-child(2) {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .lp-ev-bento {
+    grid-template-columns: 1fr;
   }
 
   .lp-night-grid,
   .lp-team-grid {
     grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  .lp-section,
+  .lp-night-band {
+    padding: 64px 0;
+  }
+}
+
+@media (max-width: 720px) {
+  .lp-wrap {
+    padding-inline: 16px;
+  }
+
+  .lp-mobile-drawer-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lp-mobile-drawer-cta {
+    grid-column: 1 / -1;
+  }
+
+  .lp-topbar-inner {
+    height: 58px;
+    gap: 8px;
+  }
+
+  .lp-inspector-btn {
+    display: none;
+  }
+
+  .lp-theme-full {
+    display: none;
+  }
+
+  .lp-theme-short {
+    display: inline;
+  }
+
+  .lp-btn-nav {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+
+  .lp-stage-header {
+    padding: 10px 12px;
+  }
+
+  .lp-stage-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .lp-stage-tab {
+    padding: 6px 6px;
+    font-size: 11.5px;
+    text-align: center;
+  }
+
+  .lp-delta-chip {
+    width: 100%;
+    text-align: center;
+    font-size: 11.5px;
+  }
+
+  .lp-float-badge {
+    bottom: 8px;
+    padding: 4px 8px;
+    font-size: 10px;
+    gap: 5px;
+    max-width: calc(50% - 14px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lp-float-left {
+    left: 8px;
+  }
+
+  .lp-float-right {
+    right: 8px;
+  }
+
+  .lp-divider-btn {
+    width: 30px;
+    height: 30px;
+    font-size: 12px;
   }
 }
 
 @media (max-width: 640px) {
   .lp-hero {
-    padding: 48px 0 40px;
+    padding: 40px 0 36px;
   }
 
-  .lp-cards-4 {
+  .lp-hero-copy {
+    margin-bottom: 28px;
+  }
+
+  .lp-subhead {
+    font-size: 14.5px;
+  }
+
+  .lp-hero-btns {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .lp-btn-hero {
+    width: 100%;
+    padding: 11px 16px;
+    font-size: 14px;
+  }
+
+  .lp-trust-row {
+    justify-content: flex-start;
+    text-align: left;
+    gap: 8px 16px;
+    font-size: 12.5px;
+  }
+
+  .lp-palette-strip {
+    padding: 10px 12px;
+  }
+
+  .lp-color-chip {
+    padding: 3px 8px;
+    font-size: 11.5px;
+  }
+
+  .lp-section,
+  .lp-night-band {
+    padding: 48px 0;
+  }
+
+  .lp-sec-head {
+    margin-bottom: 28px;
+  }
+
+  .lp-evidence-band {
+    padding: 36px 0;
+  }
+
+  .lp-cards-4,
+  .lp-ev-strip,
+  .lp-ev-budget-grid {
     grid-template-columns: 1fr;
   }
 
+  .lp-ev-stat {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .lp-ev-stat:last-child {
+    border-bottom: none;
+  }
+
+  .lp-ev-panel {
+    padding: 14px;
+    overflow-x: auto;
+  }
+
+  .lp-night-toggle {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+
+  .lp-night-toggle strong {
+    font-size: 13px;
+  }
+
+  .lp-night-toggle small {
+    font-size: 11.5px;
+  }
+
+  .lp-final-band {
+    padding: 48px 0;
+  }
+
   .lp-final-card {
-    padding: 36px 20px;
+    padding: 32px 18px;
+    border-radius: 14px;
+  }
+
+  .lp-final-btns {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .lp-btn-white,
+  .lp-btn-dark-outline {
+    width: 100%;
+  }
+
+  .lp-footer-links {
+    gap: 10px 14px;
+  }
+}
+
+@media (max-width: 420px) {
+  .lp-wrap {
+    padding-inline: 12px;
+  }
+
+  .lp-brand {
+    gap: 7px;
+  }
+
+  .lp-brand-badge {
+    width: 27px;
+    height: 27px;
+  }
+
+  .lp-brand-name strong {
+    font-size: 13.5px;
+  }
+
+  .lp-brand-name small {
+    display: none;
+  }
+
+  .lp-topbar-actions {
+    gap: 5px;
+  }
+
+  .lp-theme-btn {
+    padding: 5px 7px;
+    font-size: 11.5px;
+  }
+
+  .lp-btn-nav {
+    padding: 5px 8px;
+    font-size: 11.5px;
+  }
+
+  .lp-menu-toggle {
+    width: 30px;
+    height: 30px;
+  }
+
+  .lp-stage-tabs {
+    grid-template-columns: 1fr;
+  }
+
+  .lp-float-badge {
+    display: none;
+  }
+}
+
+@media (max-width: 360px) {
+  .lp-mobile-drawer-actions {
+    grid-template-columns: 1fr;
   }
 }
 </style>

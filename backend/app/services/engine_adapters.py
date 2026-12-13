@@ -18,6 +18,7 @@ from typing import Any
 from PIL import Image as PILImage
 
 from app.config import REPO_ROOT, settings
+from app.services.model_assets import ensure_yolo_checkpoint
 
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
@@ -57,10 +58,7 @@ def resolve_weights_path(model_version: str | None = None) -> Path:
         candidate = Path(model_version)
         if candidate.is_file():
             return candidate
-        repo_candidate = REPO_ROOT / model_version
-        if repo_candidate.is_file():
-            return repo_candidate
-    return settings.yolo_weights_path
+    return ensure_yolo_checkpoint()
 
 
 def _release_cuda_cache() -> None:
@@ -222,9 +220,8 @@ def run_repair_tool(
                 clean_map[k]
                 for k in sorted(clean_map.keys(), key=int)
             ]
-            dino_path = settings.dino_model_path or "__missing_dino_model_path__"
             adapter = GroundingDINOAdapter(
-                model_path=dino_path,
+                model_id=settings.dino_model_id,
                 class_prompts=prompts,
                 device=dino_device,
             )

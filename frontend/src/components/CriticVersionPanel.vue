@@ -117,8 +117,8 @@ function actionBadgeClass(action: string): string {
 
     <div class="subpanel" style="margin-bottom: 14px">
       <h4 style="margin: 0 0 8px; font-size: 13px">Kích hoạt học lại Critic (<code>POST /al/train</code>)</h4>
-      <form class="form-row" style="margin-bottom: 0" @submit.prevent="handleTriggerTrain">
-        <div class="field" style="min-width: 210px">
+      <form class="critic-train-form" @submit.prevent="handleTriggerTrain">
+        <div class="field field-train-scope">
           <label for="al-train-scope">Phạm vi dữ liệu phản hồi VERIFIED</label>
           <select id="al-train-scope" v-model="trainScope" :disabled="training">
             <option value="selected">Batch đang chọn (loại split=test)</option>
@@ -126,7 +126,7 @@ function actionBadgeClass(action: string): string {
           </select>
         </div>
 
-        <div class="field" style="width: 115px">
+        <div class="field field-train-num">
           <label for="al-train-b">Cal Budget B</label>
           <input
             id="al-train-b"
@@ -138,19 +138,19 @@ function actionBadgeClass(action: string): string {
           />
         </div>
 
-        <div class="field" style="width: 105px">
+        <div class="field field-train-num">
           <label for="al-train-seed">Cal Seed</label>
           <input id="al-train-seed" v-model.number="calSeed" type="number" :disabled="training" />
         </div>
 
-        <div class="field" style="width: 150px">
+        <div class="field field-train-actor">
           <label for="al-train-actor">Người thực hiện</label>
           <input id="al-train-actor" v-model="trainActor" type="text" :disabled="training" />
         </div>
 
         <button
           type="submit"
-          class="btn btn-primary"
+          class="btn btn-primary critic-train-btn"
           :disabled="training"
           data-testid="trigger-al-train-btn"
         >
@@ -195,12 +195,12 @@ function actionBadgeClass(action: string): string {
       <div v-if="rollbackError" class="alert-error" style="margin-bottom: 8px">
         {{ rollbackError }}
       </div>
-      <div class="form-row" style="margin-bottom: 0">
-        <div class="field" style="width: 150px">
+      <div class="rollback-form-row">
+        <div class="field field-rb-actor">
           <label for="rb-actor">Quản trị viên (actor)</label>
           <input id="rb-actor" v-model="rollbackActor" type="text" data-testid="rollback-actor-input" />
         </div>
-        <div class="field" style="flex: 1 1 240px">
+        <div class="field field-rb-reason">
           <label for="rb-reason">Lý do rollback (bắt buộc)</label>
           <input
             id="rb-reason"
@@ -210,15 +210,17 @@ function actionBadgeClass(action: string): string {
             data-testid="rollback-reason-input"
           />
         </div>
-        <button type="button" class="btn btn-sm" @click="cancelRollback">Hủy</button>
-        <button
-          type="button"
-          class="btn btn-sm btn-danger"
-          data-testid="confirm-rollback-btn"
-          @click="confirmRollback"
-        >
-          Xác nhận Rollback
-        </button>
+        <div class="rollback-actions">
+          <button type="button" class="btn btn-sm" @click="cancelRollback">Hủy</button>
+          <button
+            type="button"
+            class="btn btn-sm btn-danger"
+            data-testid="confirm-rollback-btn"
+            @click="confirmRollback"
+          >
+            Xác nhận Rollback
+          </button>
+        </div>
       </div>
     </div>
 
@@ -344,6 +346,63 @@ function actionBadgeClass(action: string): string {
   border-radius: var(--radius-sm);
   padding: 12px 14px;
   margin-bottom: 14px;
+}
+
+.critic-train-form,
+.rollback-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.field-train-scope {
+  flex: 1.2 1 220px;
+}
+
+.field-train-num {
+  flex: 0 1 115px;
+  min-width: 100px;
+}
+
+.field-train-actor,
+.field-rb-actor {
+  flex: 0 1 160px;
+  min-width: 130px;
+}
+
+.field-rb-reason {
+  flex: 1 1 240px;
+}
+
+.rollback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .field-train-scope,
+  .field-train-actor,
+  .field-rb-actor,
+  .field-rb-reason {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .field-train-num {
+    flex: 1 1 calc(50% - 6px);
+    min-width: 0;
+  }
+
+  .critic-train-btn,
+  .rollback-actions {
+    width: 100%;
+  }
+
+  .rollback-actions > .btn {
+    flex: 1 1 auto;
+  }
 }
 </style>
 

@@ -196,7 +196,7 @@ function qualityBadgeClass(q: string): string {
         </select>
       </div>
 
-      <span class="muted" style="font-size: 12px; margin-left: auto">
+      <span class="muted filter-count">
         Hiển thị <strong>{{ filteredItems.length }}</strong> / {{ items.length }} ảnh
       </span>
     </div>
@@ -264,7 +264,7 @@ function qualityBadgeClass(q: string): string {
               </div>
             </td>
 
-            <td style="max-width: 280px">
+            <td class="reasons-cell">
               <div v-if="item.reasons.length > 0" class="reasons-list">
                 <span v-for="(reason, idx) in item.reasons" :key="idx" class="reason-pill">
                   {{ reason }}
@@ -357,7 +357,22 @@ function qualityBadgeClass(q: string): string {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  min-width: 190px;
+  flex: 0 1 210px;
+  min-width: 170px;
+}
+
+.filter-group select {
+  width: 100%;
+}
+
+.filter-count {
+  font-size: 12px;
+  margin-left: auto;
+}
+
+.reasons-cell {
+  min-width: 210px;
+  max-width: 300px;
 }
 
 .filter-group label {
@@ -417,6 +432,18 @@ function qualityBadgeClass(q: string): string {
   color: var(--warn);
   font-size: 11px;
   font-weight: 500;
+}
+
+@media (max-width: 640px) {
+  .filter-group {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .filter-count {
+    margin-left: 0;
+    width: 100%;
+  }
 }
 </style>
 

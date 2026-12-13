@@ -8,20 +8,16 @@ from typing import Any, Sequence
 
 
 class GroundingDINOAdapter:
-    """Thin optional Transformers adapter configured with explicit model assets.
+    """Transformers adapter that downloads and caches model assets from Hugging Face."""
 
-    Network model downloads are intentionally disabled. Supply a local model
-    directory and class prompts; missing dependencies/assets return unavailable.
-    """
-
-    def __init__(self, model_path: str | Path, class_prompts: Sequence[str], *, device: str = "cpu") -> None:
-        self.model_path = Path(model_path)
+    def __init__(self, model_id: str, class_prompts: Sequence[str], *, device: str = "cpu") -> None:
+        self.model_id = str(model_id)
         self.class_prompts = tuple(class_prompts)
         self.device = device
 
     def predict(self, image_path: str | Path) -> dict[str, Any]:
         started = time.perf_counter()
-        if not self.model_path.exists():
+        if Path(self.model_id).is_absolute() and not Path(self.model_id).exists():
             return self._unavailable("local Grounding DINO model path is missing", started)
         if not self.class_prompts:
             return self._unavailable("class prompts are empty", started)
@@ -29,10 +25,8 @@ class GroundingDINOAdapter:
             import torch
             from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor
             from PIL import Image
-            processor = AutoProcessor.from_pretrained(str(self.model_path), local_files_only=True)
-            model = AutoModelForZeroShotObjectDetection.from_pretrained(
-                str(self.model_path), local_files_only=True
-            ).to(self.device)
+            processor = AutoProcessor.from_pretrained(self.model_id)
+            model = AutoModelForZeroShotObjectDetection.from_pretrained(self.model_id).to(self.device)
             image = Image.open(image_path).convert("RGB")
             inputs = processor(images=image, text=[list(self.class_prompts)], return_tensors="pt").to(self.device)
             with torch.inference_mode():

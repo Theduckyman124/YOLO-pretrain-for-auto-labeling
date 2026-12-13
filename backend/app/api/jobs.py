@@ -110,7 +110,14 @@ def cancel_job(job_id: uuid.UUID, db: Session = Depends(get_db)) -> JobRead:
         return JobRead.model_validate(job)
     job.status = "CANCELLED"
     for item in repo.list_job_items(job_id=job_id):
-        if item.state in ("CREATED", "VALIDATED", "DETECTING", "CRITIQUING", "ROUTING"):
+        if item.state in (
+            "CREATED",
+            "VALIDATED",
+            "DETECTING",
+            "CRITIQUING",
+            "ROUTING",
+            "REPAIRING",
+        ):
             item.state = "CANCELLED"
     db.commit()
     db.refresh(job)
@@ -130,7 +137,14 @@ def retry_job(job_id: uuid.UUID, db: Session = Depends(get_db)) -> JobRead:
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found")
     for item in repo.list_job_items(job_id=job_id):
-        if item.state in ("FAILED", "CANCELLED"):
+        if item.state in (
+            "FAILED",
+            "CANCELLED",
+            "DETECTING",
+            "CRITIQUING",
+            "ROUTING",
+            "REPAIRING",
+        ):
             item.state = "VALIDATED"
             item.retry_count += 1
             item.error_message = None

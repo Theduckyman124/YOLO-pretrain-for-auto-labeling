@@ -76,7 +76,7 @@ function handleAction(complete: boolean): void {
           <strong>{{ apiError.title }}</strong>
           <p style="margin: 4px 0 0; font-size: 12.5px">{{ apiError.message }}</p>
         </div>
-        <div style="display: flex; gap: 6px">
+        <div style="display: flex; gap: 6px; flex-wrap: wrap">
           <button
             type="button"
             class="btn btn-sm btn-primary"
@@ -130,12 +130,12 @@ function handleAction(complete: boolean): void {
       </span>
     </label>
 
-    <div class="form-row" style="margin-bottom: 12px">
-      <div class="field" style="width: 190px">
+    <div class="form-row review-form-row" style="margin-bottom: 12px">
+      <div class="field field-reviewer">
         <label for="reviewer-name">Người kiểm duyệt</label>
         <input id="reviewer-name" v-model="reviewer" type="text" :disabled="submitting" />
       </div>
-      <div class="field" style="flex: 1 1 240px">
+      <div class="field field-notes">
         <label for="review-notes">Ghi chú sửa nhãn (tùy chọn)</label>
         <input
           id="review-notes"
@@ -145,7 +145,7 @@ function handleAction(complete: boolean): void {
           :disabled="submitting"
         />
       </div>
-      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+      <div class="review-submit-actions">
         <button
           type="button"
           class="btn"
@@ -236,5 +236,37 @@ function handleAction(complete: boolean): void {
   gap: 8px;
   padding-top: 10px;
   border-top: 1px solid var(--border);
+}
+
+.field-reviewer {
+  flex: 0 1 190px;
+  min-width: 150px;
+}
+
+.field-notes {
+  flex: 1 1 240px;
+}
+
+.review-submit-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .field-reviewer,
+  .field-notes {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .review-submit-actions {
+    width: 100%;
+  }
+
+  .review-submit-actions > .btn {
+    flex: 1 1 100%;
+    width: 100%;
+  }
 }
 </style>

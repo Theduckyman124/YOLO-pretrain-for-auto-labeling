@@ -8,17 +8,22 @@ Hệ thống hỗ trợ tự động gán nhãn vật thể giao thông BDD100K 
 
 ### Điều kiện chuẩn bị
 1. Cài sẵn **Docker Desktop** (đang chạy).
-2. Đặt file trọng số YOLO tại thư mục gốc repo: `./best-mvp.pt`.
-3. *(Tùy chọn cho Grounding DINO local)* Tải model `IDEA-Research/grounding-dino-tiny` vào `./weights/grounding-dino-tiny/` *(nếu bỏ qua, DINO tự động fallback `unavailable` → `REVIEW_REQUIRED` an toàn)*.
+2. Tạo file `.env` từ `.env.example` và kiểm tra `YOLO_WEIGHTS_DRIVE_ID` trỏ tới checkpoint YOLO được chia sẻ từ Google Drive.
+3. Grounding DINO được tải tự động từ Hugging Face khi chạy lần đầu. Checkpoint được lưu trong volume Docker `m24_model_cache`, bên ngoài source code.
 
 ### Khởi chạy (Windows PowerShell — từ thư mục gốc dự án)
 ```powershell
+# Chỉ cần làm một lần: tạo cấu hình local (chứa Drive File ID, không chứa checkpoint)
+Copy-Item .env.example .env
+
 # Cách 1 (khuyên dùng — tự phát hiện nếu cổng 5432 bận và tự đổi sang 5433):
 .\scripts\run_docker.ps1 -Rebuild
 
 # Hoặc Cách 2 (dùng thẳng docker compose):
 docker compose up -d --build
 ```
+
+YOLO tải xuống lười (khi inference đầu tiên cần model); file phải được chia sẻ để tài khoản chạy Docker có thể tải bằng File ID. Grounding DINO dùng repository ID `IDEA-Research/grounding-dino-tiny`; lần đầu cần truy cập Hugging Face.
 
 Sau khi cả 4 container (`m24_postgres`, `m24_minio`, `m24_backend`, `m24_frontend`) chuyển trạng thái **`healthy`**, truy cập trực tiếp:
 - **Frontend Web App (Vue 3):** http://localhost:5174

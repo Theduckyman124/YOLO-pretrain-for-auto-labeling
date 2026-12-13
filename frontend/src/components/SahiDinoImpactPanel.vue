@@ -258,7 +258,7 @@ const isDinoUnavailable = computed(
 
 .impact-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: 12px;
 }
 
@@ -270,6 +270,7 @@ const isDinoUnavailable = computed(
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
 }
 
 .impact-sahi {
@@ -286,6 +287,7 @@ const isDinoUnavailable = computed(
 
 .impact-top {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 8px;

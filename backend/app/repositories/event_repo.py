@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import ActionEvent, ReviewEvent
+from app.db.models import ActionEvent, Image, ReviewEvent
 
 
 class EventRepository:
@@ -25,6 +25,18 @@ class EventRepository:
             select(ActionEvent)
             .where(ActionEvent.image_id == image_id)
             .order_by(ActionEvent.step_index.asc(), ActionEvent.created_at.asc())
+        )
+        return self.db.scalars(stmt).all()
+
+    def list_trace_for_dataset(
+        self, dataset_id: uuid.UUID, limit: int = 300
+    ) -> Sequence[ActionEvent]:
+        stmt = (
+            select(ActionEvent)
+            .join(Image, ActionEvent.image_id == Image.id)
+            .where(Image.dataset_id == dataset_id)
+            .order_by(ActionEvent.created_at.desc(), ActionEvent.step_index.desc())
+            .limit(limit)
         )
         return self.db.scalars(stmt).all()
 

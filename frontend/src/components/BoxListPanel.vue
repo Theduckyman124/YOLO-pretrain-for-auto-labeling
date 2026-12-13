@@ -187,6 +187,11 @@ function diffBadgeClass(box: BoxXYXY): string {
 </template>
 
 <style scoped>
+.panel {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .flags-row {
   display: flex;
   flex-wrap: wrap;

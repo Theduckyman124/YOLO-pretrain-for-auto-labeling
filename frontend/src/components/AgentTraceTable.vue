@@ -4,6 +4,8 @@ import type { ActionEvent, OrchestratorAction, RiskBucket } from '@/types/api'
 
 const props = defineProps<{
   events: ActionEvent[]
+  datasetName?: string
+  loading?: boolean
 }>()
 
 const actionFilter = ref<'ALL' | OrchestratorAction>('ALL')
@@ -40,7 +42,12 @@ function statusBadgeClass(status: ActionEvent['status']): string {
   <section class="card" data-testid="agent-trace-table">
     <div class="card-header">
       <div>
-        <h3 style="margin-bottom: 3px">Agent Trace — Nhật ký Điều phối (<code>ActionEvent</code>)</h3>
+        <h3 style="margin-bottom: 3px">
+          Agent Trace — Nhật ký Điều phối (<code>ActionEvent</code>)
+          <span v-if="datasetName" class="badge badge-info" style="margin-left: 6px">
+            {{ datasetName }} · {{ filteredEvents.length }} sự kiện
+          </span>
+        </h3>
         <span class="muted" style="font-size: 12.5px">
           Theo dõi quyết định của Orchestrator theo <code>risk_bucket</code>, điểm utility, ngân sách
           <code>budget_ms</code> và fallback an toàn khi công cụ <code>unavailable</code>.
@@ -67,7 +74,11 @@ function statusBadgeClass(status: ActionEvent['status']): string {
       </div>
     </div>
 
-    <div v-if="filteredEvents.length === 0" class="muted" style="padding: 12px 0; font-size: 13px">
+    <div v-if="loading" class="muted" style="padding: 12px 0; font-size: 13px">
+      Đang tải nhật ký điều phối của batch...
+    </div>
+
+    <div v-else-if="filteredEvents.length === 0" class="muted" style="padding: 12px 0; font-size: 13px">
       Không có sự kiện điều phối nào khớp bộ lọc.
     </div>
 
@@ -112,7 +123,7 @@ function statusBadgeClass(status: ActionEvent['status']): string {
                 {{ ev.status }}
               </span>
             </td>
-            <td style="max-width: 320px; font-size: 12.5px">
+            <td class="trace-reason-cell">
               {{ ev.reason }}
             </td>
           </tr>
@@ -127,6 +138,27 @@ function statusBadgeClass(status: ActionEvent['status']): string {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.trace-filters select {
+  min-width: 145px;
+}
+
+.trace-reason-cell {
+  min-width: 200px;
+  max-width: 340px;
+  font-size: 12.5px;
+}
+
+@media (max-width: 640px) {
+  .trace-filters {
+    width: 100%;
+  }
+
+  .trace-filters select {
+    flex: 1 1 130px;
+    min-width: 0;
+  }
 }
 </style>
 

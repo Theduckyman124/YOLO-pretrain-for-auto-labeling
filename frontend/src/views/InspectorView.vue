@@ -294,7 +294,7 @@ onMounted(() => {
       />
 
       <div class="inspector-grid">
-        <div>
+        <div class="inspector-canvas-col">
           <div v-if="viewMode === 'side_by_side' && baselineVersion && activeVersion" class="grid-2">
             <AnnotationCanvas
               :image-url="activeImage.image_url"
@@ -491,15 +491,20 @@ onMounted(() => {
 }
 
 .filmstrip {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  display: flex;
+  flex-wrap: nowrap;
   gap: 10px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
   margin-top: 12px;
-  padding-top: 12px;
+  padding: 12px 0 6px;
   border-top: 1px solid var(--border);
 }
 
 .thumb-card {
+  flex: 0 0 184px;
+  scroll-snap-align: start;
   text-align: left;
   padding: 6px;
   border-radius: var(--radius);
@@ -568,9 +573,13 @@ onMounted(() => {
 
 .inspector-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(340px, 1fr);
+  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
   gap: 16px;
   align-items: start;
+}
+
+.inspector-canvas-col {
+  min-width: 0;
 }
 
 .curtain-shell {
@@ -598,6 +607,12 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
+}
+
+.slider-control input[type='range'] {
+  width: 130px;
+  max-width: 100%;
 }
 
 .curtain-stage {
@@ -638,9 +653,24 @@ onMounted(() => {
   font-weight: 600;
 }
 
-@media (max-width: 1060px) {
+@media (max-width: 1180px) {
   .inspector-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .thumb-card {
+    flex: 0 0 152px;
+  }
+
+  .slider-control {
+    width: 100%;
+  }
+
+  .slider-control input[type='range'] {
+    flex: 1;
+    width: auto;
   }
 }
 </style>

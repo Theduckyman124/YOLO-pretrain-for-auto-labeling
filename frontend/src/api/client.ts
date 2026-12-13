@@ -424,13 +424,13 @@ function mapAnnotationVersion(raw: RawAnnotationVersionRead): AnnotationVersion 
     })),
     diff_summary: hasDiff
       ? {
-          base_version_tag:
-            typeof ds.base_version_tag === 'string' ? ds.base_version_tag : 'v0',
-          added: Number(ds.added ?? 0),
-          modified: Number(ds.modified ?? 0),
-          kept: Number(ds.kept ?? 0),
-          removed: Number(ds.removed ?? 0),
-        }
+        base_version_tag:
+          typeof ds.base_version_tag === 'string' ? ds.base_version_tag : 'v0',
+        added: Number(ds.added ?? 0),
+        modified: Number(ds.modified ?? 0),
+        kept: Number(ds.kept ?? 0),
+        removed: Number(ds.removed ?? 0),
+      }
       : null,
     created_at: raw.created_at,
   }
@@ -673,6 +673,34 @@ export function setMockMode(enabled: boolean): void {
 // ---------------------------------------------------------------------------
 // Real FastAPI Backend Client (22 endpoints in contracts/api_contract.md)
 // ---------------------------------------------------------------------------
+const UPLOAD_CHUNK_MAX_FILES = 10
+const UPLOAD_CHUNK_MAX_BYTES = 15 * 1024 * 1024 // Keep each request well under Cloudflare 100MB/100s limits
+const UPLOAD_CHUNK_TIMEOUT_MS = 180000
+
+function chunkUploadFiles(files: File[]): File[][] {
+  if (files.length === 0) return []
+  const chunks: File[][] = []
+  let current: File[] = []
+  let currentBytes = 0
+
+  for (const file of files) {
+    const fileSize = file.size || 0
+    const wouldExceedCount = current.length >= UPLOAD_CHUNK_MAX_FILES
+    const wouldExceedBytes = current.length > 0 && currentBytes + fileSize > UPLOAD_CHUNK_MAX_BYTES
+    if (wouldExceedCount || wouldExceedBytes) {
+      chunks.push(current)
+      current = []
+      currentBytes = 0
+    }
+    current.push(file)
+    currentBytes += fileSize
+  }
+  if (current.length > 0) {
+    chunks.push(current)
+  }
+  return chunks
+}
+
 const realApiClient: M24ApiClient = {
   getHealth: async () => {
     const raw = await requestJson<RawHealthResponse>('/health')
@@ -710,20 +738,47 @@ const realApiClient: M24ApiClient = {
       }),
     })
 
-    // Step 2: Multipart upload images / ZIP (POST /datasets/{id}/upload -> 201)
-    const form = new FormData()
-    for (const file of payload.files) {
-      form.append('files', file, file.name)
+    // Step 2: Upload images / ZIP in small chunks so large batches never hit Cloudflare or browser timeouts
+    const chunks = chunkUploadFiles(payload.files)
+    let mergedUpload: RawDatasetUploadResponse | undefined
+    const allCorrupt: RawValidationEntry[] = []
+    const allDuplicates: RawValidationEntry[] = []
+    let totalUploaded = 0
+    let totalValidAdded = 0
+    let totalCorruptAdded = 0
+    let totalDupSkipped = 0
+
+    for (const chunk of chunks) {
+      const form = new FormData()
+      for (const file of chunk) {
+        form.append('files', file, file.name)
+      }
+      if (payload.source_group) {
+        form.append('source_group', payload.source_group)
+      }
+      const res = await requestJson<RawDatasetUploadResponse>(
+        `/datasets/${encodeURIComponent(created.id)}/upload`,
+        { method: 'POST', body: form },
+        UPLOAD_CHUNK_TIMEOUT_MS,
+      )
+      totalUploaded += res.uploaded_files
+      totalValidAdded += res.valid_images_added
+      totalCorruptAdded += res.corrupt_files_added
+      totalDupSkipped += res.duplicate_files_skipped
+      if (Array.isArray(res.corrupt_details)) allCorrupt.push(...res.corrupt_details)
+      if (Array.isArray(res.duplicate_details)) allDuplicates.push(...res.duplicate_details)
+      mergedUpload = {
+        ...res,
+        uploaded_files: totalUploaded,
+        valid_images_added: totalValidAdded,
+        corrupt_files_added: totalCorruptAdded,
+        duplicate_files_skipped: totalDupSkipped,
+        corrupt_details: allCorrupt,
+        duplicate_details: allDuplicates,
+      }
     }
-    if (payload.source_group) {
-      form.append('source_group', payload.source_group)
-    }
-    const uploadRes = await requestJson<RawDatasetUploadResponse>(
-      `/datasets/${encodeURIComponent(created.id)}/upload`,
-      { method: 'POST', body: form },
-      120000,
-    )
-    return mapDataset(created, uploadRes)
+
+    return mapDataset(created, mergedUpload)
   },
 
   listJobs: async () => {
@@ -847,18 +902,10 @@ const realApiClient: M24ApiClient = {
   },
 
   listActionEvents: async (datasetId: string) => {
-    const images = await requestJson<RawImageRead[]>(
-      `/datasets/${encodeURIComponent(datasetId)}/images?valid_only=true&limit=30&offset=0`,
-    )
-    const perImage = await Promise.all(
-      images.map((img) =>
-        requestJson<RawActionEventRead[]>(
-          `/images/${encodeURIComponent(img.id)}/trace`,
-        ).catch(() => [] as RawActionEventRead[]),
-      ),
-    )
-    return perImage
-      .flat()
+                          const raw = await requestJson<RawActionEventRead[]>(
+        `/datasets/${encodeURIComponent(datasetId)}/trace?limit=300`,
+      )
+    return raw
       .map(mapActionEvent)
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
   },

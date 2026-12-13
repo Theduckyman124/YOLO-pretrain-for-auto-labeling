@@ -10,7 +10,9 @@ from sqlalchemy.orm import Session
 from app.db.models import Dataset
 from app.db.session import get_db
 from app.repositories.dataset_repo import DatasetRepository
+from app.repositories.event_repo import EventRepository
 from app.schemas.common import (
+    ActionEventRead,
     DatasetCreate,
     DatasetRead,
     ImageRead,
@@ -125,3 +127,20 @@ def list_dataset_images(
         offset=offset,
     )
     return [ImageRead.model_validate(img) for img in images]
+
+
+@router.get(
+    "/{dataset_id}/trace",
+    response_model=list[ActionEventRead],
+    summary="Lấy lịch sử Agent Trace (ActionEvent) của cả Dataset trong 1 truy vấn",
+)
+def list_dataset_trace(
+    dataset_id: uuid.UUID,
+    limit: int = Query(default=300, ge=1, le=1000),
+    db: Session = Depends(get_db),
+) -> list[ActionEventRead]:
+    """Return recent ActionEvents across all images in a dataset without N+1 requests."""
+    if DatasetRepository(db).get_dataset(dataset_id) is None:
+        raise HTTPException(status_code=404, detail="Dataset not found")
+    events = EventRepository(db).list_trace_for_dataset(dataset_id, limit=limit)
+    return [ActionEventRead.model_validate(ev) for ev in events]

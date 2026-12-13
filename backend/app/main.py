@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import logging
+import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -21,6 +24,7 @@ from app.api import (
 )
 from app.config import settings
 from app.schemas.common import ErrorEnvelope
+from app.services.job_worker import resume_interrupted_jobs
 
 logging.basicConfig(
     level=getattr(logging, settings.log_level.upper(), logging.INFO),
@@ -91,10 +95,18 @@ OPENAPI_TAGS = [
 ]
 
 
+@asynccontextmanager
+async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
+    if not os.getenv("PYTEST_CURRENT_TEST") and os.getenv("DISABLE_JOB_AUTO_RESUME") != "1":
+        resume_interrupted_jobs()
+    yield
+
+
 def create_app() -> FastAPI:
     app = FastAPI(
         title=settings.app_name,
         version="0.2.0",
+        lifespan=_lifespan,
         description=(
             "REST API cho dự án **M24: Memory-Augmented Agentic AI for Self-Correcting "
             "Object Detection Annotation** (FastAPI + PostgreSQL 16).\n\n"
