@@ -91,8 +91,8 @@ function handleSubmit(): void {
       {{ localValidationError }}
     </div>
 
-    <form class="form-row" style="margin-bottom: 0" @submit.prevent="handleSubmit">
-      <div class="field" style="flex: 1 1 230px">
+    <form class="al-creator-form" @submit.prevent="handleSubmit">
+      <div class="field field-al-dataset">
         <label for="al-dataset-select">Batch ảnh (Dataset)</label>
         <select
           id="al-dataset-select"
@@ -108,7 +108,7 @@ function handleSubmit(): void {
         </select>
       </div>
 
-      <div class="field" style="width: 125px">
+      <div class="field field-al-num">
         <label for="al-budget-input">Ngân sách B</label>
         <input
           id="al-budget-input"
@@ -122,7 +122,7 @@ function handleSubmit(): void {
         />
       </div>
 
-      <div class="field" style="width: 120px">
+      <div class="field field-al-num">
         <label for="al-seed-input">Audit Seed</label>
         <input
           id="al-seed-input"
@@ -134,7 +134,7 @@ function handleSubmit(): void {
         />
       </div>
 
-      <div class="field" style="min-width: 190px">
+      <div class="field field-al-critic">
         <label for="al-critic-select">Phiên bản Critic</label>
         <select id="al-critic-select" v-model="criticOverride" :disabled="creating">
           <option value="">Mặc định active ({{ activeCriticVersion }})</option>
@@ -146,7 +146,7 @@ function handleSubmit(): void {
 
       <button
         type="submit"
-        class="btn btn-primary"
+        class="btn btn-primary al-create-btn"
         :disabled="creating || !selectedDatasetId || isTestSplit"
         data-testid="create-al-round-btn"
       >
@@ -155,4 +155,42 @@ function handleSubmit(): void {
     </form>
   </section>
 </template>
+
+<style scoped>
+.al-creator-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.field-al-dataset {
+  flex: 1.3 1 230px;
+}
+
+.field-al-num {
+  flex: 0 1 125px;
+  min-width: 105px;
+}
+
+.field-al-critic {
+  flex: 1 1 190px;
+}
+
+@media (max-width: 640px) {
+  .field-al-dataset,
+  .field-al-critic {
+    flex: 1 1 100%;
+  }
+
+  .field-al-num {
+    flex: 1 1 calc(50% - 6px);
+    min-width: 0;
+  }
+
+  .al-create-btn {
+    width: 100%;
+  }
+}
+</style>
 

@@ -276,7 +276,7 @@ onUnmounted(() => {
       role="alert"
       data-testid="al-api-error"
     >
-      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap">
         <div>
           <strong>{{ apiError.title }}:</strong> {{ apiError.message }}
         </div>
@@ -365,12 +365,25 @@ onUnmounted(() => {
 }
 
 .round-selector-controls select {
-  flex: 1 1 320px;
+  flex: 1 1 280px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .empty-rounds {
   padding: 28px 20px;
   text-align: center;
+}
+
+@media (max-width: 640px) {
+  .round-selector-controls select {
+    flex: 1 1 100%;
+  }
+
+  .round-selector-controls > .btn {
+    width: 100%;
+  }
 }
 </style>
 

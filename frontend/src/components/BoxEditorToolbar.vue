@@ -139,6 +139,12 @@ const emit = defineEmits<{
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+}
+
+.class-picker select {
+  min-width: 130px;
+  max-width: 100%;
 }
 
 .history-group {
@@ -151,6 +157,26 @@ const emit = defineEmits<{
   height: 10px;
   border-radius: 3px;
   flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .editor-toolbar {
+    padding: 10px 12px;
+  }
+
+  .mode-group,
+  .class-picker,
+  .toolbar-right {
+    width: 100%;
+  }
+
+  .mode-group > .btn {
+    flex: 1 1 auto;
+  }
+
+  .class-picker select {
+    flex: 1 1 140px;
+  }
 }
 </style>
 

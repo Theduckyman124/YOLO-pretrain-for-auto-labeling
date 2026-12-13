@@ -138,7 +138,7 @@ function handleJobUpdated(updated: Job): void {
 
 .results-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
   gap: 12px;
 }
 
@@ -180,9 +180,17 @@ function handleJobUpdated(updated: Job): void {
 
 .result-badges {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 6px;
+}
+
+@media (max-width: 560px) {
+  .results-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 155px), 1fr));
+    gap: 10px;
+  }
 }
 </style>
 

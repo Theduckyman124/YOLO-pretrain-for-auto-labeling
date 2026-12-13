@@ -99,7 +99,7 @@ function formatScoreWithStd(val: number | 'N/A' | null | undefined, std?: number
       class="missing-gt-box"
       data-testid="al-benchmark-missing-gt"
     >
-      <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px">
+      <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap">
         <span class="badge badge-provisional">Chưa kiểm tra</span>
         <strong>Chưa có kết quả Benchmark Active Learning trên tập <code>test</code> GT thật</strong>
       </div>
@@ -118,7 +118,7 @@ function formatScoreWithStd(val: number | 'N/A' | null | undefined, std?: number
           <span class="badge badge-neutral mono">split={{ rep.split }}</span>
           <span class="badge badge-neutral mono">B={{ rep.budgetB }} • pool={{ rep.poolSize }}</span>
           <span v-if="rep.isFixture" class="badge badge-danger">SYNTHETIC FIXTURE</span>
-          <span class="mono muted" style="font-size: 11px; margin-left: auto">{{ rep.createdAt }}</span>
+          <span class="mono muted report-time">{{ rep.createdAt }}</span>
         </div>
 
         <p v-if="rep.notes" class="muted" style="margin: 0 0 8px; font-size: 12px">
@@ -185,5 +185,17 @@ function formatScoreWithStd(val: number | 'N/A' | null | undefined, std?: number
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
+}
+
+.report-time {
+  font-size: 11px;
+  margin-left: auto;
+}
+
+@media (max-width: 640px) {
+  .report-time {
+    margin-left: 0;
+    width: 100%;
+  }
 }
 </style>

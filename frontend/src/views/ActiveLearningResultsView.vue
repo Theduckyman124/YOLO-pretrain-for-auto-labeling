@@ -145,7 +145,7 @@ onMounted(() => {
         </p>
       </div>
       <div class="page-actions">
-        <div class="field" style="min-width: 220px">
+        <div class="field">
           <label for="al-res-dataset-select">Lọc theo Batch ảnh</label>
           <select id="al-res-dataset-select" v-model="selectedDatasetId">
             <option value="">Tất cả Batch ảnh</option>

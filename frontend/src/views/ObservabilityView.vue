@@ -91,7 +91,7 @@ onMounted(() => {
       </div>
 
       <div class="page-actions">
-        <div class="field" style="min-width: 220px">
+        <div class="field obs-dataset-field">
           <label for="obs-dataset-select">Batch ảnh</label>
           <select id="obs-dataset-select" v-model="selectedDatasetId" :disabled="loading">
             <option v-if="datasets.length === 0" value="">Chưa có batch ảnh</option>

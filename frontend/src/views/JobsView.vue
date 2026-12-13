@@ -117,8 +117,8 @@ onMounted(() => {
         {{ errorMessage }}
       </div>
 
-      <form class="form-row" style="margin-bottom: 0" @submit.prevent="handleCreateJob">
-        <div class="field" style="flex: 1 1 260px">
+      <form class="job-create-form" @submit.prevent="handleCreateJob">
+        <div class="field field-job-dataset">
           <label for="job-dataset">Batch ảnh đã tải lên</label>
           <select id="job-dataset" v-model="selectedDatasetId" :disabled="creating || loading">
             <option v-for="ds in datasets" :key="ds.id" :value="ds.id">
@@ -127,7 +127,7 @@ onMounted(() => {
           </select>
         </div>
 
-        <div class="field" style="width: 125px">
+        <div class="field field-job-num">
           <label for="job-max-actions">max_actions</label>
           <input
             id="job-max-actions"
@@ -139,7 +139,7 @@ onMounted(() => {
           />
         </div>
 
-        <div class="field" style="width: 150px">
+        <div class="field field-job-num">
           <label for="job-budget-ms">budget_ms</label>
           <input
             id="job-budget-ms"
@@ -151,7 +151,7 @@ onMounted(() => {
           />
         </div>
 
-        <div class="field" style="width: 120px">
+        <div class="field field-job-num">
           <label for="job-audit-seed">audit_seed</label>
           <input
             id="job-audit-seed"
@@ -161,7 +161,7 @@ onMounted(() => {
           />
         </div>
 
-        <div class="field" style="width: 130px">
+        <div class="field field-job-num">
           <label for="job-audit-ratio">audit_ratio (0–1)</label>
           <input
             id="job-audit-ratio"
@@ -176,8 +176,7 @@ onMounted(() => {
 
         <button
           type="submit"
-          class="btn btn-primary"
-          style="padding: 9px 18px"
+          class="btn btn-primary job-submit-btn"
           data-testid="create-job-btn"
           :disabled="creating || !selectedDatasetId"
         >
@@ -190,7 +189,7 @@ onMounted(() => {
         <span class="badge badge-verified">Hợp lệ: {{ selectedDatasetDetail.valid_image_count }}</span>
         <span class="badge badge-danger">Lỗi: {{ selectedDatasetDetail.corrupt_count }}</span>
         <span class="badge badge-provisional">Trùng SHA-256: {{ selectedDatasetDetail.duplicate_count }}</span>
-        <span class="muted mono" style="font-size: 11.5px; margin-left: auto">
+        <span class="muted mono dataset-meta-id">
           {{ Object.keys(selectedDatasetDetail.class_map).length }} lớp • ID: {{ selectedDatasetDetail.id.slice(0, 12) }}
         </span>
       </div>
@@ -262,6 +261,26 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.job-create-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.field-job-dataset {
+  flex: 1 1 260px;
+}
+
+.field-job-num {
+  flex: 0 1 130px;
+  min-width: 110px;
+}
+
+.job-submit-btn {
+  padding: 8px 18px;
+}
+
 .row-active {
   background: var(--primary-soft) !important;
 }
@@ -274,5 +293,30 @@ onMounted(() => {
   margin-top: 12px;
   padding-top: 12px;
   border-top: 1px solid var(--border);
+}
+
+.dataset-meta-id {
+  font-size: 11.5px;
+  margin-left: auto;
+}
+
+@media (max-width: 640px) {
+  .field-job-dataset {
+    flex: 1 1 100%;
+  }
+
+  .field-job-num {
+    flex: 1 1 calc(50% - 6px);
+    min-width: 0;
+  }
+
+  .job-submit-btn {
+    width: 100%;
+  }
+
+  .dataset-meta-id {
+    margin-left: 0;
+    width: 100%;
+  }
 }
 </style>

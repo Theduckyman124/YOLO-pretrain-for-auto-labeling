@@ -507,7 +507,7 @@ onUnmounted(() => {
 
 .stepper {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
   gap: 8px;
   margin-bottom: 16px;
 }
@@ -639,7 +639,7 @@ onUnmounted(() => {
 
 .telemetry-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
   gap: 10px;
 }
 
@@ -651,6 +651,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
 }
 
 .tele-label {
@@ -664,5 +665,21 @@ onUnmounted(() => {
 .tele-tile strong {
   font-size: 14px;
   color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .step-item {
+    padding: 6px 8px;
+    font-size: 11.5px;
+  }
+
+  .tele-tile {
+    padding: 9px 10px;
+  }
+
+  .tele-tile strong {
+    font-size: 13px;
+  }
 }
 </style>

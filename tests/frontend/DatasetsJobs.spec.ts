@@ -42,6 +42,87 @@ describe('A2-01 / A2-02: Layout Mock Banner, Dataset Upload & Job Polling', () =
     expect(document.documentElement.getAttribute('data-theme')).toBe('light')
     await wrapper.find('[data-testid="toggle-theme-btn"]').trigger('click')
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+    wrapper.unmount()
+  })
+
+  it('toggles collapsible sidebar on desktop and off-canvas drawer on compact viewports', async () => {
+    window.localStorage.removeItem('m24-sidebar-collapsed')
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push('/upload')
+    await router.isReady()
+
+    // Desktop viewport (> 1024px)
+    const desktopWrapper = mount(AppLayout, {
+      global: { plugins: [router] },
+      slots: { default: '<div>content</div>' },
+    })
+    await flushPromises()
+
+    const toggleBtn = desktopWrapper.find('[data-testid="sidebar-toggle-btn"]')
+    expect(toggleBtn.exists()).toBe(true)
+    expect(desktopWrapper.find('aside.sidebar').classes()).not.toContain('collapsed')
+    expect(toggleBtn.attributes('aria-expanded')).toBe('true')
+
+    await toggleBtn.trigger('click')
+    expect(desktopWrapper.find('aside.sidebar').classes()).toContain('collapsed')
+    expect(toggleBtn.attributes('aria-expanded')).toBe('false')
+    expect(window.localStorage.getItem('m24-sidebar-collapsed')).toBe('1')
+
+    await toggleBtn.trigger('click')
+    expect(desktopWrapper.find('aside.sidebar').classes()).not.toContain('collapsed')
+    expect(window.localStorage.getItem('m24-sidebar-collapsed')).toBe('0')
+    desktopWrapper.unmount()
+
+    // Compact / mobile viewport (<= 1024px)
+    const originalMatchMedia = window.matchMedia
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: query.includes('max-width: 1024px'),
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    })
+
+    try {
+      const mobileWrapper = mount(AppLayout, {
+        global: { plugins: [router] },
+        slots: { default: '<div>mobile content</div>' },
+      })
+      await flushPromises()
+
+      expect(mobileWrapper.find('aside.sidebar').classes()).not.toContain('open')
+      expect(mobileWrapper.find('[data-testid="sidebar-backdrop"]').exists()).toBe(false)
+
+      await mobileWrapper.find('[data-testid="sidebar-toggle-btn"]').trigger('click')
+      expect(mobileWrapper.find('aside.sidebar').classes()).toContain('open')
+      expect(mobileWrapper.find('[data-testid="sidebar-backdrop"]').exists()).toBe(true)
+
+      await mobileWrapper.find('[data-testid="sidebar-backdrop"]').trigger('click')
+      expect(mobileWrapper.find('aside.sidebar').classes()).not.toContain('open')
+
+      await mobileWrapper.find('[data-testid="sidebar-toggle-btn"]').trigger('click')
+      expect(mobileWrapper.find('aside.sidebar').classes()).toContain('open')
+
+      // Route change auto-closes mobile drawer
+      await router.push('/jobs')
+      await flushPromises()
+      expect(mobileWrapper.find('aside.sidebar').classes()).not.toContain('open')
+
+      mobileWrapper.unmount()
+    } finally {
+      Object.defineProperty(window, 'matchMedia', {
+        writable: true,
+        configurable: true,
+        value: originalMatchMedia,
+      })
+    }
   })
 
   it('validates missing files before submitting dataset upload', async () => {

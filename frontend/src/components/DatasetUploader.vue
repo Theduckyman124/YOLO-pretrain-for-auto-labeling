@@ -337,7 +337,7 @@ onUnmounted(() => {
       </div>
 
       <div class="action-bar">
-        <div class="field" style="flex: 1 1 240px">
+        <div class="field field-batch-name">
           <label for="dataset-name">Tên đợt gán nhãn (Batch)</label>
           <input
             id="dataset-name"
@@ -348,7 +348,7 @@ onUnmounted(() => {
           />
         </div>
 
-        <div class="field" style="width: 120px">
+        <div class="field field-num-sm">
           <label for="upload-max-actions">max_actions</label>
           <input
             id="upload-max-actions"
@@ -360,7 +360,7 @@ onUnmounted(() => {
           />
         </div>
 
-        <div class="field" style="width: 145px">
+        <div class="field field-num-md">
           <label for="upload-budget-ms">budget_ms</label>
           <input
             id="upload-budget-ms"
@@ -375,8 +375,7 @@ onUnmounted(() => {
         <div class="submit-actions">
           <button
             type="submit"
-            class="btn btn-primary"
-            style="padding: 10px 20px"
+            class="btn btn-primary submit-btn-main"
             data-testid="upload-submit-btn"
             :disabled="submitting"
           >
@@ -391,8 +390,7 @@ onUnmounted(() => {
           <button
             v-if="autoStartJob"
             type="button"
-            class="btn"
-            style="padding: 10px 14px"
+            class="btn submit-btn-alt"
             data-testid="upload-validate-only-btn"
             :disabled="submitting"
             @click="runUpload(false)"
@@ -404,7 +402,7 @@ onUnmounted(() => {
 
       <div v-if="showAdvanced" class="advanced-box">
         <div class="form-row">
-          <div class="field" style="width: 240px">
+          <div class="field field-split">
             <label for="dataset-split">Split (theo chuẩn Backend)</label>
             <select id="dataset-split" v-model="split" :disabled="submitting">
               <option value="train">train (mặc định)</option>
@@ -414,11 +412,11 @@ onUnmounted(() => {
               <option value="unassigned">unassigned</option>
             </select>
           </div>
-          <div class="field" style="width: 120px">
+          <div class="field field-num-sm">
             <label for="upload-audit-seed">audit_seed</label>
             <input id="upload-audit-seed" v-model.number="auditSeed" type="number" :disabled="submitting" />
           </div>
-          <div class="field" style="width: 130px">
+          <div class="field field-num-md">
             <label for="upload-audit-ratio">audit_ratio (0–1)</label>
             <input
               id="upload-audit-ratio"
@@ -575,6 +573,7 @@ onUnmounted(() => {
 
 .preview-bar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 10px;
@@ -584,7 +583,7 @@ onUnmounted(() => {
 
 .preview-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 135px), 1fr));
   gap: 10px;
 }
 
@@ -676,14 +675,69 @@ onUnmounted(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 14px;
+  gap: 12px;
   margin-top: 16px;
+}
+
+.field-batch-name {
+  flex: 1 1 240px;
+}
+
+.field-split {
+  flex: 1 1 220px;
+  max-width: 260px;
+}
+
+.field-num-sm {
+  flex: 0 1 120px;
+  min-width: 100px;
+}
+
+.field-num-md {
+  flex: 0 1 140px;
+  min-width: 115px;
 }
 
 .submit-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.submit-btn-main {
+  padding: 9px 18px;
+}
+
+.submit-btn-alt {
+  padding: 9px 14px;
+}
+
+@media (max-width: 640px) {
+  .dropzone {
+    padding: 18px 14px;
+  }
+
+  .field-batch-name,
+  .field-split {
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
+
+  .field-num-sm,
+  .field-num-md {
+    flex: 1 1 calc(50% - 6px);
+    min-width: 0;
+  }
+
+  .submit-actions {
+    width: 100%;
+  }
+
+  .submit-btn-main,
+  .submit-btn-alt {
+    flex: 1 1 100%;
+    width: 100%;
+  }
 }
 
 .advanced-box {

@@ -556,9 +556,23 @@ onUnmounted(() => {
 
 .canvas-wrapper.fullscreen .stage {
   flex: 1;
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.canvas-wrapper.fullscreen .stage-frame {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.canvas-wrapper.fullscreen .stage-image {
+  max-height: calc(100dvh - 140px);
+  width: auto;
+  max-width: 100%;
+  height: auto;
 }
 
 .canvas-chrome {
@@ -580,6 +594,11 @@ onUnmounted(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+}
+
+.chrome-left strong {
+  overflow-wrap: anywhere;
 }
 
 .zoom-controls {
@@ -738,5 +757,38 @@ onUnmounted(() => {
   width: 10px;
   height: 10px;
   border-radius: 3px;
+}
+
+@media (max-width: 640px) {
+  .canvas-wrapper.fullscreen {
+    inset: 8px;
+  }
+
+  .canvas-wrapper.fullscreen .stage-image {
+    max-height: calc(100dvh - 170px);
+  }
+
+  .canvas-chrome {
+    padding: 7px 10px;
+    gap: 6px;
+  }
+
+  .chrome-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .hud-btn {
+    padding: 3px 7px;
+  }
+
+  .canvas-legend {
+    padding: 7px 10px;
+    gap: 6px;
+  }
+
+  .legend-group {
+    gap: 8px 10px;
+  }
 }
 </style>

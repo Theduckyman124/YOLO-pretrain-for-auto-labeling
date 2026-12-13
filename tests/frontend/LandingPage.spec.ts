@@ -50,6 +50,13 @@ describe('Landing Page Marketing View & Standalone Shell Routing', () => {
     await wrapper.find('[data-testid="landing-theme-toggle"]').trigger('click')
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
 
+    // Collapsible mobile navigation menu opens and closes cleanly
+    expect(wrapper.find('[data-testid="landing-mobile-menu"]').exists()).toBe(false)
+    await wrapper.find('[data-testid="landing-menu-toggle"]').trigger('click')
+    expect(wrapper.find('[data-testid="landing-mobile-menu"]').exists()).toBe(true)
+    await wrapper.find('[data-testid="landing-menu-toggle"]').trigger('click')
+    expect(wrapper.find('[data-testid="landing-mobile-menu"]').exists()).toBe(false)
+
     // Navigating to "/upload" mounts AppLayout sidebar normally
     await router.push('/upload')
     await flushPromises()

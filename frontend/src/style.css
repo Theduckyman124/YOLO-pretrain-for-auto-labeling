@@ -132,6 +132,12 @@
   box-sizing: border-box;
 }
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 body {
   margin: 0;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -174,6 +180,16 @@ textarea {
   transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
+.field input:not([type='checkbox']):not([type='radio']):not([type='range']),
+.field select,
+.field textarea {
+  width: 100%;
+}
+
+select {
+  text-overflow: ellipsis;
+}
+
 input:hover:not(:disabled),
 select:hover:not(:disabled),
 textarea:hover:not(:disabled) {
@@ -196,6 +212,7 @@ code {
   padding: 1px 5px;
   border-radius: 4px;
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 
 .card {
@@ -205,6 +222,8 @@ code {
   padding: 18px 20px;
   margin-bottom: 16px;
   box-shadow: var(--shadow-sm);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .card h2 {
@@ -212,6 +231,7 @@ code {
   font-weight: 600;
   letter-spacing: -0.015em;
   margin: 0 0 8px;
+  overflow-wrap: break-word;
 }
 
 .card h3 {
@@ -219,6 +239,7 @@ code {
   font-weight: 600;
   letter-spacing: -0.01em;
   margin: 0 0 10px;
+  overflow-wrap: break-word;
 }
 
 .card-header {
@@ -228,6 +249,10 @@ code {
   align-items: center;
   gap: 10px;
   margin-bottom: 14px;
+}
+
+.card-header>* {
+  min-width: 0;
 }
 
 .btn {
@@ -244,6 +269,7 @@ code {
   font-weight: 500;
   line-height: 1.3;
   white-space: nowrap;
+  max-width: 100%;
 }
 
 .btn:not(.btn-primary):not(.btn-danger):hover:not(:disabled) {
@@ -298,6 +324,7 @@ a.btn-danger:hover {
   letter-spacing: 0.01em;
   border: 1px solid transparent;
   white-space: nowrap;
+  max-width: 100%;
 }
 
 .badge-provisional {
@@ -363,6 +390,7 @@ a.btn-danger:hover {
   margin-bottom: 14px;
   font-size: 13px;
   font-weight: 500;
+  overflow-wrap: break-word;
 }
 
 .alert-info {
@@ -373,11 +401,12 @@ a.btn-danger:hover {
   padding: 10px 12px;
   margin-bottom: 14px;
   font-size: 12.5px;
+  overflow-wrap: break-word;
 }
 
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
   gap: 12px;
   margin-bottom: 16px;
 }
@@ -391,12 +420,14 @@ a.btn-danger:hover {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 
 .kpi-meta {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
 }
 
 .kpi-label {
@@ -412,17 +443,21 @@ a.btn-danger:hover {
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 
 .kpi-sub {
   font-size: 12px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
 }
 
 .table-wrap {
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
@@ -463,8 +498,12 @@ a.btn-danger:hover {
 
 .grid-2 {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: 14px;
+}
+
+.grid-2>* {
+  min-width: 0;
 }
 
 .form-row {
@@ -479,7 +518,8 @@ a.btn-danger:hover {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  min-width: 130px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .field label {
@@ -509,12 +549,17 @@ a.btn-danger:hover {
   border-bottom: 1px solid var(--border);
 }
 
+.page-header>div {
+  min-width: 0;
+}
+
 .page-header h1 {
   font-size: 20px;
   font-weight: 600;
   letter-spacing: -0.02em;
   margin: 0;
   color: var(--text);
+  overflow-wrap: break-word;
 }
 
 .page-header p {
@@ -529,4 +574,75 @@ a.btn-danger:hover {
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 8px;
+  max-width: 100%;
+}
+
+.page-actions .field {
+  flex: 1 1 220px;
+}
+
+@media (max-width: 768px) {
+  .card {
+    padding: 14px 14px;
+    margin-bottom: 14px;
+  }
+
+  .card-header {
+    align-items: flex-start;
+  }
+
+  .page-header {
+    align-items: flex-start;
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+  }
+
+  .page-header h1 {
+    font-size: 18px;
+  }
+
+  .page-actions {
+    width: 100%;
+  }
+
+  .kpi-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+    gap: 10px;
+  }
+
+  .kpi-card {
+    padding: 12px 13px;
+  }
+
+  .kpi-value {
+    font-size: 20px;
+  }
+
+  .data-table th,
+  .data-table td {
+    padding: 8px 10px;
+  }
+}
+
+@media (max-width: 520px) {
+  .btn {
+    white-space: normal;
+    text-align: center;
+  }
+
+  .badge {
+    white-space: normal;
+    line-height: 1.35;
+  }
+
+  .form-row>.field {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .page-actions>.btn,
+  .page-actions>a.btn {
+    flex: 1 1 auto;
+  }
 }

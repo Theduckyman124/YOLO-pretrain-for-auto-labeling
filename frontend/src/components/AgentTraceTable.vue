@@ -112,7 +112,7 @@ function statusBadgeClass(status: ActionEvent['status']): string {
                 {{ ev.status }}
               </span>
             </td>
-            <td style="max-width: 320px; font-size: 12.5px">
+            <td class="trace-reason-cell">
               {{ ev.reason }}
             </td>
           </tr>
@@ -127,6 +127,27 @@ function statusBadgeClass(status: ActionEvent['status']): string {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.trace-filters select {
+  min-width: 145px;
+}
+
+.trace-reason-cell {
+  min-width: 200px;
+  max-width: 340px;
+  font-size: 12.5px;
+}
+
+@media (max-width: 640px) {
+  .trace-filters {
+    width: 100%;
+  }
+
+  .trace-filters select {
+    flex: 1 1 130px;
+    min-width: 0;
+  }
 }
 </style>
 

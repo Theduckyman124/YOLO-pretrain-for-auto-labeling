@@ -37,6 +37,7 @@ const nightPhotoUrl = computed<string | null>(() => findAssetUrl('feature-night'
 const teamPhotoUrl = computed<string | null>(() => findAssetUrl('feature-team'))
 
 const theme = ref<'light' | 'dark'>('light')
+const mobileNavOpen = ref(false)
 const showcaseMode = ref<ShowcaseMode>('split')
 const splitPos = ref<number>(52)
 const stageRef = ref<HTMLDivElement | null>(null)
@@ -188,6 +189,16 @@ function toggleTheme(): void {
   applyTheme(theme.value === 'light' ? 'dark' : 'light')
 }
 
+function closeMobileNav(): void {
+  mobileNavOpen.value = false
+}
+
+function onLandingKeyDown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && mobileNavOpen.value) {
+    mobileNavOpen.value = false
+  }
+}
+
 onMounted(() => {
   const current = document.documentElement.getAttribute('data-theme')
   if (current === 'dark' || current === 'light') {
@@ -195,9 +206,11 @@ onMounted(() => {
   } else {
     applyTheme('light')
   }
+  window.addEventListener('keydown', onLandingKeyDown)
 })
 
 onUnmounted(() => {
+  window.removeEventListener('keydown', onLandingKeyDown)
   onWindowPointerUp()
 })
 </script>
@@ -235,16 +248,53 @@ onUnmounted(() => {
         <div class="lp-topbar-actions">
           <button
             type="button"
-            class="btn btn-sm"
+            class="btn btn-sm lp-theme-btn"
             data-testid="landing-theme-toggle"
+            :aria-label="theme === 'light' ? 'Giao diện tối' : 'Giao diện sáng'"
             @click="toggleTheme"
           >
-            {{ theme === 'light' ? 'Giao diện tối' : 'Giao diện sáng' }}
+            <span class="lp-theme-full">{{ theme === 'light' ? 'Giao diện tối' : 'Giao diện sáng' }}</span>
+            <span class="lp-theme-short">{{ theme === 'light' ? 'Tối' : 'Sáng' }}</span>
           </button>
-          <RouterLink to="/inspector" class="btn btn-sm">Inspector</RouterLink>
+          <RouterLink to="/inspector" class="btn btn-sm lp-inspector-btn">Inspector</RouterLink>
           <RouterLink to="/upload" class="lp-btn-accent lp-btn-nav" data-testid="landing-nav-cta">
             Dùng thử ngay
           </RouterLink>
+          <button
+            type="button"
+            class="lp-menu-toggle"
+            data-testid="landing-menu-toggle"
+            :aria-expanded="mobileNavOpen"
+            aria-label="Mở menu điều hướng"
+            @click="mobileNavOpen = !mobileNavOpen"
+          >
+            <svg v-if="!mobileNavOpen" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div v-if="mobileNavOpen" class="lp-mobile-drawer" data-testid="landing-mobile-menu">
+        <div class="lp-wrap lp-mobile-drawer-inner">
+          <a href="#before-after" @click="closeMobileNav">So sánh trực tiếp</a>
+          <a href="#why-m24" @click="closeMobileNav">Lý do chọn M24</a>
+          <a href="#night-demo" @click="closeMobileNav">Thử cảnh đêm</a>
+          <a href="#workflow" @click="closeMobileNav">Quy trình</a>
+          <div class="lp-mobile-drawer-actions">
+            <RouterLink to="/inspector" class="btn btn-sm" @click="closeMobileNav">
+              Mở Inspector
+            </RouterLink>
+            <RouterLink to="/review-queue" class="btn btn-sm" @click="closeMobileNav">
+              Review &amp; CVAT
+            </RouterLink>
+            <RouterLink to="/upload" class="lp-btn-accent lp-btn-nav" @click="closeMobileNav">
+              Tải ảnh &amp; Dùng thử ngay
+            </RouterLink>
+          </div>
         </div>
       </div>
     </header>
@@ -918,6 +968,69 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
+}
+
+.lp-theme-short {
+  display: none;
+}
+
+.lp-menu-toggle {
+  display: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  place-items: center;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.lp-menu-toggle:hover {
+  background: var(--surface-hover);
+}
+
+.lp-mobile-drawer {
+  display: none;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.lp-mobile-drawer-inner {
+  padding-top: 12px;
+  padding-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lp-mobile-drawer-inner > a {
+  padding: 9px 10px;
+  border-radius: 7px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.lp-mobile-drawer-inner > a:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.lp-mobile-drawer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.lp-mobile-drawer-actions > * {
+  flex: 1 1 130px;
 }
 
 /* Tactile Solid Cobalt Primary Button (Stripe / Linear style, NO purple glow) */
@@ -1897,6 +2010,14 @@ onUnmounted(() => {
     display: none;
   }
 
+  .lp-menu-toggle {
+    display: grid;
+  }
+
+  .lp-mobile-drawer {
+    display: block;
+  }
+
   .lp-cards-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1904,20 +2025,227 @@ onUnmounted(() => {
   .lp-night-grid,
   .lp-team-grid {
     grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  .lp-section,
+  .lp-night-band {
+    padding: 64px 0;
+  }
+}
+
+@media (max-width: 720px) {
+  .lp-wrap {
+    padding: 0 16px;
+  }
+
+  .lp-topbar-inner {
+    height: 58px;
+    gap: 8px;
+  }
+
+  .lp-inspector-btn {
+    display: none;
+  }
+
+  .lp-theme-full {
+    display: none;
+  }
+
+  .lp-theme-short {
+    display: inline;
+  }
+
+  .lp-btn-nav {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+
+  .lp-stage-header {
+    padding: 10px 12px;
+  }
+
+  .lp-stage-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .lp-stage-tab {
+    padding: 6px 6px;
+    font-size: 11.5px;
+    text-align: center;
+  }
+
+  .lp-delta-chip {
+    width: 100%;
+    text-align: center;
+    font-size: 11.5px;
+  }
+
+  .lp-float-badge {
+    bottom: 8px;
+    padding: 4px 8px;
+    font-size: 10px;
+    gap: 5px;
+    max-width: calc(50% - 14px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lp-float-left {
+    left: 8px;
+  }
+
+  .lp-float-right {
+    right: 8px;
+  }
+
+  .lp-divider-btn {
+    width: 30px;
+    height: 30px;
+    font-size: 12px;
   }
 }
 
 @media (max-width: 640px) {
   .lp-hero {
-    padding: 48px 0 40px;
+    padding: 40px 0 36px;
+  }
+
+  .lp-hero-copy {
+    margin-bottom: 28px;
+  }
+
+  .lp-subhead {
+    font-size: 14.5px;
+  }
+
+  .lp-hero-btns {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .lp-btn-hero {
+    width: 100%;
+    padding: 11px 16px;
+    font-size: 14px;
+  }
+
+  .lp-trust-row {
+    justify-content: flex-start;
+    text-align: left;
+    gap: 8px 16px;
+    font-size: 12.5px;
+  }
+
+  .lp-palette-strip {
+    padding: 10px 12px;
+  }
+
+  .lp-color-chip {
+    padding: 3px 8px;
+    font-size: 11.5px;
+  }
+
+  .lp-section,
+  .lp-night-band {
+    padding: 48px 0;
+  }
+
+  .lp-sec-head {
+    margin-bottom: 28px;
   }
 
   .lp-cards-4 {
     grid-template-columns: 1fr;
   }
 
+  .lp-night-toggle {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+
+  .lp-night-toggle strong {
+    font-size: 13px;
+  }
+
+  .lp-night-toggle small {
+    font-size: 11.5px;
+  }
+
+  .lp-final-band {
+    padding: 48px 0;
+  }
+
   .lp-final-card {
-    padding: 36px 20px;
+    padding: 32px 18px;
+    border-radius: 14px;
+  }
+
+  .lp-final-btns {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .lp-btn-white,
+  .lp-btn-dark-outline {
+    width: 100%;
+  }
+
+  .lp-footer-links {
+    gap: 10px 14px;
+  }
+}
+
+@media (max-width: 420px) {
+  .lp-wrap {
+    padding: 0 12px;
+  }
+
+  .lp-brand {
+    gap: 7px;
+  }
+
+  .lp-brand-badge {
+    width: 27px;
+    height: 27px;
+  }
+
+  .lp-brand-name strong {
+    font-size: 13.5px;
+  }
+
+  .lp-brand-name small {
+    display: none;
+  }
+
+  .lp-topbar-actions {
+    gap: 5px;
+  }
+
+  .lp-theme-btn {
+    padding: 5px 7px;
+    font-size: 11.5px;
+  }
+
+  .lp-btn-nav {
+    padding: 5px 8px;
+    font-size: 11.5px;
+  }
+
+  .lp-menu-toggle {
+    width: 30px;
+    height: 30px;
+  }
+
+  .lp-stage-tabs {
+    grid-template-columns: 1fr;
+  }
+
+  .lp-float-badge {
+    display: none;
   }
 }
 </style>

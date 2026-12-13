@@ -163,4 +163,29 @@ const emit = defineEmits<{
   font-size: 10.5px;
   color: var(--text-muted);
 }
+
+@media (max-width: 640px) {
+  .toggle-bar {
+    padding: 10px 12px;
+    align-items: stretch;
+  }
+
+  .group {
+    width: 100%;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .segmented {
+    width: 100%;
+  }
+
+  .seg-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+}
 </style>

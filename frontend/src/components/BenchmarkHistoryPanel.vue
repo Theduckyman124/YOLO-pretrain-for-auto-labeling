@@ -114,12 +114,12 @@ async function handleCreate(): Promise<void> {
       data-testid="benchmark-create-form"
       @submit.prevent="handleCreate"
     >
-      <div class="form-row">
-        <div class="field" style="flex: 1.4 1 200px">
+      <div class="bench-grid-primary">
+        <div class="field bench-span-2">
           <label for="bench-name">Tên đợt benchmark</label>
           <input id="bench-name" v-model="name" type="text" :disabled="submitting" />
         </div>
-        <div class="field" style="width: 150px">
+        <div class="field">
           <label for="bench-method">Phương pháp</label>
           <select id="bench-method" v-model="method" :disabled="submitting">
             <option value="baseline_v0">baseline_v0</option>
@@ -128,7 +128,7 @@ async function handleCreate(): Promise<void> {
             <option value="agentic_memory">agentic_memory</option>
           </select>
         </div>
-        <div class="field" style="width: 125px">
+        <div class="field">
           <label for="bench-split">Split</label>
           <select id="bench-split" v-model="split" :disabled="submitting">
             <option value="val">val</option>
@@ -137,57 +137,59 @@ async function handleCreate(): Promise<void> {
             <option value="train">train</option>
           </select>
         </div>
-        <div class="field" style="width: 150px">
+        <div class="field">
           <label for="bench-model">Model / Weights</label>
           <input id="bench-model" v-model="modelVersion" type="text" :disabled="submitting" />
         </div>
-        <div class="field" style="width: 100px">
+        <div class="field">
           <label for="bench-count">Số ảnh</label>
           <input id="bench-count" v-model.number="imageCount" type="number" min="0" :disabled="submitting" />
         </div>
       </div>
 
-      <div class="form-row">
-        <div class="field" style="width: 110px">
+      <div class="bench-grid-metrics">
+        <div class="field">
           <label for="bench-precision">Precision (0–1)</label>
           <input id="bench-precision" v-model="precision" type="text" placeholder="0.86" :disabled="submitting" />
         </div>
-        <div class="field" style="width: 110px">
+        <div class="field">
           <label for="bench-recall">Recall (0–1)</label>
           <input id="bench-recall" v-model="recall" type="text" placeholder="0.81" :disabled="submitting" />
         </div>
-        <div class="field" style="width: 100px">
+        <div class="field">
           <label for="bench-f1">F1 (0–1)</label>
           <input id="bench-f1" v-model="f1" type="text" placeholder="0.834" :disabled="submitting" />
         </div>
-        <div class="field" style="width: 100px">
+        <div class="field">
           <label for="bench-delta-f1">ΔF1</label>
           <input id="bench-delta-f1" v-model="deltaF1" type="text" placeholder="0.062" :disabled="submitting" />
         </div>
-        <div class="field" style="width: 110px">
+        <div class="field">
           <label for="bench-fp">New FP (0–1)</label>
           <input id="bench-fp" v-model="newFpRate" type="text" placeholder="0.04" :disabled="submitting" />
         </div>
-        <div class="field" style="width: 110px">
+        <div class="field">
           <label for="bench-edit">Edit Rate</label>
           <input id="bench-edit" v-model="editRate" type="text" placeholder="0.22" :disabled="submitting" />
         </div>
-        <div class="field" style="width: 120px">
+        <div class="field">
           <label for="bench-lat">Latency (ms)</label>
           <input id="bench-lat" v-model="avgLatencyMs" type="text" placeholder="580" :disabled="submitting" />
         </div>
-        <div class="field" style="flex: 1 1 160px">
+        <div class="field bench-span-2">
           <label for="bench-unavail">Unavailable tools</label>
           <input id="bench-unavail" v-model="unavailableToolsText" type="text" placeholder="DINO, SAHI" :disabled="submitting" />
         </div>
-        <button
-          type="submit"
-          class="btn btn-primary"
-          data-testid="submit-benchmark-btn"
-          :disabled="submitting"
-        >
-          {{ submitting ? 'Đang lưu...' : 'Lưu Benchmark' }}
-        </button>
+        <div class="bench-submit-wrap">
+          <button
+            type="submit"
+            class="btn btn-primary"
+            data-testid="submit-benchmark-btn"
+            :disabled="submitting"
+          >
+            {{ submitting ? 'Đang lưu...' : 'Lưu Benchmark' }}
+          </button>
+        </div>
       </div>
     </form>
 
@@ -255,6 +257,47 @@ async function handleCreate(): Promise<void> {
   border-radius: var(--radius-sm);
   padding: 14px;
   margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bench-grid-primary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+.bench-grid-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 115px), 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+.bench-span-2 {
+  grid-column: span 2;
+}
+
+.bench-submit-wrap {
+  display: flex;
+  align-items: flex-end;
+}
+
+.bench-submit-wrap .btn {
+  width: 100%;
+}
+
+@media (max-width: 560px) {
+  .bench-span-2 {
+    grid-column: span 1;
+  }
+
+  .bench-grid-primary,
+  .bench-grid-metrics {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  }
 }
 </style>
 

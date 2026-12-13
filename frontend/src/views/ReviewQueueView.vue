@@ -975,7 +975,7 @@ onUnmounted(() => {
         <p>Xuất nhãn COCO 1.0 sang CVAT rồi import ngược lại, hoặc sửa bounding box trực tiếp để xác nhận <code>VERIFIED</code>.</p>
       </div>
       <div class="page-actions">
-        <div class="field" style="min-width: 240px">
+        <div class="field review-dataset-field">
           <label for="review-dataset-select">Batch ảnh</label>
           <select id="review-dataset-select" v-model="selectedDatasetId">
             <option v-for="ds in datasets" :key="ds.id" :value="ds.id">
@@ -1467,15 +1467,34 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.review-dataset-field {
+  min-width: min(100%, 240px);
+}
+
 .review-layout {
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-columns: 280px minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
 
-@media (max-width: 980px) {
+@media (max-width: 1120px) {
   .review-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .queue-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .queue-list {
+    max-height: 230px;
+  }
+}
+
+@media (max-width: 520px) {
+  .queue-filters {
     grid-template-columns: 1fr;
   }
 }
@@ -1545,6 +1564,7 @@ onUnmounted(() => {
 .queue-item-top,
 .queue-item-sub {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 6px;
@@ -1556,12 +1576,16 @@ onUnmounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .editor-col {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .al-context-card {
@@ -1629,14 +1653,13 @@ onUnmounted(() => {
 .canvas-top {
   background: #18181b;
   color: #f4f4f5;
-  padding: 6px 10px;
+  padding: 7px 10px;
   min-height: 40px;
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  overflow-x: auto;
+  gap: 6px 10px;
   border-bottom: 1px solid #27272a;
   font-size: 11.5px;
 }
@@ -1645,13 +1668,13 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   min-width: 0;
   flex-shrink: 1;
 }
 
 .canvas-filename {
-  max-width: 140px;
+  max-width: 180px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1660,9 +1683,9 @@ onUnmounted(() => {
 .hud-box-editor {
   display: flex;
   flex: 1 1 auto;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: center;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 5px;
   min-width: 0;
 }
@@ -1677,7 +1700,7 @@ onUnmounted(() => {
 
 .hud-select {
   height: 25px;
-  max-width: 108px;
+  max-width: 132px;
   padding: 1px 5px;
   border-radius: 5px;
   border: 1px solid #3f3f46;
@@ -1702,7 +1725,7 @@ onUnmounted(() => {
 }
 
 .hud-coord input {
-  width: 45px;
+  width: 50px;
   height: 25px;
   padding: 1px 4px;
   border-radius: 4px;
@@ -1730,7 +1753,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 5px;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   flex-shrink: 0;
 }
 
@@ -1853,5 +1876,30 @@ onUnmounted(() => {
 .editor-legend-hint {
   font-size: 11px;
   color: #71717a;
+}
+
+@media (max-width: 640px) {
+  .version-chip {
+    flex-wrap: wrap;
+  }
+
+  .canvas-top {
+    padding: 7px 8px;
+  }
+
+  .editor-hud-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .hud-box-editor {
+    width: 100%;
+    padding-top: 4px;
+    border-top: 1px solid #27272a;
+  }
+
+  .editor-legend {
+    padding: 7px 10px;
+  }
 }
 </style>

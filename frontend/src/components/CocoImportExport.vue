@@ -427,11 +427,14 @@ async function handleImport(): Promise<void> {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 14px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .subpanel h4 {
   margin: 0 0 10px;
   font-size: 13.5px;
+  overflow-wrap: break-word;
 }
 
 .export-actions {
@@ -448,7 +451,9 @@ async function handleImport(): Promise<void> {
 }
 
 .classes-row select {
-  flex: 1 1 200px;
+  flex: 1 1 180px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .labels-preview {
@@ -490,5 +495,16 @@ async function handleImport(): Promise<void> {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+@media (max-width: 640px) {
+  .subpanel {
+    padding: 12px;
+  }
+
+  .export-actions > .btn,
+  .classes-row > .btn {
+    flex: 1 1 auto;
+  }
 }
 </style>
